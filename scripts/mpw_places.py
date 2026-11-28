@@ -1596,11 +1596,102 @@ def render_grid_svg(rc, gj, st):
 PATH_TRIES = 16     # bsp and cave re-rolls when the entrance-to-goal path is under min_path
 
 
+# ------------------------------------------------------------------ deck dungeon
+# Our own room cards: name, interior width, height, door sides. The start card is always laid first.
+DECK_START = ("Entry stair", 5, 5, "NESW")
+DECK_CARDS = (
+    ("Guard post", 4, 3, "NS"), ("Long hall", 7, 3, "EW"), ("Crossing", 3, 3, "NESW"), ("Cistern", 5, 5, "NE"),
+    ("Shrine", 4, 4, "S"), ("Barracks", 6, 4, "EWS"), ("Store room", 3, 4, "W"), ("Bend", 3, 3, "ES"),
+    ("Bend", 3, 3, "WN"), ("Gallery", 3, 7, "NS"), ("Well room", 4, 4, "NESW"), ("Kennel", 4, 3, "E"),
+    ("Forge", 5, 4, "NW"), ("Pillared hall", 6, 6, "NESW"), ("Cell block", 5, 3, "NSW"), ("Vault", 4, 4, "N"),
+    ("Tee", 5, 3, "EWS"), ("Tee", 3, 5, "NSE"), ("Ossuary", 4, 5, "SW"), ("Antechamber", 4, 4, "NS"),
+)
+DECK_OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
+
+
+def deck_dungeon(w, h, rng):
+    """Lay room cards door to door from a seeded shuffled deck (Cardmaster Adventure Design Deck, TSR 1090, laid-out
+    mode): a card goes on the first open door of the laid rooms that its opposite side can meet without overlapping
+    a room; a card that fits nowhere is discarded. Then walk the rooms depth first from the start: every step back
+    into a room already entered is a wander check, and the run ends only on the return to the start room."""
+    g = [[WALLC] * w for _ in range(h)]
+    order = list(DECK_CARDS)
+    for i in range(len(order) - 1, 0, -1):       # Fisher-Yates on the counter-based stream
+        j = int(rng.random() * (i + 1))
+        order[i], order[j] = order[j], order[i]
+    rects, parent, names, draws, frontier, doors = [], [], [], [], [], []
+
+    def door_cell(r, side):
+        x, y, rw, rh = r
+        return {"N": (x + rw // 2, y - 1), "S": (x + rw // 2, y + rh), "W": (x - 1, y + rh // 2),
+                "E": (x + rw, y + rh // 2)}[side]
+
+    def fits(r):
+        x, y, rw, rh = r
+        if x < 1 or y < 1 or x + rw > w - 1 or y + rh > h - 1:
+            return False
+        return all(x + rw + 1 < ox or ox + ow + 1 < x or y + rh + 1 < oy or oy + oh + 1 < y   # two-thick walls
+                   for ox, oy, ow, oh in rects)
+
+    def lay(card, r, par, door):
+        for yy in range(r[1], r[1] + r[3]):
+            for xx in range(r[0], r[0] + r[2]):
+                g[yy][xx] = FLOOR
+        rects.append(r)
+        parent.append(par)
+        names.append(card[0])
+        if door:      # the door in the laid room's wall, one floor square through the new card's wall
+            g[door[1]][door[0]] = DOOR
+            sx, sy = door[2]
+            g[door[1] + sy][door[0] + sx] = FLOOR
+            doors.append(list(door[:2]))
+        return len(rects) - 1
+
+    sw, sh = DECK_START[1], DECK_START[2]
+    k = lay(DECK_START, (w // 2 - sw // 2, h // 2 - sh // 2, sw, sh), None, None)
+    frontier += [(k, s) for s in DECK_START[3]]
+    for card in order:
+        name, cw, ch, sides = card
+        laid = None
+        for fi, (ri, side) in enumerate(frontier):
+            opp = DECK_OPP[side]
+            if opp not in sides:
+                continue
+            dx, dy = door_cell(rects[ri], side)
+            r = {"N": (dx - cw // 2, dy - 1 - ch, cw, ch), "S": (dx - cw // 2, dy + 2, cw, ch),
+                 "W": (dx - 1 - cw, dy - ch // 2, cw, ch), "E": (dx + 2, dy - ch // 2, cw, ch)}[side]
+            if fits(r):
+                step = {"N": (0, -1), "S": (0, 1), "W": (-1, 0), "E": (1, 0)}[side]
+                laid = lay(card, r, ri, (dx, dy, step))
+                del frontier[fi]
+                frontier += [(laid, s) for s in sides if s != opp]
+                break
+        draws.append(dict(card=name, size=[cw, ch], doors=sides, laid=laid))
+    kids = {i: [] for i in range(len(rects))}
+    for i, p in enumerate(parent):
+        if p is not None:
+            kids[p].append(i)
+    walk, wander = [0], []
+
+    def go(i):
+        for c in kids[i]:
+            walk.append(c)
+            go(c)
+            walk.append(i)
+            if not (i == 0 and c == kids[0][-1]):     # the last return to the start ends the run: no check
+                wander.append(dict(step=len(walk) - 1, room=i))
+    go(0)
+    deck = dict(start=DECK_START[0], cards=len(DECK_CARDS), draws=draws, laid=len(rects) - 1,
+                discarded=sum(d["laid"] is None for d in draws), names=names, parent=parent, doors=doors,
+                walk=walk, wander=wander, ends_at_start=walk[-1] == 0)
+    return g, rects, deck
+
+
 def build_dungeon(seed, w, h, method="bsp", cave=None, legacy=False, branches=0, corridor=1):
     """The dungeon itself, without names or files: grid rows, rooms, lights, entrance, goal, graph.
     legacy=True rebuilds a recipe written before 0.9.0 exactly: no wall cleanup, no goal, the old entrance.
     A bsp or cave map whose path is under min_path is drawn again from stream 3000 + k (k = re-roll)."""
-    if legacy or method == "cyclic":
+    if legacy or method in ("cyclic", "deck"):
         return _build_once(seed, w, h, method, cave, legacy, Rng(seed, 2), branches, corridor)
     if method == "blocks":     # one restart counter for both causes: too few placements, path too short
         k0 = 0
@@ -1637,9 +1728,12 @@ def _build_once(seed, w, h, method, cave, legacy, rng, branches=0, corridor=1):
     elif method == "blocks" and not legacy:
         g, rooms, stats["blocks"] = blocks_dungeon(w, h, seed, rng, corridor)    # rng: first restart index
         stats["rerolls"] = stats["blocks"]["rerolls"]
+    elif method == "deck" and not legacy:
+        g, rr, stats["deck"] = deck_dungeon(w, h, rng)
+        rooms = [dict(id=i, x=r[0], y=r[1], w=r[2], h=r[3], card=stats["deck"]["names"][i]) for i, r in enumerate(rr)]
     else:
-        raise ValueError("unknown dungeon method %r (bsp, cave, cyclic, blocks)" % method)
-    if not legacy and method != "cyclic":
+        raise ValueError("unknown dungeon method %r (bsp, cave, cyclic, blocks, deck)" % method)
+    if not legacy and method not in ("cyclic", "deck"):
         stats["isolated_walls_cleared"] = clear_isolated_walls(g, w, h)
     for r in rooms:
         lights.append(dict(x=r["x"] + r["w"] / 2, y=r["y"] + r["h"] / 2, range=max(r["w"], r["h"]),
@@ -1658,6 +1752,10 @@ def _build_once(seed, w, h, method, cave, legacy, rng, branches=0, corridor=1):
         entrance = e0
     elif graph:
         entrance, goal = centre(rooms[graph["start"]]), centre(rooms[graph["goal"]])
+    elif method == "deck":       # the start card is the entrance; the goal is the room farthest from it
+        entrance = centre(rooms[0])
+        dd = bfs_dist(g, w, h, entrance)
+        goal = farthest(dd)
     else:
         # two sweeps: the entrance at the far end from a first point, the goal farthest from the entrance
         d0 = bfs_dist(g, w, h, e0)
@@ -1752,6 +1850,8 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
         gj["cave"] = mpw_caves.annotate(g, w, h, seed, cave.get("type"), cave.get("geo"), lights)
     if kind == "dungeon" and "blocks" in D["stats"]:
         gj["blocks"] = D["stats"]["blocks"]
+    if kind == "dungeon" and "deck" in D["stats"]:
+        gj["deck"] = D["stats"]["deck"]
     feats = []
     for r in rooms:
         x, y, rw, rh = r["x"], r["y"], r["w"], r["h"]
@@ -1781,6 +1881,10 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
             tx, ty = treasure_cell(dict(rooms=rooms, cells=g), b["nodes"][-1])
             feats.append({"type": "Feature", "properties": dict(kind="treasure", room=b["nodes"][-1]),
                           "geometry": {"type": "Point", "coordinates": [tx + 0.5, ty + 0.5]}})
+    for wc in gj.get("deck", {}).get("wander", []):
+        r = rooms[wc["room"]]
+        feats.append({"type": "Feature", "properties": dict(kind="wander check", room=wc["room"], step=wc["step"]),
+                      "geometry": {"type": "Point", "coordinates": [r["x"] + r["w"] / 2, r["y"] + r["h"] / 2]}})
     for e in (graph or {}).get("edges", []):
         if e.get("secret"):
             feats.append({"type": "Feature", "properties": dict(kind="secret door"),
@@ -1811,6 +1915,10 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
         recipe["params"]["goal"] = "graph" if graph else "farthest"
         if method == "cave":
             recipe["params"]["cave"] = dict(CAVE_DEFAULTS, **(cave or {}))
+        if method == "deck":
+            Dk = gj["deck"]
+            recipe["deck"] = dict(cards=Dk["cards"], laid=Dk["laid"], discarded=Dk["discarded"],
+                                  wander_checks=len(Dk["wander"]), ends_at_start=Dk["ends_at_start"])
         if method == "blocks":
             B = gj["blocks"]
             recipe["blocks"] = dict(size=B["size"], cols=B["cols"], rows=B["rows"], bar=B["bar"],
@@ -1820,7 +1928,8 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
     t = dict(generate=round(t1 - t0, 3), write_render=round(time.perf_counter() - t1, 3),
              total=round(time.perf_counter() - t0, 3))
     return dict(out=out, kind=kind, name=name, w=w, h=h, grid=grid, pps=pps, rooms=len(rooms), doors=len(portals),
-                walls=len(walls), lights=len(lights), floor=sum(c in PASS for r in cells for c in r), times=t)
+                walls=len(walls), lights=len(lights), floor=sum(c in PASS for r in cells for c in r), times=t,
+                deck=gj.get("deck"))
 
 
 # ------------------------------------------------------------------ folder, render
@@ -2071,8 +2180,15 @@ def goal_bars(gj, params):
         bars.append(("dungeon: goal at the floor square farthest from the entrance", dg == far,
                      "goal %d steps, map maximum %d" % (dg, far)))
     need, cp = min_path(w, h), completion_path(gj)
-    bars.append(("dungeon: entrance-to-goal path at least %d steps (map width)" % need, cp >= need,
-                 "shortest path %d steps%s" % (cp, ", fetching the key first" if "graph" in gj else "")))
+    if "deck" in gj:     # the run starts mid-map and ends back at the start, so the far-goal length bar is replaced
+        dk = gj["deck"]
+        bars.append(("dungeon: deck walk enters every laid room and ends at the start", dk["ends_at_start"]
+                     and set(dk["walk"]) == set(range(len(gj["rooms"]))) and dk["walk"][0] == 0,
+                     "%d rooms, walk of %d steps, %d wander checks" % (len(gj["rooms"]), len(dk["walk"]) - 1,
+                                                                         len(dk["wander"]))))
+    else:
+        bars.append(("dungeon: entrance-to-goal path at least %d steps (map width)" % need, cp >= need,
+                     "shortest path %d steps%s" % (cp, ", fetching the key first" if "graph" in gj else "")))
     iso = isolated_walls(g, w, h)
     bars.append(("dungeon: no isolated wall squares (every wall has two wall neighbours)", not iso,
                  "%d isolated, %.0f%% of squares wall" % (len(iso), 100.0 * sum(r.count(WALLC) for r in g) / (w * h))))
