@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "0.39.0"
+VERSION = "0.40.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1498,7 +1498,12 @@ def cmd_gen_place(a):
                     cave["geo"] = mpw_caves.geo_defaults(cave.get("type"), geo)
                 except ValueError as e:
                     die(str(e))
-            r = P.gen_grid(a.what, a.seed, a.out, a.w, a.h, getattr(a, "method", "bsp"), getattr(a, "grid", "square"),
+            meth = getattr(a, "method", "bsp")
+            if getattr(a, "deck", False):
+                if meth != "bsp":
+                    die("--deck replaces --method; leave --method out")
+                meth = "deck"
+            r = P.gen_grid(a.what, a.seed, a.out, a.w, a.h, meth, getattr(a, "grid", "square"),
                            a.pps, a.style, VERSION, a.name_style, cave=cave or None,
                            density=getattr(a, "density", None), branches=getattr(a, "branches", None),
                            corridor=getattr(a, "corridor", None), biome=getattr(a, "biome", None),
@@ -1515,6 +1520,10 @@ def cmd_gen_place(a):
         print("wrote %s: %s, %dx%d %s squares at %d px, %d rooms, %d doors, %d wall runs, %d lights in %.2f s"
               % (r["out"], r["name"], r["w"], r["h"], r["grid"], r["pps"], r["rooms"], r["doors"], r["walls"],
                  r["lights"], r["times"]["total"]))
+        if r.get("deck"):
+            print("deck: %d of %d cards laid, %d discarded, walk of %d steps with %d wander checks, ends at the start"
+                  % (r["deck"]["laid"], r["deck"]["cards"], r["deck"]["discarded"], len(r["deck"]["walk"]) - 1,
+                     len(r["deck"]["wander"])))
 
 
 def _load_rules(path):
@@ -2324,6 +2333,9 @@ def build_parser():
                                       "lock-and-key graph; doors, lights, entrance and goal")
     d.add_argument("--seed", type=int, required=True)
     d.add_argument("--method", choices=("bsp", "cave", "cyclic", "blocks"), default="bsp")
+    d.add_argument("--deck", action="store_true",
+                   help="lay room cards door to door from a seeded shuffled deck (method deck); grid.json deck "
+                        "holds the draws, a depth-first walk with a wander check on every re-entry, ending at the start")
     d.add_argument("--fill", type=float, help="cave: share of squares that start as wall (default 0.45)")
     d.add_argument("--passes", type=int, help="cave: smoothing passes (default 5)")
     d.add_argument("--birth", type=int, help="cave: floor turns to wall at this many wall neighbours (default 5)")
