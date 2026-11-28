@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "0.38.0"
+VERSION = "0.39.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1532,9 +1532,15 @@ def cmd_gen(a):
     g = _gen()
     try:
         if a.what == "world":
+            import mpw_survey
             co = None if a.climate_model == 1 else dict(hadley=a.hadley, ferrel=a.ferrel)
-            r = g.gen_world(a.seed, a.cells, a.out, a.plates, a.erosion, a.lat_top, a.lat_bottom, a.raster, VERSION,
-                            style=a.style, pattern=a.pattern, climate_opts=co)
+            hk = mpw_survey.HOOKS.get(a.hook) or dict(sea=0.0, plates=12, lat_top=60.0, lat_bottom=0.0)
+            pick = lambda v, k: hk[k] if v is None else v   # noqa: E731
+            r = g.gen_world(a.seed, a.cells, a.out, pick(a.plates, "plates"), a.erosion, pick(a.lat_top, "lat_top"),
+                            pick(a.lat_bottom, "lat_bottom"), a.raster, VERSION, style=a.style, pattern=a.pattern,
+                            climate_opts=co, sea_shift=hk["sea"], hook=a.hook)
+            if a.survey_report is not None:
+                r["survey"] = mpw_survey.survey_report(a.out, a.survey_report, a.seed)
         else:
             win = _window(a.window) if a.window else None
             ch = None
@@ -1546,6 +1552,9 @@ def cmd_gen(a):
                 ch = (c_, r_, a.chunk_km)
             r = g.gen_region(a.parent, win, a.cells, a.out, a.detail, a.raster, VERSION, chunk=ch,
                              upwind=getattr(a, "upwind", None))
+            if getattr(a, "prospects", False):
+                import mpw_survey
+                r["prospects"] = mpw_survey.prospects(a.out)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -1554,6 +1563,12 @@ def cmd_gen(a):
         print("wrote %s: %d cells, %d rivers, %d lakes, %d settlements, %d roads, %d names in %.2f s"
               % (r["out"], r["cells"], r["rivers"], r["lakes"], r["settlements"], r["roads"], r["names"],
                  r["times"]["total"]))
+        if "survey" in r:
+            print("survey: %(surveyed)d of %(land)d land cells, %(wrong)d wrong but certain "
+                  "(survey_player.json, survey_gm.json)" % r["survey"])
+        if "prospects" in r:
+            print("prospects: %d land cells, best %s (prospects.json)" % (r["prospects"]["cells"],
+                                                                          r["prospects"]["best"]))
 
 
 def cmd_zoom(a):
@@ -2260,10 +2275,15 @@ def build_parser():
     w = gs.add_parser("world", help="new world: plates, erosion, rivers, lakes, climate, biomes")
     w.add_argument("--seed", type=int, required=True)
     w.add_argument("--cells", type=int, default=16000)
-    w.add_argument("--plates", type=int, default=12)
+    w.add_argument("--plates", type=int, help="tectonic plates (default 12, or the --hook preset)")
     w.add_argument("--erosion", type=int, default=15, help="stream-power steps (10-20)")
-    w.add_argument("--lat-top", type=float, default=60.0)
-    w.add_argument("--lat-bottom", type=float, default=0.0)
+    w.add_argument("--lat-top", type=float, help="latitude at the north edge (default 60, or the --hook preset)")
+    w.add_argument("--lat-bottom", type=float, help="latitude at the south edge (default 0, or the --hook preset)")
+    w.add_argument("--hook", choices=("archipelago", "desert", "arctic", "forest", "mountain", "ocean", "steppe",
+                                      "swamp"), help="world hook preset: sea level, plate count and latitude band")
+    w.add_argument("--survey-report", type=float, metavar="PCT",
+                   help="also write survey_player.json (PCT%% of land surveyed, a few wrong readings marked "
+                        "certain) and survey_gm.json (the truth)")
     w.add_argument("--hadley", type=float, default=30.0, help="Hadley cell edge, degrees (trade winds inside)")
     w.add_argument("--ferrel", type=float, default=60.0, help="Ferrel cell edge, degrees (westerlies inside)")
     w.add_argument("--climate-model", type=int, choices=(1, 2), default=2,
@@ -2283,6 +2303,8 @@ def build_parser():
         x.add_argument("--upwind", choices=("sea", "land", "parent"),
                        help="what lies upwind of the window edge (default: sea, or the parent's setting)")
         x.add_argument("--out", required=True)
+        x.add_argument("--prospects", action="store_true",
+                       help="also write prospects.json: per-cell fuel and ore prospects, depleted near settlements")
     for x in (w, rg):
         x.add_argument("--raster", type=int, default=512, help="heights.png width in pixels")
         x.add_argument("--json", action="store_true")
