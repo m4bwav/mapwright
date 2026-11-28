@@ -852,6 +852,58 @@ def escape_report(p):
     return out
 
 
+HINTS = ("smell", "draft", "wear", "repair", "sound", "light", "track")
+
+
+def lint_forks(p, on):
+    """Every junction (a room with three or more links: one way in, two or more onward) needs a sensory
+    hint on at least one of its branches: a link or neighbour room with `hint`, or one of HINTS as a key."""
+    if not on:
+        return [], []
+    w, n = [], 0
+    for k in sorted(p.rooms, key=str):
+        if len(p.adj[k]) < 3:
+            continue
+        n += 1
+        hinted = False
+        for a, b, at in p.link_attrs:
+            if k in (a, b) and (at.get("hint") or any(at.get(h) for h in HINTS)):
+                hinted = True
+        for v in p.adj[k]:
+            r = p.rooms[v]
+            if r.get("hint") or any(r.get(h) for h in HINTS):
+                hinted = True
+        if not hinted:
+            w.append("fork at room %s (%d exits) gives no hint on any branch: add a smell, draft, wear or "
+                     "repair so the choice is informed" % (k, len(p.adj[k])))
+    return w, ["forks: %d junction(s)" % n]
+
+
+def lint_lair_charge(p, solos):
+    """A solitary melee foe's rest square must lie within charge distance (twice its speed, in squares,
+    Chebyshev) of every door of its room. Room doors: `doors: [[x, y], ...]`."""
+    if not solos:
+        return [], []
+    w, info = [], []
+    for s in solos:
+        nm = s.get("name", "foe")
+        r = p.rooms.get(s.get("room"))
+        if r is None or s.get("rest") is None or s.get("speed") is None:
+            w.append("solo %s: give room, rest [x, y] and speed (squares)" % nm)
+            continue
+        doors = r.get("doors") or []
+        if not doors:
+            info.append("lair-charge: room %s lists no doors" % s["room"])
+        reach = 2 * float(s["speed"])
+        rx, ry = s["rest"]
+        for dx, dy in doors:
+            d = max(abs(dx - rx), abs(dy - ry))
+            if d > reach:
+                w.append("solo %s rests %g squares from door (%g, %g) of room %s, beyond its charge of %g: "
+                         "move the rest square or the door" % (nm, d, dx, dy, s["room"], reach))
+    return w, info
+
+
 def lint(d, landmarks=()):
     rc = _load(d, "recipe.json")
     if rc is None:
@@ -889,7 +941,9 @@ def lint(d, landmarks=()):
                          ("questions", lint_questions(p)),
                          ("omens", lint_omens(p, plan.get("omens"))),
                          ("portals", lint_portals(p)), ("cue", lint_cue(p)),
-                         ("signal", lint_signal(p, plan.get("signal")))):
+                         ("signal", lint_signal(p, plan.get("signal"))),
+                         ("forks", lint_forks(p, plan.get("forks"))),
+                         ("lair-charge", lint_lair_charge(p, plan.get("solo")))):
         res["warnings"] += [dict(check=name, text=t) for t in w]
         res["info"] += i
     if sb is not None:

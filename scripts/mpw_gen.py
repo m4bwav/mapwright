@@ -1077,8 +1077,9 @@ def write_svg(path, recipe, X, Y, H, tris, hyd, rl, rings, window, rgb, human=()
 
 # ------------------------------------------------------------------ commands
 def gen_world(seed, cells, out, plates=12, erosion=15, lat_top=60.0, lat_bottom=0.0, raster_px=512,
-              version="0.2.0", style=None, pattern=None, language=None, climate_opts="default"):
-    """climate_opts: "default" (model 2, CLIMATE_DEFAULT), a dict of overrides, or None (model 1)."""
+              version="0.2.0", style=None, pattern=None, language=None, climate_opts="default", sea_shift=0.0,
+              hook=None):
+    """sea_shift: raise (+) or lower (-) the sea in height units before erosion. climate_opts: "default" (model 2, CLIMATE_DEFAULT), a dict of overrides, or None (model 1)."""
     import mpw_names
     if climate_opts == "default":
         climate_opts = dict(CLIMATE_DEFAULT)
@@ -1094,6 +1095,8 @@ def gen_world(seed, cells, out, plates=12, erosion=15, lat_top=60.0, lat_bottom=
     t["mesh"] = time.perf_counter() - t0
     t1 = time.perf_counter()
     H, upl, plate, kind, pinfo = land_heights(seed, M, plates)
+    if sea_shift:
+        H = [h - sea_shift if not M["border"][c] else h for c, h in enumerate(H)]
     t["plates_noise"] = time.perf_counter() - t1
     t1 = time.perf_counter()
     H = erode(H, upl, M, erosion)
@@ -1121,6 +1124,9 @@ def gen_world(seed, cells, out, plates=12, erosion=15, lat_top=60.0, lat_bottom=
                   plates=dict(continental=pinfo["continental"]), language=lang)
     if climate_opts is not None:
         recipe["params"]["climate"] = climate_opts
+    if hook or sea_shift:
+        recipe["params"]["hook"] = hook
+        recipe["params"]["sea_shift"] = sea_shift
     t1 = time.perf_counter()
     info = write_folder(out, recipe, M, H, hyd, temp, prec, biome, (0.0, 0.0, WORLD, WORLD), raster_px,
                         trange=ex.get("trange"))
