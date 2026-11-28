@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261128-2 · 2026-11-28 · 0.40.0: deck dungeons
+- because: RPG book harvest verdict, Cardmaster Adventure Design Deck (TSR 1090, p. 15 laid-out mode: cards placed door to door form a map, re-entry draws a wander check, the run ends only on return to the start). Idea only; the card set, layout and walk are written fresh.
+- files: scripts/mpw_places.py, scripts/mpw.py, tests/test_deck_dungeon.py, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json
+- `gen dungeon --deck` (method `deck`): 20 room cards shuffled by seed, each laid on the first open door its opposite side can meet with two-thick walls; `grid.json` `deck`, `wander check` features, and a check bar that the walk enters every room and ends at the start. Tests: 4 new.
+
 ### C-20261128-1 · 2026-11-28 · 0.39.0: fork and lair-charge lints, world hooks, survey reports, region prospects
 - because: RPG book harvest verdicts. Dungeonscape (p. 93 a junction with two or more unexplored exits needs a sensory hint on a branch; p. 95 a solitary melee foe rests within charge distance, twice its speed, of every entrance). World Builder's Guidebook (pp. 8-12 a one-word hook sets the world's character before generation). World Tamer's Handbook (pp. 14, 22-24 a partial survey with wrong readings reported as certain; pp. 22-23 resource prospects and depletion by earlier settlers). Ideas only, code and numbers written fresh; unverified against play.
 - files: scripts/mpw_lint.py, scripts/mpw_survey.py, scripts/mpw_gen.py, scripts/mpw.py, tests/test_r2s12.py, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json
