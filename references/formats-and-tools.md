@@ -104,6 +104,16 @@ Apache Parquet with geometry columns (WKB, or native GeoArrow encodings since 1.
 OSM XML holds `node` (id, lat, lon, tags), `way` (ordered node refs) and `relation` (members with roles) ([OSM XML wiki](https://wiki.openstreetmap.org/wiki/OSM_XML)). Stdlib `iterparse` reads it; building geometry means joining ways to nodes, and multipolygons from relations means stitching outer and inner ways into rings ([Multipolygon relation](https://wiki.openstreetmap.org/wiki/Relation:multipolygon)). Area-ness is decided by tags, not geometry (a closed way tagged `highway` is a line unless `area=yes`) ([OSM wiki "Area"](https://wiki.openstreetmap.org/wiki/Area)).
 
 OSM PBF is a sequence of length-prefixed `BlobHeader` and `Blob` protobuf messages, blobs usually zlib-compressed, containing `PrimitiveBlock`s with string tables, delta-coded dense nodes and a granularity in nanodegrees ([PBF Format wiki](https://wiki.openstreetmap.org/wiki/PBF_Format)). Stdlib can do it with a hand-written protobuf varint decoder plus `zlib`, but planet-scale files need speed that pyosmium gives ([pyosmium](https://osmcode.org/pyosmium/)). Data from the Overpass API arrives as XML or JSON, both stdlib-readable ([Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API)). OSM data is ODbL and needs attribution ([OSM copyright](https://www.openstreetmap.org/copyright)).
+### Cutting OSM data into tiles
+
+Lessons from arnis-tiles (louis-e, Apache-2.0, read 2026-11-29), which bakes Geofabrik extracts into z13 PMTiles so a client reads one region without Overpass. Paraphrased; no code taken.
+
+- Put a way in every tile its segments cross, not only the tiles holding a vertex. Measured here on Web Mercator z13: a two-vertex line about 300 km long sits on 2 vertex tiles but crosses 88; of 1,000 random 2 to 6 vertex ways with steps up to 0.05 degrees, 621 missed at least one crossed tile under vertex-only assignment.
+- A relation that spans tiles arrives ragged when read tile by tile (a lake shore bbox got 4 of 83 members). Store spanning relations once more, whole, under a separate key, and fetch that copy when a bbox touches any part.
+- Keep OSM's own 1e-7 degree precision: rounding to 1e-6 moved about 1.5% of rendered pixels by a block. Store closed-ness as a flag, since quantising can make an open ring look closed.
+- Coverage planning: test land points against extract polygons with the odd-ring rule (holes such as Lesotho in South Africa), sample a grid plus points inside every ring and small island, and list named anchors that must be reached; a plain global grid silently skipped Washington DC and Liechtenstein.
+- Prove the tiled path against the live one by rendering both and diffing pixels (2.2% before these fixes, 0.02% after, the rest being snapshot age). Refuse to publish an index that lost a region or more than a tenth of its tiles.
+- Overpass asks heavy users to move to extracts; arnis was banned for overuse (louis-e/arnis#1347). Source: https://github.com/louis-e/arnis-tiles
 
 ## Raster formats
 
