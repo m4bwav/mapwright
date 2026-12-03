@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# harvestwright: asf-map-export https://github.com/0x0funky/agent-sprite-forge/blob/main/skills/generate2dmap/scripts/export_tiled.py tier A 2026-12-02 (Tiled draw and tile-name bars)
 """mapwright CLI: read, write, measure and project maps with the standard library.
 
 Subcommands: doctor, explain, inspect, convert, measure, project, read, trace, gen, zoom, check,
@@ -20,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "0.40.0"
+VERSION = "0.41.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1795,6 +1796,12 @@ def cmd_check(a):
             die(str(e))
         nxt = max(b[0] for b in bars) + 1
         bars += [(nxt + i, name, ok, detail) for i, (name, ok, detail) in enumerate(pb)]
+    if a.tmj:
+        # harvestwright: asf-map-export https://github.com/0x0funky/agent-sprite-forge/blob/main/skills/generate2dmap/scripts/export_tiled.py tier A 2026-12-02
+        import mpw_export
+        tb = mpw_export.tiled_bars(a.tmj, a.dir)
+        nxt = max(b[0] for b in bars) + 1
+        bars += [(nxt + i, name, ok, detail) for i, (name, ok, detail) in enumerate(tb)]
     if a.json:
         print(json.dumps([dict(bar=b[0], name=b[1], ok=b[2], detail=b[3]) for b in bars], indent=1))
     else:
@@ -2491,6 +2498,7 @@ def build_parser():
                    help="--period: land map, sea chart, mappa mundi or sky chart (their rules differ)")
     s.add_argument("--uses", help="--period: more conventions the map carries, comma separated (e.g. "
                    "mercator,land-contours,dot-map,greenwich)")
+    s.add_argument("--tmj", help="grid recipes: rerun the Tiled bars on this exported .tmj (cells, draw, tile names)")
     s.add_argument("--chokepoints", action="store_true", help="grid recipes: cells whose loss cuts the map, what each "
                    "cuts off, the minimum cut entrance to goal; writes chokepoints.json")
     s.add_argument("--fair", action="store_true", help="grid recipes: per-start distances to resources and "
