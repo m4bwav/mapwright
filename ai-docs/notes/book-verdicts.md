@@ -176,7 +176,7 @@ Both sides are stated. Nothing was overwritten without a line here.
 - **Seed hash.** Short and Adams suggest MD5. The 2026-11-14 ruling stands: a stable hash of mapwright's own choice, never the built-in `hash()`.
 - **Loops in BSP dungeons.** The textbook BSP (Shaker ch. 3) joins siblings only and has no loops. mapwright adds extra corridors. Kept ours; it now has a source in Short and Adams ch. 7 and 9.
 - **River methods.** Shaker's river agents and Short and Adams' filtered random walks are both weaker than flow routing. Kept flow routing; both rules rejected.
-- **Monmonier edition.** The references cite the 2018 third edition for insets and for counts against rates. The file read is the 1991 first edition, which supports both lines (ch. 4, p. 45; ch. 2, p. 22-23). New citations name the 1991 edition. The later editions' chapters on image and online maps are not on disk.
+- **Monmonier edition.** The references cite the 2018 third edition for insets and for counts against rates. The file read is the 1991 first edition, which supports both lines (ch. 4, p. 45; ch. 2, p. 22-23). New citations name the 1991 edition. The later editions' chapters on image and online maps were not read.
 
 Two books also disagreed with each other:
 
@@ -194,7 +194,7 @@ Two books also disagreed with each other:
 
 ## Remaining gaps after round 2
 
-- No book on disk covers wave function collapse. All four procedural-generation books of this round say so in their notes; Wang tiles and exit-matched blocks are the nearest thing covered. cities-and-dungeons 5.4 still rests on web sources.
+- No book supplied so far covers wave function collapse. All four procedural-generation books of this round say so in their notes; Wang tiles and exit-matched blocks are the nearest thing covered. cities-and-dungeons 5.4 still rests on web sources.
 - Cave generation now has two book sources; noise terrain (fBm, domain warping) gained nothing new.
 - Thrower was read by search, Harley and Woodward by search hits in six chapters, Goffart by its introduction and conclusion. None of their dates was cross-checked.
 - The 22 BUILD rows wait in [book-build-backlog.md](book-build-backlog.md). The first round's command proposals listed above still wait too.
