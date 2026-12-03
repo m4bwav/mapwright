@@ -84,7 +84,7 @@ Read these in the research pass without waiting: the Red Blob Games articles on 
 
 ## On disk (Mark supplied 2026-11-14)
 
-Found in `D:/RawStorage/BigDownloads/Unorganized` on 2026-11-14. Notes are written to `Ai/technique-harvest/ai-docs/books/<slug>/notes.md`, and the harvest ledger tracks each one's status.
+Found in `<books folder>/Unorganized` on 2026-11-14. Notes are written to `Ai/technique-harvest/ai-docs/books/<slug>/notes.md`, and the harvest ledger tracks each one's status.
 
 Being read (started 2026-11-14): Tyner *Principles of Map Design*; Brewer *Designing Better Maps*; *Map Use* vol. 1; Longley et al. *GIS&S* 4th ed.; Huggett *Fundamentals of Geomorphology*; Kanas *Solar System Maps*; Brotton *Twelve Maps*; Blando *Fantasy Mapmaker*; Lewis-Jones *The Writer's Map*; Fonstad *Atlas of Middle-earth* (method only); Gillett *World-Building*; Mongoose *Traveller World Builder's Handbook*; Pitt *Procedural Generation in Godot*; Green *PCG for C++*; *Cartographic Cinema*.
 
@@ -92,7 +92,7 @@ Skipped (no plugin use, or memoir, politics or fiction): Piechocki *Cartographic
 
 ## Distilled 2026-11-15
 
-Found 2026-11-14 in `D:/RawStorage/BigDownloads/Books and Texts` and queued; read and judged on 2026-11-15. Every rule's verdict, the rulings and the counts are in [book-verdicts.md](book-verdicts.md), round 2. Commands and checks waiting to be built are in [book-build-backlog.md](book-build-backlog.md).
+Found 2026-11-14 in `<books folder>/Books and Texts` and queued; read and judged on 2026-11-15. Every rule's verdict, the rulings and the counts are in [book-verdicts.md](book-verdicts.md), round 2. Commands and checks waiting to be built are in [book-build-backlog.md](book-build-backlog.md).
 
 | Book | Verdict | ADOPT / ALREADY / BUILD / REJECT |
 |---|---|---|
