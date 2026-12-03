@@ -1,3 +1,4 @@
+# harvestwright: asf-map-export https://github.com/0x0funky/agent-sprite-forge/blob/main/skills/generate2dmap/scripts/export_tiled.py tier A 2026-12-02 (Tiled draw and tile-name bar tests)
 """Tests for `export`: engine heightmaps, Tiled maps, deck plans to Universal VTT, hex battle PNG, terrain mesh,
 print-ready PDF and PNG. Each proof reads the written file back with code that does not share the writer."""
 import base64
@@ -413,6 +414,57 @@ class TestTiled(Base):
         with open(out, "w", encoding="utf-8") as f:
             f.write("{not json")
         self.assertEqual(len(failed(X.tiled_bars(out, self.dg))), 1)
+
+    # harvestwright: asf-map-export https://github.com/0x0funky/agent-sprite-forge/blob/main/skills/generate2dmap/scripts/export_tiled.py tier A 2026-12-02
+    def test_draw_and_name_bars(self):
+        out = self.d("draw.tmj")
+        X.export(self.dg, out, "tiled", "t")
+        good = load_json(out)
+
+        def bars_for(fn):
+            t = json.loads(json.dumps(good))
+            fn(t)
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump(t, f)
+            return X.tiled_bars(out, self.dg)
+        self.assertEqual(failed(bars_for(lambda t: None)), [])
+        names = [b[0] for b in bars_for(lambda t: None)]
+        self.assertIn("tiled: what Tiled draws equals the recipe", names)
+        self.assertIn("tiled: tile type names follow the recipe's order", names)
+
+        def small(t):
+            t["tilewidth"] = 16
+        self.assertEqual([b[0] for b in failed(bars_for(small))], ["tiled: what Tiled draws equals the recipe"])
+
+        def hidden(t):
+            t["layers"][0]["visible"] = False
+        self.assertEqual([b[0] for b in failed(bars_for(hidden))], ["tiled: what Tiled draws equals the recipe"])
+
+        def shifted(t):
+            t["layers"][0]["offsetx"] = 64
+        self.assertEqual([b[0] for b in failed(bars_for(shifted))], ["tiled: what Tiled draws equals the recipe"])
+
+        def relabel(t):
+            tiles = t["tilesets"][0]["tiles"]
+            for a, b in zip(tiles, reversed([x["type"] for x in tiles])):
+                a["type"] = b
+        self.assertEqual([b[0] for b in failed(bars_for(relabel))], ["tiled: tile type names follow the recipe's order"])
+
+        def tinted(t):
+            t["layers"][0]["tintcolor"] = "#ff0000"
+        self.assertEqual(len(failed(bars_for(tinted))), 1)
+
+    def test_check_reruns_tiled_bars(self):
+        out = self.d("chk.tmj")
+        X.export(self.dk, out, None, "t")
+        txt = run_cli("check", self.dk, "--tmj", out, "--no-regen", "--no-labels")
+        self.assertIn("what Tiled draws equals the recipe", txt)
+        t = load_json(out)
+        t["layers"][3]["visible"] = False                             # deck 2 hidden
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(t, f)
+        with self.assertRaises(SystemExit):
+            run_cli("check", self.dk, "--tmj", out, "--no-regen", "--no-labels")
 
     def test_refusals(self):
         with self.assertRaises(ValueError) as c:

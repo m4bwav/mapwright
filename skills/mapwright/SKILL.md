@@ -3,7 +3,7 @@ name: mapwright
 description: "Cartography for real, fantasy and sci-fi worlds: read, write, find and generate maps of places. Reads and converts GeoJSON, GPX, KML and shapefiles, finds OpenStreetMap or Overpass data with its licence, measures distance, area and scale, grows seeded worlds, regions, cities, dungeons, battle maps, star sectors, systems, planets and ship deck plans. Exports engine heightmaps (Unity, Unreal, Godot, Roblox), Tiled tilemaps, Universal VTT, meshes and PDFs. Use for any map of a place or world: 'what is in this GPX', 'KML to GeoJSON', 'find OpenStreetMap data for this area', 'make a fantasy continent map', 'generate a dungeon for my game', 'star sector or deck plan for my sci-fi setting', 'shortest path or chokepoints on my game map', 'export it as a Unity heightmap, Tiled map or dd2vtt'. Also 'refresh mapwright'. Not for code or repository maps (evergreen-map), data charts on a map such as choropleths (chartwright), 3D models of real places (polywright-capture) or pixel-art tiles (pixelwright)."
 license: MIT
 metadata:
-  version: 0.40.0
+  version: 0.41.0
 ---
 
 # mapwright
@@ -68,7 +68,7 @@ Read [references/cli-render.md](../../references/cli-render.md) for `label`, `le
 
 ## Export: games, tabletop, 3D and print
 
-- `MPW export DIR -o FILE [--to TARGET]` writes the file, reads it back and prints its proof bars (exit 1 when one fails). The extension picks the target: `.raw` Unity, `.r16`, `.obj`, `.tmj` Tiled, `.dd2vtt` Universal VTT; `--to unreal|godot|roblox|mesh|png|print`.
+- `MPW export DIR -o FILE [--to TARGET]` writes the file, reads it back and prints its proof bars (exit 1 when one fails). The extension picks the target: `.raw` Unity, `.r16`, `.obj`, `.tmj` Tiled, `.dd2vtt` Universal VTT; `--to unreal|godot|roblox|mesh|png|print`. A `.tmj` also gets two bars on what Tiled draws (hidden, faded, shifted or wrongly sized layers fail) and on the tile type names; `MPW check DIR --tmj X.tmj` reruns all Tiled bars on a file edited since.
 
 Read [references/cli-export.md](../../references/cli-export.md) before any export: the recipe-to-target table, sizes, sidecars, what is not verified in the engines (say so when handing files over) and print limits. Games, film and print: [references/games-film-print.md](../../references/games-film-print.md).
 

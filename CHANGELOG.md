@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261202-1 · 2026-12-02 · 0.41.0: Tiled draw and tile-name bars
+- because: technique harvest asf-map-export (agent-sprite-forge, https://github.com/0x0funky/agent-sprite-forge, MIT, idea only: its exporter re-renders its own Tiled output and refuses it unless it equals the reference). Written fresh, stdlib, at tile granularity.
+- files: scripts/mpw_export.py, scripts/mpw.py, tests/test_export.py, skills/mapwright/SKILL.md, references/cli-export.md, README.md, plugin.json, .claude-plugin/plugin.json
+- Two new Tiled bars: what Tiled draws equals the recipe (hidden, opacity, offsets, parallax, tint, map vs tileset tile size), and tile type names follow TILE_NAMES order. `check DIR --tmj X.tmj` reruns all Tiled bars. Before, 0 of 4 display or label mutations failed a bar; after, 4 of 4 (dungeon seed 7 and held-out deck seed 11). LDtk, wangsets and TSX collision stay out. Tests: 2 new.
+
 ### C-20261128-2 · 2026-11-28 · 0.40.0: deck dungeons
 - because: RPG book harvest verdict, Cardmaster Adventure Design Deck (TSR 1090, p. 15 laid-out mode: cards placed door to door form a map, re-entry draws a wander check, the run ends only on return to the start). Idea only; the card set, layout and walk are written fresh.
 - files: scripts/mpw_places.py, scripts/mpw.py, tests/test_deck_dungeon.py, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json

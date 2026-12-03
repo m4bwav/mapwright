@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# harvestwright: asf-map-export https://github.com/0x0funky/agent-sprite-forge/blob/main/skills/generate2dmap/scripts/export_tiled.py tier A 2026-12-02 (Tiled draw and tile-name bars)
 """mapwright exports: engine heightmaps (Unity RAW, Unreal and Godot 16-bit, Roblox with a colormap), Tiled maps
 (.tmj), deck plans to Universal VTT, hex battle maps to PNG, a terrain mesh (OBJ) with a polywright manifest, and
 print-ready PDF and PNG at a paper size. Standard library only. Every writer reads its own file back and returns
@@ -542,8 +543,62 @@ def tiled_bars(path, d):
                   for p in o.get("polyline", []) if not (0 <= o["x"] + p["x"] <= px_w and 0 <= o["y"] + p["y"] <= px_h))
         nobj = sum(len(L["objects"]) for L in tmj["layers"] if L["type"] == "objectgroup")
         bars.append(("tiled: wall and door objects inside the map", off == 0, "%d objects, %d points outside" % (nobj, off)))
+        bars += tiled_draw_bars(tmj, layers, w, h)
     except (ValueError, KeyError, TypeError, IndexError, OSError, struct.error, zlib.error) as e:
         bars.append(("tiled: parses", False, "%s: %s" % (e.__class__.__name__, e)))
+    return bars
+
+
+# harvestwright: asf-map-export https://github.com/0x0funky/agent-sprite-forge/blob/main/skills/generate2dmap/scripts/export_tiled.py tier A 2026-12-02
+# Idea only (MIT source, render-equals-reference gate); written fresh, stdlib, at tile granularity.
+def tiled_draw_bars(tmj, layers, w, h):
+    """Two bars on what Tiled shows, not what the cells hold.
+
+    Draw: each tile layer is drawn the way Tiled would place it (hidden or opacity 0 draws nothing, an offset of
+    whole tiles shifts it, a part-tile offset, a parallax or tint factor, or map tiles of another size than the
+    tileset's spoil every cell) and compared cell by cell with the recipe. Names: the tileset's tile types follow
+    TILE_NAMES in gid order, so a loader that reads types sees a wall as a wall."""
+    ts = tmj["tilesets"][0]
+    first = ts["firstgid"]
+    syms = {i + first: c for i, c in enumerate(TILE_SYMS)}
+    syms[0] = " "
+    size_ok = ((tmj["tilewidth"], tmj["tileheight"]) == (ts["tilewidth"], ts["tileheight"])
+               and tmj.get("orientation", "orthogonal") == "orthogonal")
+    tw, th = tmj["tilewidth"], tmj["tileheight"]
+    tl = [L for L in tmj["layers"] if L["type"] == "tilelayer"]
+    got = tiled_layers(tmj)
+    diff, why = 0, []
+    for (name, rows), L, (_, lw, lh, dt) in zip(layers, tl, got):
+        want = sum(1 for row in rows for c in row if c != " ")
+        ox, oy = L.get("offsetx", 0) or 0, L.get("offsety", 0) or 0
+        op = float(L.get("opacity", 1))
+        if not L.get("visible", True) or op <= 0:
+            diff += want
+            why.append(name + " not drawn")
+            continue
+        spoiled = (not size_ok or ox % tw or oy % th or op != 1 or float(L.get("parallaxx", 1)) != 1
+                   or float(L.get("parallaxy", 1)) != 1 or L.get("tintcolor"))
+        if spoiled:
+            diff += w * h
+            why.append(name + " drawn scaled, faded, shifted part-tile or tinted")
+            continue
+        sx, sy = int(ox // tw), int(oy // th)
+        n = 0
+        for y in range(h):
+            for x in range(w):
+                u, v = x - sx, y - sy
+                g = dt[v * lw + u] if 0 <= u < lw and 0 <= v < lh and v * lw + u < len(dt) else 0
+                if syms.get(g) != rows[y][x]:
+                    n += 1
+        if n:
+            why.append("%s %d cells" % (name, n))
+        diff += n
+    bars = [("tiled: what Tiled draws equals the recipe", diff == 0,
+             "%d of %d cells differ in %d layer(s)%s" % (diff, w * h * len(layers), len(layers),
+                                                         (": " + "; ".join(why)) if why else ""))]
+    types = [t.get("type", t.get("class")) for t in sorted(ts.get("tiles", []), key=lambda t: t["id"])]
+    ok = types == list(TILE_NAMES[:ts["tilecount"]])
+    bars.append(("tiled: tile type names follow the recipe's order", ok, ",".join(str(t) for t in types)))
     return bars
 
 
