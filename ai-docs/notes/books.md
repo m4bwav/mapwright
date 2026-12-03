@@ -2,7 +2,7 @@
 
 A starter list for Mark to supply, to be distilled with readwright under the technique harvest's book brief. Status is one of: wanted, owned, distilled, free online.
 
-Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (search API) and publisher pages: titles, authors and latest editions corrected, free copies linked, missing standards added. Check what is already on disk first: `python Ai/technique-harvest/scripts/book_harvest.py find`.
+Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (search API) and publisher pages: titles, authors and latest editions corrected, free copies linked, missing standards added. Check what Mark has already supplied first (the books folder he names for the session; ask, or read the git-ignored `ai-docs/books/local-paths.md` if present).
 
 ## Cartography and map design
 
@@ -19,7 +19,7 @@ Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (se
 | GIS Cartography: A Guide to Effective Map Design (3rd ed., CRC, 2020) | Gretchen Peterson | wanted | Map design inside GIS tools, checklists |
 | Principles of Map Design (Guilford, 2010) | Judith Tyner | wanted | Type placement, layout and symbol rules in one textbook |
 | Map Use: Reading, Analysis, Interpretation (latest ed. per OL 2025) | A. Jon Kimerling and others | wanted | The reading side: how people read and measure maps |
-| How to Lie with Maps (3rd ed., 2018) | Mark Monmonier | distilled 2026-11-15 from the 1st ed. (1991), the edition on disk; 3rd ed. still wanted for its chapters on image and online maps | What maps distort, on purpose or not |
+| How to Lie with Maps (3rd ed., 2018) | Mark Monmonier | distilled 2026-11-15 from the 1st ed. (1991), the edition read; 3rd ed. still wanted for its chapters on image and online maps | What maps distort, on purpose or not |
 | Map Generalization: Making Rules for Knowledge Representation (1991) | Barbara Buttenfield, Robert McMaster (eds.) | wanted | Rule-based simplification and label decisions for code |
 
 ## Projections and geodata
@@ -45,7 +45,7 @@ Dropped: On the Map (Simon Garfield) - popular anecdotes, nothing Brotton and th
 
 | Title | Author | Status | Why |
 |---|---|---|---|
-| Geosystems (11th ed., Pearson, 2022) | Robert Christopherson, Ginger Birkeland and others | notes 2026-11-16 from the 10th ed. on disk | Climate, landforms, rivers, biomes in one textbook |
+| Geosystems (11th ed., Pearson, 2022) | Robert Christopherson, Ginger Birkeland and others | notes 2026-11-16 from the 10th ed. | Climate, landforms, rivers, biomes in one textbook |
 | Fundamentals of Geomorphology (5th ed., Routledge, 2022) | Richard Huggett | wanted | How terrain forms and erodes |
 
 ## Procedural generation
@@ -82,9 +82,9 @@ Dropped: On the Map (Simon Garfield) - popular anecdotes, nothing Brotton and th
 
 Read these in the research pass without waiting: the Red Blob Games articles on polygon maps and hex grids, the "Generating fantasy maps" write-up by Martin O'Leary, the Cartographers' Guild tutorials, the documentation of the open browser world generators, and the Traveller Map (travellermap.com) sector data formats.
 
-## On disk (Mark supplied 2026-11-14)
+## Supplied by Mark 2026-11-14
 
-Found in `<books folder>/Unorganized` on 2026-11-14. Notes are written to `Ai/technique-harvest/ai-docs/books/<slug>/notes.md`, and the harvest ledger tracks each one's status.
+Notes are written to `Ai/technique-harvest/ai-docs/books/<slug>/notes.md`, and the harvest ledger tracks each one's status.
 
 Being read (started 2026-11-14): Tyner *Principles of Map Design*; Brewer *Designing Better Maps*; *Map Use* vol. 1; Longley et al. *GIS&S* 4th ed.; Huggett *Fundamentals of Geomorphology*; Kanas *Solar System Maps*; Brotton *Twelve Maps*; Blando *Fantasy Mapmaker*; Lewis-Jones *The Writer's Map*; Fonstad *Atlas of Middle-earth* (method only); Gillett *World-Building*; Mongoose *Traveller World Builder's Handbook*; Pitt *Procedural Generation in Godot*; Green *PCG for C++*; *Cartographic Cinema*.
 
@@ -92,7 +92,7 @@ Skipped (no plugin use, or memoir, politics or fiction): Piechocki *Cartographic
 
 ## Distilled 2026-11-15
 
-Found 2026-11-14 in `<books folder>/Books and Texts` and queued; read and judged on 2026-11-15. Every rule's verdict, the rulings and the counts are in [book-verdicts.md](book-verdicts.md), round 2. Commands and checks waiting to be built are in [book-build-backlog.md](book-build-backlog.md).
+Supplied 2026-11-14 and queued; read and judged on 2026-11-15. Every rule's verdict, the rulings and the counts are in [book-verdicts.md](book-verdicts.md), round 2. Commands and checks waiting to be built are in [book-build-backlog.md](book-build-backlog.md).
 
 | Book | Verdict | ADOPT / ALREADY / BUILD / REJECT |
 |---|---|---|
@@ -107,9 +107,9 @@ Found 2026-11-14 in `<books folder>/Books and Texts` and queued; read and judged
 
 Notes:
 
-- The Monmonier file is named for a December 2014 printing, but its title page is copyright 1991: it is the first edition, eleven chapters. The later editions' chapters are not on disk. References cite it as "1991 ed.".
+- The Monmonier copy read is a December 2014 printing, but its title page is copyright 1991: it is the first edition, eleven chapters. The later editions' chapters were not read. References cite it as "1991 ed.".
 - Dates taken from Thrower, Harley and Woodward, and Goffart are marked "(book fact, not cross-checked)" in the references.
-- No book on disk covers wave function collapse. The four procedural-generation books above each say so in their notes, and the two read on 2026-11-14 (Pitt, Green) added nothing on it. A book or paper on it is still wanted; until then `references/cities-and-dungeons.md` 5.4 rests on web sources.
+- No book supplied so far covers wave function collapse. The four procedural-generation books above each say so in their notes, and the two read on 2026-11-14 (Pitt, Green) added nothing on it. A book or paper on it is still wanted; until then `references/cities-and-dungeons.md` 5.4 rests on web sources.
 
 ## Distilled 2026-11-17 (round 3)
 
