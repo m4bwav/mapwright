@@ -95,3 +95,13 @@ Books: VA = van Altena and Wabinski (eds.), Tactile Mapping (2025). ST = Stott, 
 | R3-10 | `render --rough N` | Seeded vertex jitter scaled to feature size, any style. Tests: Hausdorff distance to the clean line at most N px; same seed identical | No number | HA sec. 15-16 | scripts/mpw_render.py | small |
 | R3-11 | `render --pictorial` (POI icon layer) | One icon per POI with collision avoidance, knock-out stroke for pale icons, then a gap-fill pass. Tests: zero icon-icon and icon-label overlaps; every icon within 0.15 luminance of paper has a stroke | 0.15 ours | HA sec. 10-12, 16 | scripts/mpw_render.py | medium |
 | R3-12 | `--compress k` | Radial distance compression of POI sets toward a focus. Tests: distance rank order preserved; max/median distance ratio reduced; output says "not to scale" | No number | HA sec. 21-23 | scripts/mpw_render.py | small |
+
+## From the blog harvest (2026-12-04)
+
+- **Real island as a fantasy base** (`generate world --from-dem FILE|BBOX`, medium). For a believable invented
+  island, start from a real island's elevation (public terrain tiles, for example the Terrarium-encoded
+  elevation tiles on AWS Open Data) instead of noise: rename, re-sea-level and restyle it. polywright `pw.py place`
+  already fetches elevation for real places; reuse its fetch, keep the source's credit line in the map's
+  licence block. Check: a known island's coastline from the DEM at sea level 0 matches its OSM coastline within
+  a set tolerance. Source: Sprite Fusion blog, "Making a Fantasy Map Like a 16th-Century Atlas" (2026-11-25), via
+  the technique-harvest blog source.
