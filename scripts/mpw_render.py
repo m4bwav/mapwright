@@ -51,6 +51,10 @@ STYLES = {
     "star-chart": dict(desc="night palette with a decorative star field (real stars: mpw.py sky)", land="flat", landc="#1b2348", sea=("#0b1026", "#0b1026"),
                        shade=0.25, coast="#c9d4ff", river="#8fa2e8", lake="#0b1026", roads=("#c9d4ff", "#a8b6ee", "#8090c8"),
                        dot="#ffe9a8", ink="#e9ecff", halo="#0b1026", font=SANS, stars=True, paper="#0b1026"),
+    "fantasy": dict(desc="hand-drawn fantasy map: drawn peaks, hills and trees, shore ripples, aged parchment, compass rose",
+                    land="parch", landc="#f0e2bd", sea=("#e2d2a6", "#e2d2a6"), shade=0.0, coast="#2b1d10",
+                    river="#46607a", lake="#d9d2ac", roads=("#8a3a24", "#8a3a24", "#9a5a3a"), dot="#2b1d10",
+                    ink="#2b1d10", halo="#f0e2bd", font=OLD, paper="#e2d2a6", fantasy=True),
 }
 DEFAULT_STYLE = "topographic"
 
@@ -299,13 +303,64 @@ def _ramp(stops, v):
     return G.hex_rgb(stops[-1][1])
 
 
-def land_rows(rc, m, st):
-    """RGB rows of the land and sea raster for a style, with Horn hillshade."""
+def _parch_field(seed, Hh, Wd):
+    """Aged-paper brightness per pixel: soft mottling, a few stains, grain and a vignette. Seeded."""
+    import random
+    rng = random.Random(seed * 7919 + 17)
+    n = 12
+    grid = [[rng.uniform(-1.0, 1.0) for _ in range(n + 1)] for _ in range(n + 1)]
+    stains = [(rng.random(), rng.random(), rng.uniform(0.04, 0.12), rng.uniform(0.04, 0.09)) for _ in range(5)]
+    out = []
+    for r in range(Hh):
+        v = r / max(1, Hh - 1)
+        gy = v * n
+        iy = min(int(gy), n - 1)
+        fy = gy - iy
+        fy = fy * fy * (3 - 2 * fy)
+        row = []
+        for c in range(Wd):
+            u = c / max(1, Wd - 1)
+            gx = u * n
+            ix = min(int(gx), n - 1)
+            fx = gx - ix
+            fx = fx * fx * (3 - 2 * fx)
+            g0, g1 = grid[iy], grid[iy + 1]
+            a = g0[ix] + (g0[ix + 1] - g0[ix]) * fx
+            b = g1[ix] + (g1[ix + 1] - g1[ix]) * fx
+            k = 1.0 + 0.035 * (a + (b - a) * fy)
+            for sx, sy, sr, sk in stains:
+                d2 = ((u - sx) ** 2 + (v - sy) ** 2) / (sr * sr)
+                if d2 < 1.0:
+                    k -= sk * (1.0 - d2) ** 2
+            e = max(abs(u - 0.5), abs(v - 0.5)) * 2.0
+            if e > 0.55:
+                k -= 0.22 * ((e - 0.55) / 0.45) ** 2
+            k += rng.uniform(-0.025, 0.025)
+            row.append(k)
+        out.append(row)
+    return out
+
+
+def land_rows(rc, m, st, keep=None):
+    """RGB rows of the land and sea raster for a style, with Horn hillshade.
+
+    keep: optional dict that receives the height grid Z and pixel size px.
+    """
     x0, y0, x1, y1 = rc["extent"]
     M = dict(X=m["x"], Y=m["y"], tris=G._tris(m))
     R = int(rc["params"].get("raster_px", 512))
+    if st["land"] == "parch":
+        R = max(R, 768)
     Z, B, px = G.raster(M, m["h"], m["biome"], x0, y0, x1, y1, R)
     Hh, Wd = len(Z), len(Z[0])
+    if keep is not None:
+        keep.update(Z=Z, px=px)
+    if st["land"] == "parch":
+        P = _parch_field(rc["seed"], Hh, Wd)
+        lc, sc = G.hex_rgb(st["landc"]), G.hex_rgb(st["sea"][0])
+        return [bytearray(b for c in range(Wd) for b in
+                          (max(0, min(255, int(ch * P[r][c]))) for ch in (lc if Z[r][c] >= 0 else sc)))
+                for r in range(Hh)]
     biome_rgb = [G.hex_rgb(b[1]) for b in G.BIOMES]
     sat_rgb = [G.hex_rgb(SAT.get(b[0], b[1])) for b in G.BIOMES]
     sea_hi, sea_lo = st["sea"]
@@ -550,7 +605,10 @@ def legend_entries(features, m, st, rc):
                             dash="3 2" if rank == "track" else ""))
     for rank in ("city", "town", "village"):
         if kinds.get("settlement:" + rank):
-            ent.append(dict(kind="dot", label=rank, r=DOT[rank], fill=st["dot"]))
+            if st.get("fantasy") and rank == "city":
+                ent.append(dict(kind="glyph", label=rank, d=castle_d(11, 5, 0.9), fill=st["dot"]))
+            else:
+                ent.append(dict(kind="dot", label=rank, r=DOT[rank], fill=st["dot"]))
     return ent
 
 
@@ -572,6 +630,9 @@ def legend_svg(entries, frame, st):
         if e["kind"] == "swatch":
             o.append('<rect x="%.1f" y="%.1f" width="22" height="10" fill="%s" stroke="%s" stroke-width="0.5"/>'
                      % (sx, y, e["fill"], e.get("stroke", st["ink"])))
+        elif e["kind"] == "glyph":
+            o.append('<path transform="translate(%.1f %.1f)" d="%s" fill="%s" stroke="%s" stroke-width="0.8"/>'
+                     % (sx, y, e["d"], e.get("fill", st["halo"]), st["ink"]))
         elif e["kind"] == "line":
             o.append('<path d="M%.1f %.1fh22" stroke="%s" stroke-width="%.1f" fill="none"%s/>'
                      % (sx, y + 5, e["stroke"], e["width"], ' stroke-dasharray="%s"' % e["dash"] if e.get("dash") else ""))
@@ -581,6 +642,254 @@ def legend_svg(entries, frame, st):
         o.append('<text x="%.1f" y="%.1f">%s</text>' % (sx + 30, y + 9, escape(e["label"])))
     o.append("</g>")
     return o, box
+
+
+# ------------------------------------------------------------------ fantasy style furniture
+FOREST_BIOMES = ("boreal forest", "temperate seasonal forest", "temperate rainforest", "tropical seasonal forest",
+                 "tropical rainforest")
+
+
+def _spaced(cands, gap):
+    """Greedy blue-noise pick: keep (x, y, ...) tuples in order, none closer than gap px."""
+    cell = {}
+    kept = []
+    g2 = gap * gap
+    for c in cands:
+        x, y = c[0], c[1]
+        gx, gy = int(x // gap), int(y // gap)
+        if any((q[0] - x) ** 2 + (q[1] - y) ** 2 < g2
+               for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for q in cell.get((i, j), ())):
+            continue
+        cell.setdefault((gx, gy), []).append(c)
+        kept.append(c)
+    return kept
+
+
+def symbol_scale(s):
+    """Symbol size factor from map scale s (px per km): 1 on a world map, up to 2.4 on a close region."""
+    return max(1.0, min(2.4, math.sqrt(max(s, 1e-9))))
+
+
+def _pick(cands, size_of, k=0.62):
+    """Variable-gap blue-noise pick: two marks keep at least k * (size_a + size_b) apart."""
+    cell = {}
+    big = max([size_of(c) for c in cands] or [1.0])
+    gs = max(1.0, 2 * k * big)
+    kept = []
+    for c in cands:
+        x, y, r = c[0], c[1], size_of(c)
+        gx, gy = int(x // gs), int(y // gs)
+        if any((q[0] - x) ** 2 + (q[1] - y) ** 2 < (k * (r + size_of(q))) ** 2
+               for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for q in cell.get((i, j), ())):
+            continue
+        cell.setdefault((gx, gy), []).append(c)
+        kept.append(c)
+    return kept
+
+
+def relief_symbols(rc, m, frame, st, avoid=()):
+    """Pictorial peaks, foothills, hill arcs and forest clumps for the fantasy style, drawn back to front.
+
+    Returns (svg lines, counts). Peaks go on the highest land and grow with height and map scale; foothills
+    ring the ranges; arcs mark the remaining hills; trees gather in clumps on forest biomes, dense at the core.
+    avoid: (x, y, r) circles in px kept clear (settlements).
+    """
+    x0, y0, s, Hs = frame
+    seed = rc["seed"]
+    X, Y, H, oc, lk, bi = m["x"], m["y"], m["h"], m["ocean"], m["lake"], m["biome"]
+    riv = m.get("river") or [0] * len(X)
+    k = symbol_scale(s)
+    sp = float(m.get("sp") or 5.0) * s
+    land = sorted(h for h, o, l in zip(H, oc, lk) if not o and l < 0)
+    if not land:
+        return [], dict(peaks=0, hills=0, trees=0)
+    hmax = land[-1]
+    t_m = max(land[int(len(land) * 0.90)], 900.0 / G.ELEV_LAND)
+    t_h = max(land[int(len(land) * 0.72)], 350.0 / G.ELEV_LAND)
+    t_top = land[int(len(land) * 0.985)]
+    forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
+    pk, hl, tr = [], [], []
+    for i in range(len(X)):
+        if oc[i] or lk[i] >= 0:
+            continue
+        cx, cy = (X[i] - x0) * s, (Y[i] - y0) * s
+        if not (16 < cx < W - 16 and 20 < cy < Hs - 10):
+            continue
+        if any((cx - ax) ** 2 + (cy - ay) ** 2 < ar * ar for ax, ay, ar in avoid):
+            continue
+        h = H[i]
+        x, y = cx + (G.u01(seed, 931, i) - 0.5) * sp * 1.4, cy + (G.u01(seed, 932, i) - 0.5) * sp * 1.4
+        if h >= t_m:
+            t = min(1.0, (h - t_m) / max(1e-9, hmax - t_m))
+            hw = k * (5.5 + 9.0 * t ** 0.8 + 2.5 * G.u01(seed, 935, i)) * (1.35 if h >= t_top else 1.0)
+            pk.append((x, y, hw, i, h))
+        elif h >= t_h:
+            hl.append((x, y, k * (3.5 + 2.5 * G.u01(seed, 934, i)), i, h))
+        elif bi[i] in forest and not riv[i]:
+            for j in range(3):
+                tx = cx + (G.u01(seed, 940 + j, i) - 0.5) * sp * 1.2
+                ty = cy + (G.u01(seed, 950 + j, i) - 0.5) * sp * 1.2
+                tr.append((tx, ty, k * (1.6 + 1.3 * G.u01(seed, 960 + j, i) ** 2), i * 3 + j, h))
+    # peaks: tallest first, a little noise in the order so ranges are not a lattice
+    span = max(1e-9, hmax - t_m)
+    pk = _pick(sorted(pk, key=lambda c: (-(c[4] + 0.6 * span * G.u01(seed, 939, c[3])), c[3])),
+               lambda c: c[2], 0.55)
+    # foothills: hill-band cells near a peak become small peaks, the rest stay arcs
+    near = 3.2 * max([p[2] for p in pk] or [0])
+    grid = {}
+    for p in pk:
+        grid.setdefault((int(p[0] // max(near, 1)), int(p[1] // max(near, 1))), []).append(p)
+
+    def by_peak(c):
+        gx, gy = int(c[0] // max(near, 1)), int(c[1] // max(near, 1))
+        return any((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 < (q[2] * 2.6) ** 2
+                   for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for q in grid.get((i, j), ()))
+    foot = [(c[0], c[1], c[2] * 1.15, c[3], c[4], True) for c in hl if by_peak(c)]
+    arcs = [c for c in hl if not by_peak(c)]
+    peaks = _pick([p + (False,) for p in pk] + sorted(foot, key=lambda c: (-c[4], c[3])), lambda c: c[2], 0.55)
+    arcs = _pick(sorted(arcs, key=lambda c: (G.u01(seed, 941, c[3]), c[3])), lambda c: c[2] * 1.6, 0.7)
+    arcs = [c for c in arcs if all((c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 > (p[2] + c[2]) ** 2 for p in peaks)]
+    # forests: clump centres, then keep trees by distance to the nearest centre
+    R = 26.0 * k
+    centres = _spaced(sorted(tr, key=lambda c: (G.u01(seed, 942, c[3]), c[3])), R * 0.9)
+    cg = {}
+    for c in centres:
+        cg.setdefault((int(c[0] // R), int(c[1] // R)), []).append(c)
+    keep = []
+    for c in tr:
+        gx, gy = int(c[0] // R), int(c[1] // R)
+        d = min([math.hypot(q[0] - c[0], q[1] - c[1])
+                 for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for q in cg.get((i, j), ())] or [R * 9])
+        if G.u01(seed, 943, c[3]) < max(0.0, 1.0 - d / (R * 1.15)) ** 0.7:
+            keep.append(c)
+    trees = _pick(sorted(keep, key=lambda c: (G.u01(seed, 933, c[3]), c[3])), lambda c: c[2], 0.85)
+    trees = [c for c in trees if all((c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 > (p[2] * 0.9) ** 2 for p in peaks)]
+    ink, paper = st["ink"], st["landc"]
+    o = ['<g class="relief-symbols" fill="none" stroke="%s" stroke-linejoin="round" stroke-linecap="round">' % ink]
+    for x, y, w, i, h in sorted(arcs, key=lambda c: (c[1], c[3])):
+        o.append('<path stroke-width="%.2f" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>'
+                 % (0.75 * k ** 0.5, x - w, y, x, y - w * 1.1, x + w, y))
+        o.append('<path stroke-width="0.5" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>'
+                 % (x + w * 0.2, y - w * 0.4, x + w * 0.6, y - w * 0.3, x + w * 0.8, y - 0.3))
+    for x, y, hw, i, h, ft in sorted(peaks, key=lambda c: (c[1], c[3])):
+        ht = hw * ((0.75 if ft else 1.0) + 0.45 * G.u01(seed, 936, i))
+        tx = x + (G.u01(seed, 937, i) - 0.5) * hw * 0.6
+        top = y - ht
+        lx, rx = x - hw, x + hw
+        sides = "M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1f" % (
+            lx, y, (lx + tx) / 2 + hw * 0.08, (y + top) / 2, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y)
+        o.append('<path fill="%s" stroke="none" d="%sZ"/>' % (paper, sides))
+        o.append('<path fill="%s" fill-opacity="0.13" stroke="none" d="M%.1f %.1fQ%.1f %.1f %.1f %.1fL%.1f %.1fZ"/>'
+                 % (ink, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y, x + hw * 0.1, y))
+        n = 3 if ft else 4 + int(hw / (4.0 * k))
+        hatch = []
+        for q in range(n):
+            f = 0.18 + 0.72 * q / max(1, n - 1)
+            hx, hy = tx + (rx - tx) * f, top + ht * f
+            hatch.append("M%.1f %.1fL%.1f %.1f" % (hx - 0.6, hy + 0.8, hx - hw * 0.3 * (1 - f) - 0.8, y - 0.5))
+        for f in (0.45, 0.75):
+            if not ft and G.u01(seed, 944, i) > 0.3:
+                hx, hy = tx + (lx - tx) * f, top + ht * f
+                hatch.append("M%.1f %.1fL%.1f %.1f" % (hx + 0.8, hy + 0.6, hx + hw * 0.12, hy + ht * 0.18))
+        o.append('<path stroke-width="%.2f" d="%s"/>' % (0.45 * k ** 0.4, "".join(hatch)))
+        o.append('<path stroke-width="%.2f" d="%s"/>' % ((0.8 if ft else 1.05) * k ** 0.5, sides))
+    for x, y, r, i, h in sorted(trees, key=lambda c: (c[1], c[3])):
+        cy = y - 0.9 * k - r
+        if G.u01(seed, 945, i) < 0.55:  # lollipop
+            o.append('<path stroke-width="0.6" d="M%.1f %.1fv%.1f"/><circle cx="%.1f" cy="%.1f" r="%.2f" fill="%s" '
+                     'stroke-width="0.6"/>' % (x, y, -1.1 * k, x, cy, r, paper))
+        else:  # cloud top: three bumps over a flat base
+            a = r * 0.62
+            o.append('<path fill="%s" stroke-width="0.6" d="M%.1f %.1fa%.2f %.2f 0 0 1 %.2f %.2fa%.2f %.2f 0 0 1 %.2f 0'
+                     'a%.2f %.2f 0 0 1 %.2f %.2fZ"/>'
+                     % (paper, x - r, y - 0.6 * k, a, a, a * 0.9, -a * 1.2, a, a * 1.1, a * 1.4, a, a, a * 0.9, a * 1.2))
+        o.append('<path stroke-width="0.45" d="M%.1f %.1fa%.2f %.2f 0 0 0 %.2f %.2f"/>'
+                 % (x + r * 0.2, cy + r * 0.75, r * 0.8, r * 0.8, r * 0.6, -r * 0.9))
+    o.append("</g>")
+    return o, dict(peaks=len(peaks), hills=len(arcs), trees=len(trees))
+
+
+def ripple_svg(Z, frame, st, coast_d, rings=(3.0, 6.5, 10.5, 15.0)):
+    """Shore ripple lines: rings offset from the coast, kept to the sea by a raster mask."""
+    x0, y0, s, Hs = frame
+    Hh, Wd = len(Z), len(Z[0])
+    rows = [bytes(255 if v < 0 else 0 for v in row) for row in Z]
+    mimg = base64.b64encode(G.png_bytes(Wd, Hh, rows, 8, 0)).decode()
+    ring = []
+    rs = sorted(rings, reverse=True)
+    for k, d in enumerate(rs):
+        g = int(255 * (0.3 + 0.7 * k / max(1, len(rs) - 1)))
+        ring.append('<path stroke="#%02x%02x%02x" stroke-width="%.1f" d="%s"/>' % (g, g, g, 2 * d, coast_d))
+        ring.append('<path stroke="#000000" stroke-width="%.1f" d="%s"/>' % (2 * d - 1.1, coast_d))
+    head = ['<defs><mask id="sea-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="%d" height="%.1f">'
+            '<image href="data:image/png;base64,%s" width="%d" height="%.1f" preserveAspectRatio="none"/></mask>'
+            % (W, Hs, mimg, W, Hs),
+            '<mask id="ripple-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="%d" height="%.1f">'
+            '<g fill="none" stroke-linejoin="round" stroke-linecap="round">' % (W, Hs)]
+    tail = ['</g></mask></defs>',
+            '<g class="ripples" mask="url(#sea-mask)"><rect width="%d" height="%.1f" fill="%s" fill-opacity="0.8" '
+            'mask="url(#ripple-mask)"/></g>' % (W, Hs, st["coast"])]
+    return head + ring + tail
+
+
+def castle_d(x, y, k=1.0):
+    """A small walled town with two towers, base centred on (x, y)."""
+    pts = [(-5, 3), (-5, -4), (-4, -4), (-4, -3), (-3, -3), (-3, -4), (-2, -4), (-2, -1), (2, -1), (2, -4), (3, -4),
+           (3, -3), (4, -3), (4, -4), (5, -4), (5, 3)]
+    return "M" + "L".join("%.1f %.1f" % (x + a * k, y + b * k) for a, b in pts) + "Z"
+
+
+def compass_rose(frame, st):
+    """An eight-point compass rose with a ring, top right. Returns (lines, box)."""
+    x0, y0, s, Hs = frame
+    R = 30.0
+    cx, cy = W - MARGIN - 16 - R, MARGIN + 22 + R
+    box = (cx - R - 4, cy - R - 18, cx + R + 4, cy + R + 4)
+    ink, paper = st["ink"], st["landc"]
+    f = escape(st["font"], {"'": "&apos;"})
+    o = ['<g class="north">',
+         '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" fill-opacity="0.6" stroke="%s" stroke-width="0.8"/>'
+         % (cx, cy, R * 0.72, paper, ink),
+         '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" stroke-width="0.5"/>' % (cx, cy, R * 0.62, ink)]
+    for k in (1, 3, 5, 7, 0, 2, 4, 6):
+        a = math.radians(45 * k - 90)
+        L = R if k % 2 == 0 else R * 0.55
+        wd = R * (0.16 if k % 2 == 0 else 0.12)
+        tx, ty = cx + L * math.cos(a), cy + L * math.sin(a)
+        lx, ly = cx + wd * math.cos(a - math.pi / 2), cy + wd * math.sin(a - math.pi / 2)
+        rx, ry = cx + wd * math.cos(a + math.pi / 2), cy + wd * math.sin(a + math.pi / 2)
+        o.append('<path d="M%.1f %.1fL%.1f %.1fL%.1f %.1fZ" fill="%s" stroke="%s" stroke-width="0.6"/>'
+                 % (cx, cy, tx, ty, lx, ly, ink, ink))
+        o.append('<path d="M%.1f %.1fL%.1f %.1fL%.1f %.1fZ" fill="%s" stroke="%s" stroke-width="0.6"/>'
+                 % (cx, cy, tx, ty, rx, ry, paper, ink))
+    o.append('<circle cx="%.1f" cy="%.1f" r="1.6" fill="%s"/>' % (cx, cy, ink))
+    o.append('<text x="%.1f" y="%.1f" text-anchor="middle" font-family="%s" font-size="13" font-weight="bold" '
+             'fill="%s">N</text>' % (cx, cy - R - 4, f, ink))
+    o.append("</g>")
+    return o, box
+
+
+def ornate_frame(Hs, st):
+    """Double neatline with a chequered band between, like an old printed map."""
+    ink, paper = st["ink"], st["landc"]
+    o = ['<g class="frame">',
+         '<rect x="3" y="3" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="6"/>' % (W - 6, Hs - 6, paper),
+         '<rect x="1" y="1" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="2"/>' % (W - 2, Hs - 2, ink)]
+    seg = 25.0
+    d = []
+    x = 2.0
+    while x < W - 2:
+        d.append("M%.1f 4H%.1fM%.1f %.1fH%.1f" % (x, min(x + seg, W - 2), x, Hs - 4, min(x + seg, W - 2)))
+        x += 2 * seg
+    y = 2.0
+    while y < Hs - 2:
+        d.append("M4 %.1fV%.1fM%.1f %.1fV%.1f" % (y, min(y + seg, Hs - 2), W - 4, y, min(y + seg, Hs - 2)))
+        y += 2 * seg
+    o.append('<path d="%s" stroke="%s" stroke-width="2.5" fill="none"/>' % ("".join(d), ink))
+    o.append('<rect x="6" y="6" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="0.8"/>'
+             % (W - 12, Hs - 12, ink))
+    o.append("</g>")
+    return o
 
 
 # ------------------------------------------------------------------ render
@@ -714,7 +1023,9 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     frame = _frame(rc)
     x0, y0, s, Hs = frame
     times = {}
-    rows = land_rows(rc, m, st)
+    keep = {}
+    rows = land_rows(rc, m, st, keep=keep)
+    fan = bool(st.get("fantasy"))
     times["raster"] = time.perf_counter() - t0
     img = base64.b64encode(G.png_bytes(len(rows[0]) // 3, len(rows), rows, 8, 2)).decode()
     fam = escape(st["font"], {"'": "&apos;"})
@@ -737,6 +1048,13 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
         k = f["properties"]["kind"]
         {"lake": lakes, "river": rivers, "coast": coast, "road": roads, "track": roads,
          "settlement": sets}.get(k, []).append(f)
+    cd = ["M" + "L".join(_P(c, x0, y0, s) for c in f["geometry"]["coordinates"]) for f in coast]
+    sym_counts = None
+    if fan:
+        o += ripple_svg(keep["Z"], frame, st, "".join(cd))
+        avoid = [_to_px(f["geometry"]["coordinates"], x0, y0, s) + (DOT[f["properties"]["rank"]] + 6,) for f in sets]
+        sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid)
+        o += sym
     n_ground = len(o)
     d_l = []
     for f in lakes:
@@ -752,8 +1070,8 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
         o.append('<path stroke-width="%.2f" d="M%s"/>' % (w, "L".join(_P(c, x0, y0, s) for c in f["geometry"]["coordinates"])))
     o.append("</g>")
     n_water = len(o)
-    cd = ["M" + "L".join(_P(c, x0, y0, s) for c in f["geometry"]["coordinates"]) for f in coast]
-    o.append('<path class="coast" fill="none" stroke="%s" stroke-width="1.1" d="%s"/>' % (st["coast"], "".join(cd)))
+    o.append('<path class="coast" fill="none" stroke="%s" stroke-width="%s" d="%s"/>'
+             % (st["coast"], "1.5" if fan else "1.1", "".join(cd)))
     parts = dict(head=o[:1], ground=o[1:n_ground], water=o[n_ground:n_water], coast=o[n_water:])
     o = []
     arrows = current_arrows(rc, m, frame) if currents else []
@@ -767,18 +1085,28 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
                     "L".join(_P(c, x0, y0, s) for c in f["geometry"]["coordinates"])))
     for f in sets:
         p = _to_px(f["geometry"]["coordinates"], x0, y0, s)
+        if fan and f["properties"]["rank"] == "city":
+            o.append('<path class="castle" d="%s" fill="%s" stroke="%s" stroke-width="0.8"/>'
+                     % (castle_d(p[0], p[1]), st["dot"], st["halo"]))
+            continue
         o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" stroke="%s" stroke-width="0.8"/>'
                  % (p[0], p[1], DOT[f["properties"]["rank"]], st["dot"], st["halo"]))
     times["features"] = time.perf_counter() - t0 - times["raster"]
     # furniture first, so labels keep clear of it
     title = title if title is not None else "%s seed %d" % (rc["kind"], rc["seed"])
-    tb = text_box(MARGIN + 6, MARGIN + 24, 20, title, pad=4, mono=st.get("mono"), metrics=metrics)
+    tsize, tx_, ty_ = (26, MARGIN + 20, MARGIN + 38) if fan else (20, MARGIN + 6, MARGIN + 24)
+    tb = text_box(tx_, ty_, tsize, title, pad=10 if fan else 4, mono=st.get("mono"), metrics=metrics)
     sb, sbox, km = scale_bar(frame, rc, st)
-    na, nbox = north_arrow(frame, st)
+    na, nbox = compass_rose(frame, st) if fan else north_arrow(frame, st)
     ents = legend_entries(feats, m, st, rc)
     for kind in ("warm", "cold"):
         if any(a[0] == kind for a in arrows):
             ents.append(dict(kind="line", label="%s current" % kind, stroke=CURRENT_COL[kind], width=1.6))
+    if fan and sym_counts:
+        for key, lab, d in (("peaks", "mountains", "M2 9L11 0L20 9"), ("hills", "hills", "M4 9Q11 2 18 9"),
+                            ("trees", "forest", "M6 8a3 3.3 0 1 1 6 0ZM14 9a3 3.3 0 1 1 6 0Z")):
+            if sym_counts[key]:
+                ents.append(dict(kind="glyph", label=lab, d=d))
     lg, lbox = legend_svg(ents, frame, st)
     placed, dropped = place_labels(feats, frame, st, reserved=[tb, sbox, nbox, lbox], metrics=metrics)
     times["labels"] = time.perf_counter() - t0 - times["raster"] - times["features"]
@@ -796,20 +1124,31 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
             attrs.append('transform="rotate(%g %.1f %.1f)"' % (lb["angle"], lb["x"], lb["y"]))
         o.append("<text %s>%s</text>" % (" ".join(attrs), escape(lb["text"])))
     o.append("</g>")
-    o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" fill-opacity="0.75"/>'
-             % (tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1], st["halo"]))
-    o.append('<text class="title" x="%.1f" y="%.1f" font-family="%s" font-size="20" fill="%s">%s</text>'
-             % (MARGIN + 6, MARGIN + 24, fam, st["ink"], escape(title)))
+    if fan:
+        o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" fill-opacity="0.92" stroke="%s" '
+                 'stroke-width="1.6"/>' % (tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1], st["halo"], st["ink"]))
+        o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="0.6"/>'
+                 % (tb[0] + 3.5, tb[1] + 3.5, tb[2] - tb[0] - 7, tb[3] - tb[1] - 7, st["ink"]))
+    else:
+        o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" fill-opacity="0.75"/>'
+                 % (tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1], st["halo"]))
+    o.append('<text class="title" x="%.1f" y="%.1f" font-family="%s" font-size="%d" fill="%s">%s</text>'
+             % (tx_, ty_, fam, tsize, st["ink"], escape(title)))
     o += lg + sb + na
     if grid:
         if not 1 <= grid <= 26:
             raise ValueError("--grid wants 1 to 26 columns")
         o += ref_grid_svg(Hs, grid, st)
-    o.append('<rect width="%d" height="%.1f" fill="none" stroke="%s" stroke-width="2"/>' % (W, Hs, st["ink"]))
+    if fan:
+        o += ornate_frame(Hs, st)
+    else:
+        o.append('<rect width="%d" height="%.1f" fill="none" stroke="%s" stroke-width="2"/>' % (W, Hs, st["ink"]))
     times["total"] = time.perf_counter() - t0
     info = dict(style=style_name, placed=len(placed), dropped=[x["text"] for x in dropped],
                 legend=[e["label"] for e in ents], scale_km=km, width=int(W), height=round(Hs, 1), times=times,
                 labels=placed)
+    if sym_counts:
+        info["symbols"] = sym_counts
     if currents:
         info["currents"] = dict(warm=sum(a[0] == "warm" for a in arrows), cold=sum(a[0] == "cold" for a in arrows))
     parts["over"] = o
