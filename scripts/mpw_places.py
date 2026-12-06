@@ -196,13 +196,40 @@ PSTYLES = {
                       wall="#e8f1ff", floor="#2a5f9e", rock="#0f2f57", grid="#5c8fcf", door="#ffd27a",
                       tree="#6fa8dc", font="'Courier New', Courier, monospace", halo="#1d4e89", mono=True),
 }
-DEFAULT_PSTYLE = {"city": "ink-and-parchment", "dungeon": "blueprint", "battle": "ink-and-parchment"}
+# Hand-drawn looks (mpw_tactical): kinds lists the maps each one draws.
+_SERIF = "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif"
+PSTYLES.update({
+    "old-school": dict(look="dungeon", kinds=("dungeon",), bg="#4f8fd0", rockfill="#4f8fd0", ink="#173a6e",
+                       halo="#ffffff", floor="#ffffff", wall="#173a6e", hatch="#173a6e", hatch_op="0.35",
+                       grid="#4f8fd0", grid_op="0.45", door="#ffffff", doorfill="#ffffff", rock="#4f8fd0",
+                       tree="#6fa8dc", block="#4f8fd0", lot="#4f8fd0", water="#9cc3e6", font=_SERIF, mono=False),
+    "vellum": dict(look="dungeon", kinds=("dungeon",), bg="#eadcbb", paper=True, ink="#241c14", halo="#f8f0dc",
+                   floor="#f8f0dc", wall="#211a12", hatch="#2b2118", hatch_op="0.85", grid="#7a6a50", grid_op="0.3",
+                   door="#f8f0dc", doorfill="#f8f0dc", rock="#5a4a3a", tree="#5e7a45", block="#d9c49a", lot="#c9ad7d",
+                   water="#9db8c9", font=_SERIF, mono=False),
+    "battlemat": dict(look="battle", kinds=("battle",), bg="#e9dfc4", floor="#6f8a4a", ink="#22201a", halo="#e9dfc4",
+                      stone="#9a958a", stonehi="#cfcabc", stonemid="#b3a58c", stonedk="#5a564e", door="#8a5a2b", tuft="#33501d",
+                      canopy=("#3e6b2c", "#56883a", "#8dbb5a"), grid="#000000", grid_op="0.22", rock="#8f8a80",
+                      tree="#4d7a33", wall="#3b2f22", block="#d9c49a", lot="#c9ad7d", water="#7fa9c4", font=_SERIF,
+                      mono=False),
+})
+DEFAULT_PSTYLE = {"city": "ink-and-parchment", "dungeon": "old-school", "battle": "battlemat"}
+
+
+def recipe_style(rc):
+    """The recipe's own style. A dungeon recipe from before 0.9.0 (no goal) keeps the blueprint look it was
+    drawn with, so its files stay byte-identical."""
+    s = rc["params"].get("style")
+    if not s and rc["kind"] == "dungeon" and "goal" not in rc["params"]:
+        return "blueprint"
+    return s
 
 
 def pstyle(name, kind):
     name = name or DEFAULT_PSTYLE[kind]
-    if name not in PSTYLES:
-        raise ValueError("style %r is not drawn for a %s; use one of: %s" % (name, kind, ", ".join(sorted(PSTYLES))))
+    ok = sorted(k for k, v in PSTYLES.items() if kind in v.get("kinds", (kind,)))
+    if name not in ok:
+        raise ValueError("style %r is not drawn for a %s; use one of: %s" % (name, kind, ", ".join(ok)))
     return name, PSTYLES[name]
 
 
@@ -1536,7 +1563,14 @@ def render_grid_svg(rc, gj, st):
         c = g[y][x]
         return "~" + tr[y][x] if tr and c == FLOOR else c
     lbox = None
-    if gj["grid"] == "hex":
+    look = st.get("look") if gj["grid"] == "square" else None
+    if look == "dungeon":
+        import mpw_tactical
+        o, cands, W, H = mpw_tactical.dungeon_svg(rc, gj, st, markers_svg, None)
+    elif look == "battle":
+        import mpw_tactical
+        o, cands, W, H = mpw_tactical.battle_svg(rc, gj, st)
+    elif gj["grid"] == "hex":
         centre, verts, W, H = hex_geometry(w, h, pps)
         o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H),
              '<rect width="100%%" height="100%%" fill="%s"/>' % st["bg"], '<g class="grid" stroke="%s" stroke-width="1">'
@@ -1939,7 +1973,7 @@ def write_place(out, recipe, feats, names, gj, _):
     dump(os.path.join(out, "names.json"), {"seed": recipe["seed"], "language": recipe["language"], "names": names})
     dump(os.path.join(out, "sources.json"), {"files": [], "note": "generated; nothing fetched"})
     dump(os.path.join(out, "recipe.json"), recipe)
-    sname, st = pstyle(recipe["params"].get("style"), recipe["kind"])
+    sname, st = pstyle(recipe_style(recipe), recipe["kind"])
     if gj is not None:
         dump(os.path.join(out, "grid.json"), gj)
         if gj["grid"] == "square":
@@ -1955,7 +1989,7 @@ def render_svg(d, style_name=None, title=None):
     rc = load(d, "recipe.json")
     if title:
         rc["name"] = title
-    _, st = pstyle(style_name, rc["kind"])
+    _, st = pstyle(style_name or recipe_style(rc), rc["kind"])
     if rc["kind"] == "city":
         return render_city_svg(rc, load(d, "features.geojson")["features"], st)
     return render_grid_svg(rc, load(d, "grid.json"), st)

@@ -2453,7 +2453,7 @@ def build_parser():
         x.add_argument("--name-style", help="name sound pattern (`names --list`)")
     for x in (c, d, b):
         x.add_argument("--out", required=True)
-        x.add_argument("--style", choices=("ink-and-parchment", "blueprint"))
+        x.add_argument("--style", choices=("ink-and-parchment", "blueprint", "old-school", "vellum", "battlemat"))
         x.add_argument("--name-style", help="name sound pattern (`names --list`)")
         x.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_gen)
