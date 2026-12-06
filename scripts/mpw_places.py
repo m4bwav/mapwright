@@ -200,13 +200,40 @@ PSTYLES = {
                     tree="#5e7a45", font="'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif",
                     halo="#f0e2bd", mono=False, fantasy=True),
 }
-DEFAULT_PSTYLE = {"city": "ink-and-parchment", "dungeon": "blueprint", "battle": "ink-and-parchment"}
+# Hand-drawn looks (mpw_tactical): kinds lists the maps each one draws.
+_SERIF = "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif"
+PSTYLES.update({
+    "old-school": dict(look="dungeon", kinds=("dungeon",), bg="#4f8fd0", rockfill="#4f8fd0", ink="#173a6e",
+                       halo="#ffffff", floor="#ffffff", wall="#173a6e", hatch="#0f2a52", hatch_op="0.95", bandfill="#dbe8f7",
+                       grid="#4f8fd0", grid_op="0.45", door="#ffffff", doorfill="#ffffff", rock="#4f8fd0",
+                       tree="#6fa8dc", block="#4f8fd0", lot="#4f8fd0", water="#9cc3e6", font=_SERIF, mono=False),
+    "vellum": dict(look="dungeon", kinds=("dungeon",), bg="#f3ecdc", paper=True, ink="#241c14", halo="#fdfaf2",
+                   floor="#fdfaf2", wall="#211a12", hatch="#17110b", hatch_op="1", grid="#7a6a50", grid_op="0.3",
+                   door="#f8f0dc", doorfill="#f8f0dc", rock="#5a4a3a", tree="#5e7a45", block="#d9c49a", lot="#c9ad7d",
+                   water="#9db8c9", font=_SERIF, mono=False),
+    "battlemat": dict(look="battle", kinds=("battle",), bg="#e9dfc4", floor="#6f8a4a", ink="#22201a", halo="#e9dfc4",
+                      stone="#9a958a", stonehi="#cfcabc", stonemid="#b3a58c", stonedk="#5a564e", door="#8a5a2b", tuft="#33501d",
+                      canopy=("#3e6b2c", "#56883a", "#8dbb5a"), grid="#000000", grid_op="0.22", rock="#8f8a80",
+                      tree="#4d7a33", wall="#3b2f22", block="#d9c49a", lot="#c9ad7d", water="#7fa9c4", font=_SERIF,
+                      mono=False),
+})
+DEFAULT_PSTYLE = {"city": "ink-and-parchment", "dungeon": "old-school", "battle": "battlemat"}
+
+
+def recipe_style(rc):
+    """The recipe's own style. A dungeon recipe from before 0.9.0 (no goal) keeps the blueprint look it was
+    drawn with, so its files stay byte-identical."""
+    s = rc["params"].get("style")
+    if not s and rc["kind"] == "dungeon" and "goal" not in rc["params"]:
+        return "blueprint"
+    return s
 
 
 def pstyle(name, kind):
     name = name or DEFAULT_PSTYLE[kind]
-    if name not in PSTYLES:
-        raise ValueError("style %r is not drawn for a %s; use one of: %s" % (name, kind, ", ".join(sorted(PSTYLES))))
+    ok = sorted(k for k, v in PSTYLES.items() if kind in v.get("kinds", (kind,)))
+    if name not in ok:
+        raise ValueError("style %r is not drawn for a %s; use one of: %s" % (name, kind, ", ".join(ok)))
     return name, PSTYLES[name]
 
 
@@ -1436,6 +1463,28 @@ def battle_square(w, h, rng):
     return g, lights
 
 
+def carve_road(g, w, h, seed):
+    """A dirt road two squares wide from the west edge to the east edge, wandering on a seeded sine.
+    Trees on it are cleared; rocks and ruined walls stay (the road runs past them, doors keep their walls). Returns the centre line (corner units) and the cleared squares."""
+    y0 = 2 + G.h64(seed, 501) % max(1, h - 4)
+    y1 = 2 + G.h64(seed, 502) % max(1, h - 4)
+    amp = 1.5 + (G.h64(seed, 503) % 100) / 40.0
+    ph = (G.h64(seed, 504) % 628) / 100.0
+    pts, cells = [], set()
+    for x in range(-1, w + 2):
+        t = min(1.0, max(0.0, x / float(max(1, w - 1))))
+        yc = y0 + (y1 - y0) * t + amp * math.sin(ph + x * 0.35)
+        yc = min(h - 1.5, max(1.5, yc))
+        pts.append([x + 0.5, round(yc, 3)])
+        if 0 <= x < w:
+            for y in range(int(math.floor(yc - 1)), int(math.ceil(yc + 1))):
+                if 0 <= y < h:
+                    cells.add((x, y))
+                    if g[y][x] == TREE:
+                        g[y][x] = FLOOR
+    return pts, cells
+
+
 def battle_hex(w, h, rng):
     g = [[FLOOR] * w for _ in range(h)]
     for _ in range(rng.randint(3, 6)):
@@ -1725,7 +1774,14 @@ def render_grid_svg(rc, gj, st):
         c = g[y][x]
         return "~" + tr[y][x] if tr and c == FLOOR else c
     lbox = None
-    if gj["grid"] == "hex":
+    look = st.get("look") if gj["grid"] == "square" else None
+    if look == "dungeon":
+        import mpw_tactical
+        o, cands, W, H = mpw_tactical.dungeon_svg(rc, gj, st, markers_svg, None)
+    elif look == "battle":
+        import mpw_tactical
+        o, cands, W, H = mpw_tactical.battle_svg(rc, gj, st)
+    elif gj["grid"] == "hex":
         centre, verts, W, H = hex_geometry(w, h, pps)
         o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H),
              '<rect width="100%%" height="100%%" fill="%s"/>' % st["bg"], '<g class="grid" stroke="%s" stroke-width="1">'
@@ -1905,10 +1961,10 @@ def _build_once(seed, w, h, method, cave, legacy, rng, branches=0, corridor=1):
         g, rr = bsp_dungeon(w, h, rng, corridor=corridor)
         rooms = [dict(id=i, x=r[0], y=r[1], w=r[2], h=r[3]) for i, r in enumerate(rr)]
     elif method == "cave":
-        cp = {k: v for k, v in (cave or {}).items() if k not in ("type", "geo")}
+        cp = {k: v for k, v in (cave or {}).items() if k not in ("type", "geo", "chambers")}
         if (cave or {}).get("type"):
             import mpw_caves
-            g, _ = mpw_caves.typed_cave(w, h, rng, cave["type"], stats)
+            g, _ = mpw_caves.typed_cave(w, h, rng, cave["type"], stats, cave.get("chambers") or 0)
         else:
             g, _ = cave_dungeon(w, h, rng, stats=stats, **dict(CAVE_DEFAULTS, **cp))
     elif method == "cyclic" and not legacy:
@@ -1959,7 +2015,7 @@ def _build_once(seed, w, h, method, cave, legacy, rng, branches=0, corridor=1):
 
 def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style=None, version="0.5.0",
              name_style=None, cave=None, legacy=False, density=None, branches=None, corridor=None,
-             biome=None, rules=None):
+             biome=None, rules=None, road=False):
     t0 = time.perf_counter()
     rng = Rng(seed, 2 if kind == "dungeon" else 3)
     lang = mpw_names.make_language(seed, name_style)
@@ -2002,6 +2058,11 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
             raise ValueError("--biome must be one of %s" % ", ".join(mpw_biome.BIOMES))
         if density and BATTLE_DENSITY[density] and not biome:
             add_cover(g, w, h, nb, BATTLE_DENSITY[density], Rng(seed, DENSITY_STREAM))
+        road_pts, road_cells = [], set()
+        if road:
+            if grid != "square":
+                raise ValueError("--road is for square battle maps")
+            road_pts, road_cells = carve_road(g, w, h, seed)
         edge = {(x, y) for y in range(h) for x in range(w) if x in (0, w - 1) or y in (0, h - 1)}
         keep = set(fill_pockets(g, w, h, nb, edge))
         entrance = list(min(p for p in edge if p in keep))
@@ -2015,7 +2076,7 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
                 return nb(x, y) if nb is nbrs_hex else [(x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
 
             def blocks_ok(x, y):     # a blocker only where its whole ring is open floor: it can never cut a route
-                return (x, y) != ent and all(0 <= px < w and 0 <= py < h and g[py][px] == FLOOR for px, py in ring(x, y))
+                return (x, y) != ent and (x, y) not in road_cells and all(0 <= px < w and 0 <= py < h and g[py][px] == FLOOR for px, py in ring(x, y))
             placed = mpw_biome.scatter(g, terr, w, h, rules, seed, BIOME_MULT[density or "normal"],
                                        lambda x, y: g[y][x] == FLOOR, blocks_ok, {"rock": WALLC, "tree": TREE})
     cells = ["".join(r) for r in g]
@@ -2025,6 +2086,8 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
     name = namer.name(kind, (seed,))
     gj = dict(w=w, h=h, grid=grid, cells=cells, rooms=rooms, entrance=entrance,
               walls=[[list(a), list(b)] for a, b in walls], portals=portals, lights=lights, trees=trees)
+    if kind == "battle" and road:
+        gj["road"] = road_pts
     if kind == "battle" and biome:
         gj["terrain"] = ["".join(mpw_biome.TERRAIN[t][0] for t in r) for r in terr]
         gj["terrain_key"] = {mpw_biome.TERRAIN[t][0]: t for t in sorted({t for r in terr for t in r})}
@@ -2088,6 +2151,8 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
                   extent=[0, 0, w, h], parent=None, language=lang)
     if kind == "battle" and density is not None:
         recipe["params"]["density"] = density
+    if kind == "battle" and road:
+        recipe["params"]["road"] = True
     if kind == "battle" and biome:
         recipe["params"]["biome"] = biome
         recipe["params"]["rules"] = rules
@@ -2128,7 +2193,7 @@ def write_place(out, recipe, feats, names, gj, _):
     dump(os.path.join(out, "names.json"), {"seed": recipe["seed"], "language": recipe["language"], "names": names})
     dump(os.path.join(out, "sources.json"), {"files": [], "note": "generated; nothing fetched"})
     dump(os.path.join(out, "recipe.json"), recipe)
-    sname, st = pstyle(recipe["params"].get("style"), recipe["kind"])
+    sname, st = pstyle(recipe_style(recipe), recipe["kind"])
     if gj is not None:
         dump(os.path.join(out, "grid.json"), gj)
         if gj["grid"] == "square":
@@ -2144,7 +2209,7 @@ def render_svg(d, style_name=None, title=None):
     rc = load(d, "recipe.json")
     if title:
         rc["name"] = title
-    _, st = pstyle(style_name, rc["kind"])
+    _, st = pstyle(style_name or recipe_style(rc), rc["kind"])
     if rc["kind"] == "city":
         return render_city_svg(rc, load(d, "features.geojson")["features"], st)
     return render_grid_svg(rc, load(d, "grid.json"), st)
@@ -2246,7 +2311,7 @@ def regenerate(d, tmp):
         gen_grid(rc["kind"], rc["seed"], tmp, p["w"], p["h"], p["method"] or "bsp", p["grid"], p["pps"], p["style"],
                  rc["tool_version"], p["name_style"], cave=p.get("cave"),
                  legacy=rc["kind"] == "dungeon" and "goal" not in p, density=p.get("density"),
-                 biome=p.get("biome"), rules=p.get("rules"),
+                 biome=p.get("biome"), rules=p.get("rules"), road=p.get("road", False),
                  branches=p.get("branches"), corridor=p.get("corridor"))
 
 

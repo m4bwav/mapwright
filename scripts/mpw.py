@@ -1489,6 +1489,14 @@ def cmd_gen_place(a):
                     if getattr(a, k, None) is not None}
             if getattr(a, "cave_type", None):
                 cave["type"] = a.cave_type
+                ch = getattr(a, "chambers", None)
+                if ch is None:
+                    ch = 5 if a.cave_type in ("solution", "lava", "sea") else 0
+                if not 0 <= ch <= 12:
+                    die("--chambers must be 0 to 12")
+                cave["chambers"] = ch
+            elif getattr(a, "chambers", None) is not None:
+                die("--chambers works with --cave-type")
             geo = {k: getattr(a, k) for k in ("rock", "above", "water_table", "heat", "humidity")
                    if getattr(a, k, None) is not None}
             if getattr(a, "built", False):
@@ -1508,7 +1516,7 @@ def cmd_gen_place(a):
                            a.pps, a.style, VERSION, a.name_style, cave=cave or None,
                            density=getattr(a, "density", None), branches=getattr(a, "branches", None),
                            corridor=getattr(a, "corridor", None), biome=getattr(a, "biome", None),
-                           rules=_load_rules(getattr(a, "rules", None)))
+                           rules=_load_rules(getattr(a, "rules", None)), road=getattr(a, "road", False))
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:
@@ -2379,6 +2387,8 @@ def build_parser():
     d.add_argument("--border", type=int, help="cave: solid border in squares (default 1)")
     d.add_argument("--cave-type", choices=("solution", "lava", "sea", "canyon", "crevice", "talus", "glacial"),
                    help="cave: draw this natural cave type's shape and tag its passages (grid.json cave)")
+    d.add_argument("--chambers", type=int, help="with --cave-type: open this many round chambers, 0 to 12, spread over "
+                                                "the cave (default 5 for solution, lava and sea, else 0)")
     d.add_argument("--rock", help="cave geography: limestone, basalt, sandstone, granite, shale or ice")
     d.add_argument("--above", help="cave geography: what lies above (open, soil, forest, mountain, lake, sea, "
                                    "city, ruins)")
@@ -2408,6 +2418,8 @@ def build_parser():
                    help="ground terrain cut from a seeded noise field into bands, plus the biome's scatter rules "
                         "(count per 10k cells, min spacing, edge margin, avoided terrain); --density then scales counts "
                         "by 0.6, 1 or 1.4")
+    b.add_argument("--road", action="store_true", help="square grid: a dirt road two squares wide crosses the map "
+                                                     "west to east; trees on it are cleared")
     b.add_argument("--rules", help="JSON file of scatter rules replacing the biome's (a list, or an object with a "
                                    "scatter list); implies --biome temperate when no biome is given")
     sc = gs.add_parser("sector", help="hex subsector or sector: worlds, T5 tab file, connected routes; --real for near stars")
@@ -2460,7 +2472,7 @@ def build_parser():
         x.add_argument("--name-style", help="name sound pattern (`names --list`)")
     for x in (c, d, b):
         x.add_argument("--out", required=True)
-        x.add_argument("--style", choices=("ink-and-parchment", "blueprint"))
+        x.add_argument("--style", choices=("ink-and-parchment", "blueprint", "old-school", "vellum", "battlemat"))
         x.add_argument("--name-style", help="name sound pattern (`names --list`)")
         x.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_gen)

@@ -88,7 +88,7 @@ def _mask(ctype, w, h, rng):
     return m
 
 
-def typed_cave(w, h, rng, ctype, stats=None):
+def typed_cave(w, h, rng, ctype, stats=None, chambers=0):
     """A cave drawn for one type: the type mask, noise inside it, smoothing, the largest region kept."""
     import mpw_places as P
     if ctype not in TYPE_INFO:
@@ -117,7 +117,39 @@ def typed_cave(w, h, rng, ctype, stats=None):
         for x in range(w):
             if g[y][x] == FLOOR and (x, y) not in big:
                 g[y][x] = WALL
+    if chambers:
+        grow_chambers(g, w, h, rng, chambers, stats)
     return g, []
+
+
+def grow_chambers(g, w, h, rng, n, stats=None):
+    """Open n round chambers on the cave: centres spread by farthest-point picking over the floor (so they land on
+    ends and far junctions), each a blob of radius 3 to 5 with a wobbly rim, kept off the one-square border."""
+    import math
+    floor = [(x, y) for y in range(h) for x in range(w) if g[y][x] == FLOOR]
+    if not floor:
+        return
+    centres = [floor[int(rng.random() * len(floor))]]
+    best = {p: (p[0] - centres[0][0]) ** 2 + (p[1] - centres[0][1]) ** 2 for p in floor}
+    while len(centres) < n:
+        c = max(floor, key=lambda p: (best[p], -p[1], -p[0]))
+        centres.append(c)
+        for p in floor:
+            best[p] = min(best[p], (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2)
+    opened = 0
+    for cx, cy in centres:
+        r = 3.0 + 2.0 * rng.random()
+        ph = rng.random() * 6.283
+        for y in range(max(1, int(cy - r - 2)), min(h - 1, int(cy + r + 3))):
+            for x in range(max(1, int(cx - r - 2)), min(w - 1, int(cx + r + 3))):
+                a = math.atan2(y - cy, x - cx)
+                rr = r * (1 + 0.22 * math.sin(3 * a + ph))
+                if (x - cx) ** 2 + (y - cy) ** 2 <= rr * rr and g[y][x] == WALL:
+                    g[y][x] = FLOOR
+                    opened += 1
+    if stats is not None:
+        stats["chambers"] = [list(c) for c in centres]
+        stats["chamber_squares_opened"] = opened
 
 
 def geo_defaults(ctype=None, geo=None):
