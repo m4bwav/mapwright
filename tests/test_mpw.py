@@ -924,6 +924,38 @@ class TestRender(unittest.TestCase):
         self.assertIn("coast", out)
         self.assertTrue(self.read(self.out("legend.svg")).startswith(b"<svg"))
 
+    def test_fantasy_style_draws_symbols_ripples_and_furniture(self):
+        svg, info = self.R.render_svg(self.world, "fantasy")
+        again, _ = self.R.render_svg(self.world, "fantasy")
+        self.assertEqual(svg, again)
+        root = mpw.ET.fromstring(svg.encode("utf-8"))
+        self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+        for cls in ('class="relief-symbols"', 'class="ripples"', 'id="sea-mask"', 'class="frame"', 'class="north"',
+                    'class="title"', 'class="coast"', 'class="labels"'):
+            self.assertIn(cls, svg)
+        sym = info["symbols"]
+        self.assertGreater(sym["peaks"] + sym["hills"] + sym["trees"], 0)
+        self.assertNotIn("relief-symbols", self.R.render_svg(self.world, "ink-and-parchment")[0])
+        # the parchment raster is textured, never one flat colour
+        rows = self.R.land_rows(self.R.G.load(self.world, "recipe.json"), self.R.G.load(self.world, "mesh.json"),
+                                self.R.style("fantasy"))
+        self.assertGreaterEqual(len(rows[0]) // 3, 768)
+        self.assertGreater(len(set(bytes(r[i:i + 3]) for r in rows[::40] for i in range(0, len(r), 120))), 20)
+        # labels stay collision free with the bigger title and the compass rose
+        boxes = [self.R.text_box(lb["x"], lb["y"], lb["size"], lb["text"], lb["anchor"], lb["angle"], lb["ls"])
+                 for lb in info["labels"]]
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                self.assertFalse(self.R.overlap(a, b))
+
+    def test_spaced_keeps_gap(self):
+        pts = [(x * 0.7, (x * 37 % 11) * 0.9) for x in range(200)]
+        kept = self.R._spaced(pts, 3.0)
+        self.assertTrue(kept)
+        for i, a in enumerate(kept):
+            for b in kept[i + 1:]:
+                self.assertGreaterEqual((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, 9.0 - 1e-9)
+
     def test_style_list(self):
         out = run_cli("style", "--list")
         for st in ("topographic", "atlas", "satellite", "ink-and-parchment", "blueprint", "star-chart"):
