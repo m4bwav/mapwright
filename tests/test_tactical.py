@@ -126,6 +126,49 @@ class TestLooks(unittest.TestCase):
         d = self.gen("deck", "dungeon", "--deck", "--seed", "4")
         self.assertIn('class="hatch"', self.svg(d))
 
+    def test_dungeon_frame(self):
+        d = self.gen("bsp", "dungeon", "--seed", "5", "--w", "30", "--h", "24")
+        for st in (None, "vellum"):
+            s = self.svg(d, st)
+            for c in ("band" if st is None else "hatch", "cartouche", "compass", "scale"):
+                self.assertIn('class="%s"' % c, s)
+
+    def test_chambers(self):
+        import json
+        d = self.gen("lava", "dungeon", "--method", "cave", "--cave-type", "lava", "--seed", "13")
+        with open(os.path.join(d, "recipe.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["params"]["cave"]["chambers"], 5)
+        s = self.svg(d)
+        for c in ("lava-core", "lava-halo", "ledges", "stalagmites"):
+            self.assertIn('class="%s"' % c, s)
+        import mpw_gen as G
+        import mpw_caves as C
+        g0, _ = C.typed_cave(48, 36, P.Rng(4, 2), "solution")
+        st = {}
+        g1, _ = C.typed_cave(48, 36, P.Rng(4, 2), "solution", st, 4)
+        f0 = sum(r.count(".") for r in g0)
+        f1 = sum(r.count(".") for r in g1)
+        self.assertEqual(len(st["chambers"]), 4)
+        self.assertEqual(f1 - f0, st["chamber_squares_opened"])
+        self.assertGreater(f1, f0)
+        self.assertTrue(all(g1[0][x] == "#" and g1[-1][x] == "#" for x in range(48)), "border stays rock")
+
+    def test_road_and_swamp(self):
+        import json
+        d = self.gen("road", "battle", "--seed", "7", "--road")
+        with open(os.path.join(d, "grid.json"), encoding="utf-8") as f:
+            gj = json.load(f)
+        self.assertTrue(gj["road"])
+        for x, yc in gj["road"]:
+            xi = int(x)
+            if 0 <= xi < gj["w"]:
+                self.assertNotEqual(gj["cells"][int(yc)][xi], "T", "no tree on the road")
+        self.assertIn('class="road"', self.svg(d))
+        self.assertEqual(P.check(d) and [b for b in P.check(d) if b[-2] is False], [])
+        sw = self.svg(self.gen("swamp", "battle", "--seed", "7", "--biome", "swamp"))
+        self.assertIn('class="swamp-water"', sw)
+        self.assertIn('class="reeds"', sw)
+
     def test_styles_bound_to_kinds(self):
         with self.assertRaises(ValueError):
             P.pstyle("battlemat", "dungeon")

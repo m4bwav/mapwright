@@ -14,11 +14,11 @@ PASS = (FLOOR, DOOR)
 
 # Cave type accents: floor tint, wall ink, glow colour (None = no glow), water colour.
 CAVE_LOOK = {
-    "lava": dict(floor="#f4d9c2", glow="#ff6a1a", water="#e8521c", ripple="#ffd27a", rock="#5e3328"),
-    "glacial": dict(floor="#e4f2f8", glow=None, water="#9fd3ea", ripple="#ffffff", ink="#2b5f7c", rock="#8cc4e0",
+    "lava": dict(band="#b9785c", floor="#f4d9c2", glow="#ff6a1a", water="#e8521c", ripple="#ffd27a", rock="#5e3328"),
+    "glacial": dict(band="#eaf5fb", floor="#e4f2f8", glow=None, water="#9fd3ea", ripple="#ffffff", ink="#2b5f7c", rock="#8cc4e0",
                     cracks="#7fb3cc"),
-    "sea": dict(floor="#ece6d2", glow=None, water="#4f93b8", ripple="#d9eef7", rock="#2f6f86"),
-    "talus": dict(floor=None, glow=None, water="#8fb8cf", ripple="#e6f2f8", rock="#7d776c"),
+    "sea": dict(band="#b4d2de", floor="#ece6d2", glow=None, water="#4f93b8", ripple="#d9eef7", rock="#2f6f86"),
+    "talus": dict(band="#c9c3b6", floor=None, glow=None, water="#8fb8cf", ripple="#e6f2f8", rock="#7d776c"),
 }
 
 
@@ -91,16 +91,16 @@ def simplify(pts):
     return out or pts
 
 
-def chaikin(pts, rounds=3):
-    """Corner cutting on a closed ring: each round swaps every corner for two points at 1/4 and 3/4."""
+def chaikin(pts, rounds=3, closed=True):
+    """Corner cutting: each round swaps every corner for two points at 1/4 and 3/4. An open line keeps its ends."""
     for _ in range(rounds):
         n = len(pts)
-        nw = []
-        for i in range(n):
+        nw = [] if closed else [pts[0]]
+        for i in range(n if closed else n - 1):
             (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
             nw.append((0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1))
             nw.append((0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1))
-        pts = nw
+        pts = nw if closed else nw + [pts[-1]]
     return pts
 
 
@@ -123,6 +123,10 @@ def organic(ls, seed, jitter=0.18, salt=0):
             jr.append((x + m * math.cos(a), y + m * math.sin(a)))
         rings.append(chaikin(jr, 3))
     return rings
+
+
+def area(r):
+    return sum(r[i - 1][0] * r[i][1] - r[i][0] * r[i - 1][1] for i in range(len(r))) / 2.0
 
 
 def wall_dist(g, w, h, cap=3):
@@ -148,27 +152,79 @@ def wall_dist(g, w, h, cap=3):
 
 
 # ------------------------------------------------------------------ dungeons
-def hatch(g, w, h, pps, seed, ink, opacity, width, band=2):
-    """Dyson-style rock: a few short parallel strokes per rock cell near the floor, each cell its own angle."""
-    d = wall_dist(g, w, h, band)
+def band_cells(g, w, h, seed):
+    """Rock cells in the hatch band: every rock cell touching the floor, plus a ragged half of the next ring."""
+    d = wall_dist(g, w, h, 2)
+    band = {p for p, k in d.items() if g[p[1]][p[0]] == WALLC and
+            (k == 1 or (k == 2 and _h(seed, 17, p[1] * 4099 + p[0]) < 0.45))}
+    # rock pockets walled in by the band (out of reach of the map edge) are hatched whole
+    free = [(x, y) for y in range(h) for x in range(w) if (x in (0, w - 1) or y in (0, h - 1))
+            and g[y][x] == WALLC and (x, y) not in band]
+    seen = set(free)
+    while free:
+        x, y = free.pop()
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= n[0] < w and 0 <= n[1] < h and n not in seen and n not in band and g[n[1]][n[0]] == WALLC:
+                seen.add(n)
+                free.append(n)
+    band |= {(x, y) for y in range(h) for x in range(w) if g[y][x] == WALLC and (x, y) not in seen}
+    return band
+
+
+def hatch(g, w, h, pps, seed, ink, opacity, width, band=None):
+    """Dyson-style rock: in each band cell, two or three clusters of short parallel strokes, each its own angle."""
+    cells = band if band is not None else band_cells(g, w, h, seed)
     o = ['<g class="hatch" stroke="%s" stroke-opacity="%s" stroke-width="%s" stroke-linecap="round">'
          % (ink, opacity, _f(width))]
-    for (x, y), k in sorted(d.items(), key=lambda t: (t[0][1], t[0][0])):
-        if k == 0 or g[y][x] != WALLC:
-            continue
+    for (x, y) in sorted(cells, key=lambda p: (p[1], p[0])):
         i = y * 4099 + x
-        ang = _h(seed, 11, i) * math.pi
-        n = 3 + int(_h(seed, 12, i) * 3) - (k - 1)
-        ca, sa = math.cos(ang), math.sin(ang)
-        cx, cy = (x + 0.5 + (_h(seed, 13, i) - 0.5) * 0.3) * pps, (y + 0.5 + (_h(seed, 14, i) - 0.5) * 0.3) * pps
-        half = pps * (0.42 + 0.18 * _h(seed, 15, i))
-        gap = pps * 0.17
-        for j in range(n):
-            off = (j - (n - 1) / 2.0) * gap
-            px, py = cx - sa * off, cy + ca * off
-            ln = half * (0.75 + 0.25 * _h(seed, 16, i * 7 + j))
-            o.append('<line x1="%s" y1="%s" x2="%s" y2="%s"/>'
-                     % (_f(px - ca * ln), _f(py - sa * ln), _f(px + ca * ln), _f(py + sa * ln)))
+        for c in range(2 + int(_h(seed, 10, i) * 2)):
+            q = i * 5 + c
+            ang = _h(seed, 11, q) * math.pi
+            n = 3 + int(_h(seed, 12, q) * 2)
+            ca, sa = math.cos(ang), math.sin(ang)
+            cx, cy = (x + 0.15 + 0.7 * _h(seed, 13, q)) * pps, (y + 0.15 + 0.7 * _h(seed, 14, q)) * pps
+            half = pps * (0.17 + 0.08 * _h(seed, 15, q))
+            gap = pps * 0.085
+            for j in range(n):
+                off = (j - (n - 1) / 2.0) * gap
+                px, py = cx - sa * off, cy + ca * off
+                ln = half * (0.7 + 0.3 * _h(seed, 16, q * 7 + j))
+                o.append('<line x1="%s" y1="%s" x2="%s" y2="%s"/>'
+                         % (_f(px - ca * ln), _f(py - sa * ln), _f(px + ca * ln), _f(py + sa * ln)))
+    o.append("</g>")
+    return o
+
+
+def compass_svg(cx, cy, r, ink, paper):
+    """A plain compass rose: four points, north filled, an N above."""
+    o = ['<g class="compass" stroke="%s" stroke-width="%s" stroke-linejoin="round">' % (ink, _f(max(1.0, r * 0.05))),
+         '<circle cx="%s" cy="%s" r="%s" fill="%s" fill-opacity="0.9"/>' % (_f(cx), _f(cy), _f(r * 0.72), paper)]
+    for k, (dx, dy) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+        px, py = -dy, dx
+        tip = (cx + dx * r, cy + dy * r)
+        a = (cx + px * r * 0.2, cy + py * r * 0.2)
+        b = (cx - px * r * 0.2, cy - py * r * 0.2)
+        o.append('<polygon points="%s,%s %s,%s %s,%s" fill="%s"/>' % (_f(tip[0]), _f(tip[1]), _f(a[0]), _f(a[1]),
+                                                                    _f(b[0]), _f(b[1]), ink if k == 0 else paper))
+    o.append('<text x="%s" y="%s" text-anchor="middle" font-size="%s" fill="%s" stroke="none" font-weight="bold" '
+             'font-family="Georgia, serif">N</text>' % (_f(cx), _f(cy - r * 1.12), _f(r * 0.55), ink))
+    o.append("</g>")
+    return o
+
+
+def scale_svg(x0, y0, pps, ink, paper, feet=5, n=4):
+    """Scale bar of n squares, alternate filled, labelled in feet (one square = 5 ft)."""
+    hh = pps * 0.16
+    o = ['<g class="scale" stroke="%s" stroke-width="%s">' % (ink, _f(max(1.0, pps * 0.03))),
+         '<rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.9" stroke="none" rx="%s"/>'
+         % (_f(x0 - pps * 0.25), _f(y0 - pps * 0.55), _f(n * pps + pps * 0.5), _f(pps * 0.95), paper, _f(pps * 0.1))]
+    for k in range(n):
+        o.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>' % (_f(x0 + k * pps), _f(y0), _f(pps), _f(hh),
+                                                                          ink if k % 2 == 0 else paper))
+    o.append('<text x="%s" y="%s" text-anchor="middle" font-size="%s" fill="%s" stroke="none" '
+             'font-family="Georgia, serif">%d ft</text>' % (_f(x0 + n * pps / 2.0), _f(y0 - pps * 0.12),
+                                                            _f(pps * 0.3), ink, feet * n))
     o.append("</g>")
     return o
 
@@ -248,11 +304,13 @@ def dungeon_svg(rc, gj, st, markers, labels_after):
     if st.get("paper"):
         o.append('<filter id="paper" x="0" y="0" width="100%%" height="100%%"><feTurbulence type="fractalNoise" '
                  'baseFrequency="0.012 0.018" numOctaves="4" seed="%d"/><feColorMatrix values="0 0 0 0 0.45  0 0 0 0 0.33  '
-                 '0 0 0 0 0.18  0 0 0 0.55 -0.12"/></filter>' % (seed % 997))
+                 '0 0 0 0 0.18  0 0 0 0.3 -0.08"/></filter>' % (seed % 997))
     if look.get("glow"):
         o.append('<radialGradient id="glow"><stop offset="0" stop-color="%s" stop-opacity="0.5"/>'
                  '<stop offset="0.5" stop-color="%s" stop-opacity="0.18"/><stop offset="1" stop-color="%s" '
                  'stop-opacity="0"/></radialGradient>' % (look["glow"], look["glow"], look["glow"]))
+    o.append('<filter id="halo" x="-20%%" y="-20%%" width="140%%" height="140%%"><feGaussianBlur stdDeviation="%s"/>'
+             '</filter>' % _f(pps * 0.45))
     o.append('<filter id="soft" x="-5%%" y="-5%%" width="110%%" height="110%%"><feGaussianBlur stdDeviation="%s"/></filter>'
              % _f(pps * 0.12))
     o.append("</defs>")
@@ -260,7 +318,15 @@ def dungeon_svg(rc, gj, st, markers, labels_after):
         o.append('<rect class="rock" width="100%%" height="100%%" fill="%s"/>' % st["rockfill"])
     if st.get("paper"):
         o.append('<rect class="paper" width="100%" height="100%" filter="url(#paper)"/>')
-    o += hatch(g, w, h, pps, seed, st["hatch"], st["hatch_op"], max(1.0, pps * 0.028))
+    band = band_cells(g, w, h, seed)
+    if st.get("bandfill"):
+        bl = loops(lambda x, y: (x, y) in band or g[y][x] in PASS, w, h)
+        sg = [area(r) for r in bl]
+        big = max(sg, key=abs)
+        bl = [r for r, a in zip(bl, sg) if a * big > 0]      # outer rims only: rock pockets stay plain rock
+        bp = ring_path(organic(bl, seed, 0.35, 9), pps)
+        o.append('<path class="band" d="%s" fill="%s"/>' % (bp, look.get("band") or st["bandfill"]))
+    o += hatch(g, w, h, pps, seed, st["hatch"], st["hatch_op"], max(1.2, pps * 0.035), band)
     # the floor: a soft shadow just inside the rock, the fill, then grid and details clipped to it
     o.append('<path class="floor-shadow" d="%s" fill-rule="evenodd" fill="%s" fill-opacity="0.35" '
              'transform="translate(%s,%s)" filter="url(#soft)"/>' % (fpath, st["wall"], _f(pps * 0.08), _f(pps * 0.08)))
@@ -268,6 +334,8 @@ def dungeon_svg(rc, gj, st, markers, labels_after):
     o.append('<g clip-path="url(#floor)">')
     if st.get("paper"):
         o.append('<rect width="100%" height="100%" filter="url(#paper)" opacity="0.5"/>')
+    if smooth:
+        o += cave_depth(g, w, h, pps, seed, fpath, st, floor, look)
     cells = cave.get("cells")
     if cells:
         wet = loops(lambda x, y: cells[y][x] == "~", w, h)
@@ -316,7 +384,7 @@ def dungeon_svg(rc, gj, st, markers, labels_after):
     o += rubble(g, w, h, pps, seed, st["wall"], 0.5 if ctype == "talus" else (0.12 if smooth else 0.03), cells)
     o.append("</g>")
     o.append('<path class="walls" d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" '
-             'stroke-linecap="round"/>' % (fpath, st["wall"], _f(max(3.0, pps * 0.09))))
+             'stroke-linecap="round"/>' % (fpath, st["wall"], _f(max(4.0, pps * 0.14))))
     secret = set()
     gr = gj.get("graph")
     if gr:
@@ -331,8 +399,74 @@ def dungeon_svg(rc, gj, st, markers, labels_after):
     for r in gj.get("rooms", []):
         cands.append((str(r["id"] + 1), (r["x"] + r["w"] / 2) * pps, (r["y"] + r["h"] / 2) * pps + pps * 0.3,
                       max(12.0, pps * 0.6)))
-    cands.insert(0, (rc["name"], W / 2, pps * 0.75, max(16.0, pps * 0.66)))
+    size = max(16.0, pps * 0.66)
+    ty = pps * 0.75 + size * 0.2
+    import mpw_render as R
+    b = R.text_box(W / 2, ty, size, rc["name"], "middle", 0.0, 0.0, 0.0, st["mono"])
+    px, py = size * 0.9, size * 0.35
+    o.append('<g class="cartouche" stroke="%s" fill="%s"><rect x="%s" y="%s" width="%s" height="%s" '
+             'stroke-width="%s"/><rect x="%s" y="%s" width="%s" height="%s" fill="none" stroke-width="%s"/></g>'
+             % (st["wall"], st["halo"], _f(b[0] - px), _f(b[1] - py), _f(b[2] - b[0] + 2 * px), _f(b[3] - b[1] + 2 * py),
+                _f(max(2.0, pps * 0.05)), _f(b[0] - px + size * 0.15), _f(b[1] - py + size * 0.15),
+                _f(b[2] - b[0] + 2 * px - size * 0.3), _f(b[3] - b[1] + 2 * py - size * 0.3), _f(max(1.0, pps * 0.02))))
+    o += compass_svg(W - pps * 1.3, pps * 1.5, pps * 0.8, st["wall"], st["halo"])
+    o += scale_svg(pps * 0.8, H - pps * 0.5, pps, st["wall"], st["halo"])
+    cands.insert(0, (rc["name"], W / 2, ty, size))
     return o, cands, W, H
+
+
+def cave_depth(g, w, h, pps, seed, fpath, st, floor, look):
+    """Ledge lines parallel to the walls (a wide wall-coloured stroke, then a floor stroke a little narrower),
+    stalagmite dots, and for lava a river down the middle of the wide passages with a bright core."""
+    o = ['<g class="ledges" fill="none" stroke-linejoin="round" stroke-dasharray="%s %s">'
+         % (_f(pps * 0.9), _f(pps * 0.25))]
+    for d, op in ((0.5, 0.45), (1.0, 0.25)):
+        o.append('<path d="%s" stroke="%s" stroke-opacity="%s" stroke-width="%s"/>'
+                 % (fpath, st["wall"], op, _f(2 * d * pps)))
+        o.append('<path d="%s" stroke="%s" stroke-width="%s"/>' % (fpath, floor, _f(2 * d * pps - max(1.5, pps * 0.03))))
+    o.append("</g>")
+    # steps from the rock inside the floor (four neighbours)
+    dist, fr = {}, []
+    for y in range(h):
+        for x in range(w):
+            if g[y][x] in PASS and any(not (0 <= x + a < w and 0 <= y + b < h) or g[y + b][x + a] == WALLC
+                                       for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                dist[(x, y)] = 1
+                fr.append((x, y))
+    k = 1
+    while fr:
+        k += 1
+        nf = []
+        for (x, y) in fr:
+            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (x + a, y + b)
+                if 0 <= n[0] < w and 0 <= n[1] < h and g[n[1]][n[0]] in PASS and n not in dist:
+                    dist[n] = k
+                    nf.append(n)
+        fr = nf
+    if look.get("glow"):
+        def ridge(x, y):     # the middle of the passage: no four-neighbour lies farther from the rock
+            k = dist.get((x, y), 0)
+            return k >= 2 and all(dist.get((x + a, y + b), 0) <= k for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        river = loops(ridge, w, h)
+        if river:
+            rp = ring_path(organic(river, seed, 0.3, 11), pps)
+            o.append('<path class="lava-halo" d="%s" fill="%s" stroke="%s" stroke-width="%s" stroke-opacity="0.6" '
+                     'filter="url(#halo)"/>' % (rp, look["glow"], look["glow"], _f(pps * 1.4)))
+            o.append('<path class="lava-core" d="%s" fill-rule="evenodd" fill="#ffe14a"/>' % rp)
+            o.append('<path class="lava" d="%s" fill="none" stroke="#e0401a" stroke-width="%s" stroke-linejoin="round" '
+                     'filter="url(#soft)"/>' % (rp, _f(pps * 0.4)))
+    o.append('<g class="stalagmites" fill="%s" stroke="%s" stroke-width="%s">' % (floor, st["wall"], _f(max(1.0, pps * 0.03))))
+    for (x, y), dd in sorted(dist.items(), key=lambda t: (t[0][1], t[0][0])):
+        i = y * 4099 + x
+        if dd < 2 or g[y][x] != FLOOR or _h(seed, 35, i) > 0.035 or (look.get("glow") and dd >= 2):
+            continue
+        cx, cy = (x + 0.3 + 0.4 * _h(seed, 36, i)) * pps, (y + 0.3 + 0.4 * _h(seed, 37, i)) * pps
+        r = pps * (0.1 + 0.08 * _h(seed, 38, i))
+        o.append('<circle cx="%s" cy="%s" r="%s"/><circle cx="%s" cy="%s" r="%s" fill="%s" stroke="none"/>'
+                 % (_f(cx), _f(cy), _f(r), _f(cx), _f(cy), _f(r * 0.35), st["wall"]))
+    o.append("</g>")
+    return o
 
 
 # ------------------------------------------------------------------ battle maps
@@ -392,7 +526,7 @@ def battle_svg(rc, gj, st):
          '0 0 0 1.1 -0.45"/></filter>' % (_f(0.9 / pps * 4) if pps else "0.04", seed % 997),
          '<filter id="dirt" x="0" y="0" width="100%%" height="100%%"><feTurbulence type="fractalNoise" '
          'baseFrequency="%s" numOctaves="3" seed="%d"/><feColorMatrix values="0 0 0 0 0.52  0 0 0 0 0.42  0 0 0 0 0.26  '
-         '0 0 0 6 -2.9"/></filter>' % (_f(0.12 / pps) if pps else "0.004", seed % 983 + 2),
+         '0 0 0 9 -4.1"/></filter>' % (_f(0.12 / pps) if pps else "0.004", seed % 983 + 2),
          '<filter id="speck" x="0" y="0" width="100%%" height="100%%"><feTurbulence type="fractalNoise" '
          'baseFrequency="0.35" numOctaves="2" seed="%d"/><feColorMatrix values="0 0 0 0 0.98  0 0 0 0 0.96  0 0 0 0 0.8  '
          '0 0 0 2.2 -1.45"/></filter>' % (seed % 991 + 1),
@@ -420,9 +554,55 @@ def battle_svg(rc, gj, st):
                              % (x * pps, y * pps, (x1 - x) * pps, pps, tcol[c]))
                 x = x1
         o.append("</g>")
-    o.append('<rect class="dirt" width="100%" height="100%" filter="url(#dirt)" opacity="0.6"/>')
+    o.append('<rect class="dirt" width="100%" height="100%" filter="url(#dirt)" opacity="0.9"/>')
     o.append('<rect class="ground" width="100%" height="100%" filter="url(#ground)"/>')
     o.append('<rect class="speck" width="100%" height="100%" filter="url(#speck)" opacity="0.5"/>')
+    road = gj.get("road")
+    if road:
+        rp = chaikin([(x * pps, y * pps) for x, y in road], 2, closed=False)
+        d = "M" + " L".join("%s %s" % (_f(x), _f(y)) for x, y in rp)
+        o.append('<g class="road" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+                 '<path d="%s" stroke="#5b4630" stroke-opacity="0.5" stroke-width="%s" filter="url(#blur)"/>'
+                 '<path d="%s" stroke="#9b8058" stroke-width="%s"/>'
+                 '<path d="%s" stroke="#7d6443" stroke-width="%s" stroke-dasharray="%s %s" transform="translate(0,%s)"/>'
+                 '<path d="%s" stroke="#7d6443" stroke-width="%s" stroke-dasharray="%s %s" transform="translate(0,%s)"/>'
+                 '</g>' % (d, _f(pps * 2.1), d, _f(pps * 1.6), d, _f(pps * 0.07), _f(pps * 0.8), _f(pps * 0.3),
+                           _f(-pps * 0.35), d, _f(pps * 0.07), _f(pps * 0.6), _f(pps * 0.4), _f(pps * 0.35)))
+    if tr:
+        wet = loops(lambda x, y: tr[y][x] == "w", w, h)
+        if wet:
+            wp = ring_path(organic(wet, seed, 0.35, 21), pps)
+            o.append('<g class="swamp-water"><path d="%s" fill="#2f5560" fill-opacity="0.55" stroke="#2a3a1e" '
+                     'stroke-opacity="0.6" stroke-width="%s" filter="url(#blur)"/>'
+                     '<path d="%s" fill="#4d7f86" fill-opacity="0.75" stroke="#c8d8b0" stroke-opacity="0.5" '
+                     'stroke-width="%s"/></g>' % (wp, _f(pps * 0.5), wp, _f(pps * 0.04)))
+            o.append('<g class="ripples" stroke="#d8ead8" stroke-opacity="0.55" stroke-width="%s" fill="none" '
+                     'stroke-linecap="round">' % _f(pps * 0.025))
+            for y in range(h):
+                for x in range(w):
+                    if tr[y][x] == "w" and _h(seed, 54, y * 4099 + x) < 0.3:
+                        cx, cy = (x + _h(seed, 55, y * 4099 + x)) * pps, (y + 0.5) * pps
+                        o.append('<path d="M%s %s q%s %s %s 0"/>' % (_f(cx - pps * 0.2), _f(cy), _f(pps * 0.2),
+                                                                    _f(-pps * 0.1), _f(pps * 0.4)))
+            o.append("</g>")
+        o.append('<g class="reeds" stroke="#4a5a24" stroke-width="%s" stroke-linecap="round">' % _f(max(1.0, pps * 0.025)))
+        for y in range(h):
+            for x in range(w):
+                i = y * 4099 + x
+                t = tr[y][x]
+                edge = t != "w" and any(0 <= x + a < w and 0 <= y + b < h and tr[y + b][x + a] == "w"
+                                        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                if not (t == "h" or edge) or g[y][x] != FLOOR or _h(seed, 56, i) > (0.7 if edge else 0.35):
+                    continue
+                for k in range(5):
+                    bx = (x + 0.2 + 0.6 * _h(seed, 57, i * 7 + k)) * pps
+                    by = (y + 0.4 + 0.5 * _h(seed, 58, i * 7 + k)) * pps
+                    lean = (_h(seed, 59, i * 7 + k) - 0.5) * pps * 0.2
+                    o.append('<line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (_f(bx), _f(by), _f(bx + lean), _f(by - pps * 0.32)))
+                    if k == 0:
+                        o.append('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="#6b4a2a" stroke="none"/>'
+                                 % (_f(bx + lean), _f(by - pps * 0.32), _f(pps * 0.03), _f(pps * 0.07)))
+        o.append("</g>")
     # worn paths: darker dirt patches where the map has open lanes between ruins (just tufts and dirt scatter)
     o.append('<g class="tufts" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-opacity="0.55">'
              % (st["tuft"], _f(max(1.0, pps * 0.02))))
