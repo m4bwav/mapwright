@@ -4,7 +4,7 @@
 
 An agent plugin for maps of real places, fantasy worlds and science fiction settings. It reads, writes, finds and generates maps, and checks its own numbers against published values.
 
-mapwright is a skill for AI coding agents plus one small script, `mpw.py`, that needs nothing but Python's standard library.
+mapwright is a skill for AI coding agents plus one small script, `mpw.py`, that needs nothing but [Python](https://github.com/m4bwav/mapwright/wiki/Install-Python)'s standard library. New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wiki/Getting-Started).
 
 ## What works in 0.10.0
 
