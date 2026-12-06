@@ -8,7 +8,7 @@ mapwright is a skill for AI coding agents plus one small script, `mpw.py`, that 
 
 ## Gallery
 
-Real places (top) and invented worlds (bottom), each made by one `mpw.py` command. All 26 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places (top) and invented worlds (bottom), each made by one `mpw.py` command. All 34 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-alps.jpg" width="24%" alt="Western Alps relief"></a>
@@ -17,10 +17,10 @@ Real places (top) and invented worlds (bottom), each made by one `mpw.py` comman
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-scotland.jpg" width="24%" alt="Scottish Highlands, antique look"></a>
 </p>
 <p>
-  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-elder-coasts.jpg" width="24%" alt="invented realm in ink and parchment"></a>
-  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-qaddar-isles.jpg" width="24%" alt="invented isles, satellite look"></a>
-  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-star-sector.jpg" width="24%" alt="sci-fi star sector"></a>
-  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-deck-plan.jpg" width="24%" alt="ship deck plan"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-elder-coasts.jpg" width="24%" alt="invented realm in the hand-drawn fantasy style"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-battle-road.jpg" width="24%" alt="battle map with trees, ruins and torchlight"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-sector.jpg" width="24%" alt="sci-fi star sector"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-ocean-globe.jpg" width="24%" alt="ocean planet globe"></a>
 </p>
 
 ## What works in 0.10.0

@@ -4,6 +4,8 @@ Status: finished (session 46, 2026-11-17: three more books distilled and applied
 
 2026-12-06: 0.42.0 released (PR #103): `relief` command for real places, `MAPWRIGHT_PNG_SCALE`, wiki Gallery (26 maps with commands), README strip. Reddit drafts: [notes/2026-12-06-reddit-showcase.md](notes/2026-12-06-reddit-showcase.md). Waiting on Mark: posting to Reddit (he rewrites the drafts). Next, optional: better battle, cave and to-scale system renders for a second gallery round; OSM rivers and roads over relief maps.
 
+2026-12-06 later: 0.43.0 released (PRs #105-#109): fantasy style (worlds, regions, cities), old-school/vellum/battlemat looks, cave chambers, lava glow, swamp and road battle maps, system charts (schematic/scale/log), sector and deck redesign, planet globe and clouds, relief with Natural Earth water, frame, graticule, numpy path. Wiki Gallery rebuilt (34 maps). Open, optional: curved sea labels (label bars read x,y from text elements, needs rework first), ice symbols on arctic fantasy maps, hex battle maps still flat, city generator puts the sea far from town, sol8 cave fills half its canvas, rings on gas giants.
+
 Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-prompt.md)
 
 ## Mark's request (2026-11-14)
