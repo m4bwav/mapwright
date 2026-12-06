@@ -6,6 +6,23 @@ An agent plugin for maps of real places, fantasy worlds and science fiction sett
 
 mapwright is a skill for AI coding agents plus one small script, `mpw.py`, that needs nothing but [Python](https://github.com/m4bwav/mapwright/wiki/Install-Python)'s standard library. New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wiki/Getting-Started).
 
+## Gallery
+
+Real places (top) and invented worlds (bottom), each made by one `mpw.py` command. All 26 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+
+<p>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-alps.jpg" width="24%" alt="Western Alps relief"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-nz.jpg" width="24%" alt="South Island of New Zealand"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-everest.jpg" width="24%" alt="Everest in the night look"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-scotland.jpg" width="24%" alt="Scottish Highlands, antique look"></a>
+</p>
+<p>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-elder-coasts.jpg" width="24%" alt="invented realm in ink and parchment"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-qaddar-isles.jpg" width="24%" alt="invented isles, satellite look"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-star-sector.jpg" width="24%" alt="sci-fi star sector"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-deck-plan.jpg" width="24%" alt="ship deck plan"></a>
+</p>
+
 ## What works in 0.10.0
 
 - **Inspect** a map file: GeoJSON, GPX, KML and KMZ, shapefiles, dBASE, PNG heightmaps with world files, GeoPackage and MBTiles. Feature counts, extent, properties and the CRS when the file states one.
@@ -27,6 +44,7 @@ mapwright is a skill for AI coding agents plus one small script, `mpw.py`, that 
 - **Dungeons** (0.9.0): `gen dungeon --method cyclic` builds a lock-and-key dungeon graph first (two paths from start to goal, nested cycles, one-way doors) and raises it to rooms and corridors; every dungeon gets a goal at its far end; cave parameters are flags; `check --range` measures a generator's expressive range over 500 seeds and draws the heatmap. `fetch` records the licence of each geoBoundaries file from the API answer instead of assuming CC BY 4.0.
 
 - **Block dungeons and ports** (0.13.0): `gen dungeon --method blocks` builds exit-matched block grids, and settlements are flagged as ports only on open sea coast; since 0.14.0 only the best-sheltered quarter of them.
+- **Relief maps of real places** (0.42.0): `relief --bbox W,S,E,N` draws a tinted, hillshaded map from open elevation tiles in six looks, with lakes, labels from a CSV, a scale bar and the credit line.
 - **Tiled draw bars** (0.41.0): `export -o X.tmj` and `check DIR --tmj X.tmj` fail a map whose layers Tiled would draw hidden, faded, shifted or at the wrong tile size, or whose tile type names are out of order.
 - **Deck dungeons** (0.40.0): `gen dungeon --deck` lays room cards (our own set) door to door from a seeded shuffled deck, discards cards that fit nowhere, and writes a walk that marks a wander check on every re-entry and ends only back at the start room.
 - **Forks, charges, hooks and surveys** (0.39.0): `lint` gains `forks` (every junction needs a smell, draft, wear or repair hint on a branch; plan `forks: true`) and `lair-charge` (a solitary melee foe's rest square within twice its speed of every door; plan `solo`). `gen world --hook archipelago|desert|arctic|forest|mountain|ocean|steppe|swamp` presets sea level, plates and latitude; `--survey-report PCT` writes a player survey with a few wrong readings marked certain plus the GM truth. `gen region --prospects` writes per-cell fuel and ore prospects, depleted near settlements.

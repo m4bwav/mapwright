@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "0.41.0"
+VERSION = "0.42.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1940,6 +1940,28 @@ def _need_recipe(d):
         die("no recipe.json in " + d)
 
 
+def cmd_relief(a):
+    import mpw_relief as RL
+    try:
+        bbox = [float(v) for v in a.bbox.split(",")]
+        if len(bbox) != 4:
+            raise ValueError("--bbox wants W,S,E,N")
+        places = RL.read_places(a.places) if a.places else []
+        svg, info = RL.relief_svg(bbox, places, a.look, a.width, a.title, a.cache, contour=a.contour,
+                                  exaggerate=a.exaggerate, zoom=a.zoom, sea_level=a.sea_level,
+                                  lakes=not a.no_lakes)
+        _render().write_out(svg, a.out)
+    except (ValueError, RuntimeError, OSError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(info, indent=1))
+    else:
+        print("wrote %s: look %s, zoom %d, %d x %d px, %.1f m/px, x%.1f relief, %d labels (%d dropped), %.1f s"
+              % (a.out, info["look"], info["zoom"], info["width"], info["height"], info["metres_per_px"],
+                 info["exaggeration"], len(info["placed"]), len(info["dropped"]), info["seconds"]))
+        print("credit: " + info["credit"])
+
+
 def cmd_render(a):
     r = _render()
     _need_recipe(a.dir)
@@ -2616,6 +2638,22 @@ def build_parser():
                                        "grid of --grid columns, default 8)")
     s.set_defaults(fn=cmd_render)
     rn = s
+    s = sub.add_parser("relief", help="shaded relief map of a real place from open elevation tiles (Terrain Tiles): "
+                       "tints, multi-direction hillshade, contours, labels from a CSV, scale bar, credit")
+    s.add_argument("--bbox", required=True, help="W,S,E,N in degrees")
+    s.add_argument("-o", "--out", required=True)
+    s.add_argument("--look", default="relief", help="relief, desert, swiss, contour, antique, night")
+    s.add_argument("--places", help="CSV name,lat,lon[,kind]; kind city, town, peak, water or region")
+    s.add_argument("--title")
+    s.add_argument("--width", type=int, default=1600)
+    s.add_argument("--zoom", type=int, help="tile zoom (default: picked from --width)")
+    s.add_argument("--contour", type=float, default=0, help="contour step in metres (contour and night looks pick one)")
+    s.add_argument("--exaggerate", type=float, help="vertical exaggeration for the hillshade (default: from the relief)")
+    s.add_argument("--sea-level", type=float, default=0.0, help="heights at or below this are drawn as water")
+    s.add_argument("--no-lakes", action="store_true", help="do not draw dead-flat areas as lakes")
+    s.add_argument("--cache", default=".mpw-tiles", help="tile cache folder")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_relief)
 
     s = sub.add_parser("label", help="place labels with collision avoidance and run the label bars")
     s.add_argument("dir")

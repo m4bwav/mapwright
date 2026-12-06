@@ -846,6 +846,9 @@ def svg_to(svg_path, out, browser=None, timeout=120):
         if out.lower().endswith(".pdf"):
             args += ["--no-pdf-header-footer", "--print-to-pdf=" + out_abs, url]
         else:
+            scale = float(os.environ.get("MAPWRIGHT_PNG_SCALE", "1") or 1)
+            if scale != 1:
+                args.append("--force-device-scale-factor=%g" % scale)
             args += ["--window-size=%d,%d" % (w, h), "--screenshot=" + out_abs, url]
         if os.path.exists(out_abs):
             os.remove(out_abs)
