@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261206-1 · 2026-12-06 · 0.42.0: relief maps of real places, PNG scale
+- because: Mark asked for 10 to 20 showcase maps for Reddit, the wiki and the README, half real places. mapwright could find and fetch real data but had no way to draw a real place.
+- files: scripts/mpw_relief.py, scripts/mpw.py, scripts/mpw_render.py, scripts/mpw_find.py, tests/test_relief.py, skills/mapwright/SKILL.md, references/cli-render.md, plugin.json, .claude-plugin/plugin.json
+- New `relief` command: Terrain Tiles to a tinted, multi-light hillshaded map in six looks, lakes found as flat areas, labels from a CSV, scale bar, north arrow and credit. `MAPWRIGHT_PNG_SCALE` sets the PNG pixel scale. `find` lists terrain-tiles. Showcase: 13 real and 13 fictional maps on the wiki Gallery page. Tests: 5 new (offline, synthetic tiles).
+
 ### C-20261202-1 · 2026-12-02 · 0.41.0: Tiled draw and tile-name bars
 - because: technique harvest asf-map-export (agent-sprite-forge, https://github.com/0x0funky/agent-sprite-forge, MIT, idea only: its exporter re-renders its own Tiled output and refuses it unless it equals the reference). Written fresh, stdlib, at tile granularity.
 - files: scripts/mpw_export.py, scripts/mpw.py, tests/test_export.py, skills/mapwright/SKILL.md, references/cli-export.md, README.md, plugin.json, .claude-plugin/plugin.json
