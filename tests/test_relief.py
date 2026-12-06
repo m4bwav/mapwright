@@ -1,8 +1,12 @@
+import io
 import math
 import os
+import struct
 import sys
 import tempfile
 import unittest
+import zipfile
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
@@ -25,6 +29,38 @@ def terrarium_png(fn):
             r += bytes((hi, lo, fr))
         rows.append(r)
     return RD.png_rgb_bytes(256, 256, rows)
+
+
+def ne_zip(name, stype, records, attrs):
+    """A Natural Earth style zip: .shp of polyline (3) or polygon (5) records and a .dbf with
+    scalerank (N) and featurecla (C, NUL padded like the real files)."""
+    body_all = b""
+    for k, parts in enumerate(records):
+        pts = [p for part in parts for p in part]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        starts, s = [], 0
+        for part in parts:
+            starts.append(s)
+            s += len(part)
+        body = struct.pack("<i4d2i", stype, min(xs), min(ys), max(xs), max(ys), len(parts), len(pts))
+        body += struct.pack("<%di" % len(parts), *starts)
+        body += b"".join(struct.pack("<2d", *p) for p in pts)
+        body_all += struct.pack(">2i", k + 1, len(body) // 2) + body
+    hdr = struct.pack(">i5ii", 9994, 0, 0, 0, 0, 0, (100 + len(body_all)) // 2)
+    hdr += struct.pack("<2i4d4d", 1000, stype, -180, -90, 180, 90, 0, 0, 0, 0)
+    fields = [(b"scalerank", b"N", 4, 0), (b"featurecla", b"C", 16, 0)]
+    rlen = 1 + sum(f[2] for f in fields)
+    dbf = struct.pack("<4BIHH20x", 3, 126, 1, 1, len(attrs), 32 + 32 * len(fields) + 1, rlen)
+    for nm, t, size, dec in fields:
+        dbf += nm.ljust(11, b"\0") + t + b"\0" * 4 + bytes((size, dec)) + b"\0" * 14
+    dbf += b"\r"
+    for rank, cla in attrs:
+        dbf += b" " + str(rank).rjust(4).encode() + cla.encode().ljust(16, b"\0")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(name + ".shp", hdr + body_all)
+        z.writestr(name + ".dbf", dbf)
+    return buf.getvalue()
 
 
 class TestRelief(unittest.TestCase):
@@ -72,6 +108,108 @@ class TestRelief(unittest.TestCase):
             n = len(calls)
             RL.relief_svg(bbox, [], "night", width=300, cache=d, fetch=fetch, zoom=8)
             self.assertEqual(len(calls), n, "second run must use the tile cache")
+
+    def test_pure_and_numpy_agree(self):
+        Z = [[max(-50.0, 1500.0 - math.hypot(x - 20, y - 18) * 60 + 40 * math.sin(x / 3.0)) for x in range(48)]
+             for y in range(40)]
+        with mock.patch.dict(os.environ, {"MAPWRIGHT_NO_NUMPY": "1"}):
+            self.assertIsNone(RL._np())
+            R = RL.resample(Z, 30)
+            rows, ex = RL.shade_rows(R, 120.0, "relief")
+            crows, _ = RL.shade_rows(R, 120.0, "contour", contour=200)
+            self.assertEqual(len(rows), len(R))
+            self.assertEqual(len(rows[0]), 30 * 3)
+            lake = RL.flat_water([[5.0] * 40 for _ in range(40)])
+            self.assertTrue(lake[20][20])
+        np = RL._np()
+        if np is None:
+            self.skipTest("numpy not installed; pure path checked above")
+        Rn = RL.resample(np.array(Z, np.float32), 30)
+        self.assertLess(float(np.abs(Rn - np.array(R)).max()), 1e-2)
+        nrows, ex2 = RL.shade_rows(Rn, 120.0, "relief")
+        self.assertEqual(ex, ex2)
+        diff = max(abs(a - b) for ra, rb in zip(rows, nrows) for a, b in zip(ra, rb))
+        self.assertLessEqual(diff, 3, "numpy and pure shading must match")
+        ncrows, _ = RL.shade_rows(Rn, 120.0, "contour", contour=200)
+        diff = sum(abs(a - b) > 3 for ra, rb in zip(crows, ncrows) for a, b in zip(ra, rb))
+        self.assertLess(diff, 30)
+        self.assertTrue(RL.flat_water(np.full((40, 40), 5.0, np.float32))[20][20])
+
+    def test_box_blur(self):
+        B = RL.box_blur([[0.0, 0.0, 9.0, 0.0, 0.0]] * 3, 1)
+        self.assertAlmostEqual(B[1][2], 3.0)
+        self.assertAlmostEqual(B[1][0], 0.0)
+
+    def test_tile_raw_cache(self):
+        data = terrarium_png(lambda x, y: 100.0)
+        with tempfile.TemporaryDirectory() as d:
+            t = RL.get_tile(3, 1, 2, d, fetch=lambda z, x, y: data)
+            self.assertEqual(t[5][5], 100.0)
+            os.remove(os.path.join(d, "3_1_2.png"))
+            t2 = RL.get_tile(3, 1, 2, d, fetch=lambda z, x, y: self.fail("must read the .rgb cache"))
+            self.assertEqual(t2[255][255], 100.0)
+
+    def test_natural_earth_rivers_offline(self):
+        def hill(x, y):
+            return max(-200.0, 3000.0 - math.hypot(x - 128, y - 128) * 25)
+        data = terrarium_png(hill)
+        line = [(0.3, -0.3), (0.7, -0.7), (1.1, -1.1)]
+        far = [(40.0, 40.0), (41.0, 41.0)]
+        ring = [(0.5, -0.5), (0.5, -0.4), (0.6, -0.4), (0.6, -0.5), (0.5, -0.5)]
+        zips = {"ne_10m_rivers_lake_centerlines": ne_zip("ne_10m_rivers_lake_centerlines", 3,
+                                                         [[line], [far]], [(2, "River"), (5, "River")]),
+                "ne_10m_lakes": ne_zip("ne_10m_lakes", 5, [[ring]], [(0, "Lake")]),
+                "ne_10m_coastline": ne_zip("ne_10m_coastline", 3, [[line]], [(0, "Coastline")])}
+        asked = []
+
+        def ne_fetch(name):
+            asked.append(name)
+            if name not in zips:
+                raise OSError("offline")
+            return zips[name]
+        with tempfile.TemporaryDirectory() as d:
+            shp = RL.ne_files("ne_10m_rivers_lake_centerlines", "10m", d, ne_fetch)
+            recs = RL.read_shp_clip(shp, (0.2, -1.2, 1.2, -0.2))
+            self.assertEqual(len(recs), 1, "the far record must be skipped by its box")
+            self.assertEqual(recs[0][1]["scalerank"], 2.0)
+            self.assertEqual(recs[0][1]["featurecla"], "River")
+            self.assertAlmostEqual(recs[0][0][0][1][0], 0.7)
+            bbox = (0.2, -1.2, 1.2, -0.2)
+            svg, info = RL.relief_svg(bbox, [], "relief", width=300, title="T", cache=d,
+                                      fetch=lambda z, x, y: data, zoom=8, rivers=True, ne_fetch=ne_fetch,
+                                      graticule_deg=0.5, frame=True)
+            self.assertIn(RL.NE_CREDIT, svg)
+            self.assertIn(RL.NE_CREDIT, info["credit"])
+            self.assertEqual((info["rivers"], info["lakes"], info["coast"]), (1, 1, 1))
+            self.assertEqual(info["warnings"], [])
+            self.assertNotIn("ne_10m_rivers_europe", asked, "regional supplements only where they apply")
+            with tempfile.TemporaryDirectory() as d2:
+                parts, counts, warn = RL.water_layers(bbox, 8, lambda lo, la: (lo, la), 300, 300, 1.0, "relief",
+                                                      d2, ne_fetch=lambda nm: (_ for _ in ()).throw(OSError("off")))
+                self.assertEqual(parts, [])
+                self.assertEqual(len(warn), 3, "a failed download is a warning, not an error")
+            self.assertIn('stroke-linecap="round"', svg)
+            self.assertIn('fill-rule="evenodd"', svg)
+            self.assertIn("0.5°E", svg)
+            self.assertGreater(info["width"], 300)
+            self.assertEqual(info["map_width"], 300)
+            n = len(asked)
+            RL.relief_svg(bbox, [], "relief", width=300, cache=d, fetch=lambda z, x, y: data, zoom=8,
+                          rivers=True, ne_fetch=ne_fetch)
+            self.assertEqual(len([a for a in asked[n:] if a in zips]), 0, "Natural Earth files are cached")
+            svg2, info2 = RL.relief_svg(bbox, [], "relief", width=300, cache=d, fetch=lambda z, x, y: data, zoom=8)
+            self.assertNotIn(RL.NE_CREDIT, svg2)
+
+    def test_cli_flags(self):
+        import mpw
+        a = mpw.build_parser().parse_args(["relief", "--bbox", "0,0,1,1", "-o", "x.png"])
+        self.assertEqual(a.width, 2000)
+        self.assertTrue(a.rivers and a.coast)
+        self.assertEqual(a.ne_scale, "10m")
+        a = mpw.build_parser().parse_args(["relief", "--bbox", "0,0,1,1", "-o", "x.png", "--no-rivers",
+                                           "--ne-scale", "50m", "--graticule", "2", "--frame"])
+        self.assertFalse(a.rivers)
+        self.assertEqual((a.ne_scale, a.graticule, a.frame), ("50m", 2.0, True))
 
     def test_bad_inputs(self):
         with self.assertRaises(ValueError):

@@ -1446,7 +1446,7 @@ def cmd_gen_space(a):
             r = S.gen_system(a.seed, a.out, a.star, a.planets, VERSION, a.name_style, a.sector_seed, a.hex,
                              a.lock, comp, a.tab)
         elif a.what == "planet":
-            r = S.gen_planet(a.seed, a.out, a.kind, a.width, VERSION)
+            r = S.gen_planet(a.seed, a.out, a.kind, a.width, VERSION, clouds=a.clouds)
         else:
             r = S.gen_deck(a.seed, a.out, a.w, a.h, a.decks, a.hull, a.pps, VERSION, a.name_style)
     except (ValueError, OSError, KeyError) as e:
@@ -1957,7 +1957,9 @@ def cmd_relief(a):
         places = RL.read_places(a.places) if a.places else []
         svg, info = RL.relief_svg(bbox, places, a.look, a.width, a.title, a.cache, contour=a.contour,
                                   exaggerate=a.exaggerate, zoom=a.zoom, sea_level=a.sea_level,
-                                  lakes=not a.no_lakes)
+                                  lakes=not a.no_lakes, rivers=a.rivers, ne_scale=a.ne_scale,
+                                  coast=a.coast, graticule_deg=a.graticule, frame=a.frame,
+                                  subtitle=a.subtitle)
         _render().write_out(svg, a.out)
     except (ValueError, RuntimeError, OSError) as e:
         die(str(e))
@@ -1968,6 +1970,10 @@ def cmd_relief(a):
               % (a.out, info["look"], info["zoom"], info["width"], info["height"], info["metres_per_px"],
                  info["exaggeration"], len(info["placed"]), len(info["dropped"]), info["seconds"]))
         print("credit: " + info["credit"])
+        if a.rivers:
+            print("natural earth: %d rivers, %d lakes, %d coast lines" % (info["rivers"], info["lakes"], info["coast"]))
+        for w in info["warnings"]:
+            print("warning: " + w)
 
 
 def cmd_render(a):
@@ -2441,6 +2447,7 @@ def build_parser():
     pl.add_argument("--seed", type=int, required=True)
     pl.add_argument("--kind", choices=("rocky", "ice", "ocean", "gas", "moon", "locked"), default="rocky")
     pl.add_argument("--width", type=int, default=1024, help="texture width (even, 512+); height is half")
+    pl.add_argument("--clouds", action="store_true", help="add a cloud layer (not on gas giants, whose bands are cloud)")
     dk = gs.add_parser("deck", help="ship or station deck plan: rooms, doors, airlock, lifts, all reachable")
     dk.add_argument("--seed", type=int, required=True)
     dk.add_argument("--hull", choices=("ship", "station"), default="ship")
@@ -2642,7 +2649,10 @@ def build_parser():
     s.add_argument("dir")
     s.add_argument("-o", "--out", required=True)
     s.add_argument("--title")
-    s.add_argument("--view", choices=("schematic", "scale"), help="system recipes: schematic (default) or to scale")
+    s.add_argument("--view", choices=("schematic", "scale", "log", "texture", "globe"),
+                   help="system: schematic (default, log distance axis and data table), scale (top view, orbits to "
+                        "scale with an inner-system inset) or log (top view, log radius); planet: texture (default) "
+                        "or globe (lit orthographic globe with atmosphere rim)")
     s.add_argument("--currents", action="store_true", help="world or region: draw the ocean currents climate model 2 "
                                                            "applies (warm red, cold blue arrows)")
     s.add_argument("--grid", type=int, help="world or region: letter-number index grid this many columns across")
@@ -2657,8 +2667,16 @@ def build_parser():
     s.add_argument("--look", default="relief", help="relief, desert, swiss, contour, antique, night")
     s.add_argument("--places", help="CSV name,lat,lon[,kind]; kind city, town, peak, water or region")
     s.add_argument("--title")
-    s.add_argument("--width", type=int, default=1600)
+    s.add_argument("--width", type=int, default=2000, help="map width in px (default 2000)")
     s.add_argument("--zoom", type=int, help="tile zoom (default: picked from --width)")
+    s.add_argument("--rivers", action=argparse.BooleanOptionalAction, default=True,
+                   help="Natural Earth rivers, lakes and coast as vector lines (default on; cached in --cache)")
+    s.add_argument("--ne-scale", default="10m", choices=["10m", "50m"], help="Natural Earth scale (default 10m)")
+    s.add_argument("--coast", action=argparse.BooleanOptionalAction, default=True,
+                   help="thin Natural Earth coastline when --rivers is on (default on)")
+    s.add_argument("--graticule", type=float, default=0, help="graticule every DEG degrees (default off)")
+    s.add_argument("--frame", action="store_true", help="paper margin, neat line and a title cartouche")
+    s.add_argument("--subtitle", help="cartouche subtitle with --frame (default: Shaded relief, Web Mercator)")
     s.add_argument("--contour", type=float, default=0, help="contour step in metres (contour and night looks pick one)")
     s.add_argument("--exaggerate", type=float, help="vertical exaggeration for the hillshade (default: from the relief)")
     s.add_argument("--sea-level", type=float, default=0.0, help="heights at or below this are drawn as water")

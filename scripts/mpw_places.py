@@ -195,6 +195,10 @@ PSTYLES = {
     "blueprint": dict(bg="#1d4e89", ink="#e8f1ff", block="#2c66aa", lot="#3a78bf", water="#163c6b",
                       wall="#e8f1ff", floor="#2a5f9e", rock="#0f2f57", grid="#5c8fcf", door="#ffd27a",
                       tree="#6fa8dc", font="'Courier New', Courier, monospace", halo="#1d4e89", mono=True),
+    "fantasy": dict(bg="#f0e2bd", ink="#2b1d10", block="#e2cf9f", lot="#a4553a", water="#9fb3b8",
+                    wall="#3b2f22", floor="#efe0b8", rock="#5a4a3a", grid="#b9a37c", door="#8a5a2b",
+                    tree="#5e7a45", font="'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif",
+                    halo="#f0e2bd", mono=False, fantasy=True),
 }
 # Hand-drawn looks (mpw_tactical): kinds lists the maps each one draws.
 _SERIF = "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif"
@@ -600,7 +604,192 @@ def gen_city(seed, out, bands=6, wall=4, spokes=None, ring_m=55.0, lot_m2=300.0,
                 districts=len(dist), gates=len(gates), bridges=len(bridges), times=t)
 
 
+ROOFS = ("#a4553a", "#9a4c34", "#b0654a", "#8e4a35", "#a86a4c", "#7f5a44", "#b57a58")
+
+
+def _seg_hit(a, b, c, d):
+    """Crossing point of segments ab and cd with the direction of ab, or None."""
+    r = (b[0] - a[0], b[1] - a[1])
+    q = (d[0] - c[0], d[1] - c[1])
+    den = r[0] * q[1] - r[1] * q[0]
+    if abs(den) < 1e-12:
+        return None
+    t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den
+    u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den
+    if 0 <= t <= 1 and 0 <= u <= 1:
+        return (a[0] + t * r[0], a[1] + t * r[1]), r
+    return None
+
+
+def render_city_fantasy(rc, F, st):
+    """The fantasy city look: parchment, shaded roofs with colour jitter and ridges, a towered wall,
+    a river with bridges, a shore with ripple lines and docks, and lettered districts. Byte-stable."""
+    import mpw_render as R
+    e = rc["extent"]
+    W = 1000.0
+    s = W / (e[2] - e[0])
+    Hs = (e[3] - e[1]) * s
+    seed = rc.get("seed", 0)
+
+    def P(c):
+        return ((c[0] - e[0]) * s, (-c[1] - e[1]) * s)
+
+    def pts(cs):
+        return " ".join("%.1f,%.1f" % P(c) for c in cs)
+    by = {}
+    for f in F:
+        by.setdefault(f["properties"]["kind"], []).append(f)
+    ink, bg = st["ink"], st["bg"]
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, Hs, W, Hs),
+         '<defs><radialGradient id="vig" cx="50%" cy="50%" r="72%"><stop offset="0.6" stop-color="#000" stop-opacity="0"/>'
+         '<stop offset="1" stop-color="#3b2a14" stop-opacity="0.35"/></radialGradient></defs>',
+         '<rect width="100%%" height="100%%" fill="%s"/>' % bg]
+    for i in range(7):  # paper stains
+        o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#8a6a3a" fill-opacity="%.3f"/>'
+                 % (G.u01(seed, 801, i) * W, G.u01(seed, 802, i) * Hs, 40 + 120 * G.u01(seed, 803, i),
+                    0.03 + 0.04 * G.u01(seed, 804, i)))
+    for f in by.get("coast", []):  # sea, ripple lines, docks
+        a, b = f["geometry"]["coordinates"]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        nx, ny = dy, -dx
+        L = math.hypot(nx, ny) or 1
+        if nx * a[0] + ny * a[1] < 0:
+            nx, ny = -nx, -ny
+        k = 4 * (e[2] - e[0]) / L
+        poly = [a, b, [b[0] + nx * k, b[1] + ny * k], [a[0] + nx * k, a[1] + ny * k]]
+        o.append('<polygon class="sea" points="%s" fill="%s"/>' % (pts(poly), st["water"]))
+        un, ux = (nx / L, ny / L), (dx / L, dy / L)
+        for j, dm in enumerate((4.0, 9.0, 15.0, 23.0)):
+            off = dm / s
+            o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="0.7" stroke-opacity="%.2f"/>'
+                     % (pts([[a[0] + un[0] * off, a[1] + un[1] * off], [b[0] + un[0] * off, b[1] + un[1] * off]]),
+                        ink, 0.7 - 0.13 * j))
+        cents = [centroid(g["geometry"]["coordinates"][0]) for g in by.get("block", [])]
+        span = e[2] - e[0]
+        near = [(c[0] - a[0]) * ux[0] + (c[1] - a[1]) * ux[1] for c in cents
+                if abs((c[0] - a[0]) * un[0] + (c[1] - a[1]) * un[1]) < span / 6]
+        if near:
+            t0, t1 = min(near), max(near)
+            n = max(1, int((t1 - t0) * s / 45))
+            for q in range(n + 1):
+                t = t0 + (t1 - t0) * q / n
+                bx, by_ = a[0] + ux[0] * t, a[1] + ux[1] * t
+                ln = (14 + 10 * G.u01(seed, 805, q)) / s
+                hw = 2.2 / s
+                pier = [[bx - ux[0] * hw, by_ - ux[1] * hw], [bx + ux[0] * hw, by_ + ux[1] * hw],
+                        [bx + ux[0] * hw + un[0] * ln, by_ + ux[1] * hw + un[1] * ln],
+                        [bx - ux[0] * hw + un[0] * ln, by_ - ux[1] * hw + un[1] * ln]]
+                o.append('<polygon class="dock" points="%s" fill="#b08a5a" stroke="%s" stroke-width="0.7"/>'
+                         % (pts(pier), ink))
+        o.append('<polyline class="shore" points="%s" fill="none" stroke="%s" stroke-width="1.6"/>' % (pts([a, b]), ink))
+    for f in by.get("block", []):
+        o.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width="0.5" stroke-opacity="0.5"/>'
+                 % (pts(f["geometry"]["coordinates"][0]), st["block"], ink))
+    for f in by.get("plaza", []):
+        o.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width="0.8"/>'
+                 % (pts(f["geometry"]["coordinates"][0]), st["floor"], ink))
+    rivers = by.get("river", [])
+    for f in rivers:
+        wpx = f["properties"]["width_m"] * s
+        cs = pts(f["geometry"]["coordinates"])
+        o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%.1f"/>' % (cs, ink, wpx + 2.2))
+        o.append('<polyline class="river" points="%s" fill="none" stroke="%s" stroke-width="%.1f"/>'
+                 % (cs, st["water"], wpx))
+    o.append('<g class="roofs" stroke="%s">' % ink)
+    for f in by.get("building", []):
+        ring = [P(c) for c in f["geometry"]["coordinates"][0]]
+        if ring[0] == ring[-1]:
+            ring = ring[:-1]
+        if len(ring) < 3:
+            continue
+        lot = f["properties"].get("lot", 0)
+        col = ROOFS[int(G.u01(seed, 806, lot) * len(ROOFS)) % len(ROOFS)]
+        o.append('<polygon points="%s" fill="%s" fill-opacity="0.35" stroke="none"/>'
+                 % (" ".join("%.1f,%.1f" % (x + 1.1, y + 1.1) for x, y in ring), ink))
+        o.append('<polygon points="%s" fill="%s" stroke-width="0.5"/>' % (" ".join("%.1f,%.1f" % p for p in ring), col))
+        cx = sum(p[0] for p in ring) / len(ring)
+        cy = sum(p[1] for p in ring) / len(ring)
+        best = max(range(len(ring)), key=lambda i: math.dist(ring[i], ring[(i + 1) % len(ring)]))
+        p0, p1 = ring[best], ring[(best + 1) % len(ring)]
+        Lr = math.dist(p0, p1) or 1
+        ux, uy = (p1[0] - p0[0]) / Lr, (p1[1] - p0[1]) / Lr
+        hl = Lr * 0.36
+        o.append('<path stroke-width="0.45" d="M%.1f %.1fL%.1f %.1f"/>' % (cx - ux * hl, cy - uy * hl, cx + ux * hl, cy + uy * hl))
+    o.append("</g>")
+    for f in by.get("street", []):
+        wd = {"main": 1.4, "wall-street": 1.0}.get(f["properties"]["rank"], 0.6)
+        o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-opacity="0.55"/>'
+                 % (pts(f["geometry"]["coordinates"]), ink, wd))
+    done = []
+    for r in rivers:  # bridges where streets cross
+        rcs = r["geometry"]["coordinates"]
+        wpx = r["properties"]["width_m"] * s
+        for f in by.get("street", []):
+            sc = f["geometry"]["coordinates"]
+            for a, b in zip(sc, sc[1:]):
+                for c, d in zip(rcs, rcs[1:]):
+                    hit = _seg_hit(P(a), P(b), P(c), P(d))
+                    if not hit:
+                        continue
+                    (hx, hy), v = hit
+                    if any(math.dist((hx, hy), q) < 14 for q in done):
+                        continue
+                    done.append((hx, hy))
+                    Lv = math.hypot(*v) or 1
+                    ux, uy = v[0] / Lv, v[1] / Lv
+                    hl, hw = wpx / 2 + 4, 3.2
+                    q = [(hx - ux * hl - uy * hw, hy - uy * hl + ux * hw), (hx + ux * hl - uy * hw, hy + uy * hl + ux * hw),
+                         (hx + ux * hl + uy * hw, hy + uy * hl - ux * hw), (hx - ux * hl + uy * hw, hy - uy * hl - ux * hw)]
+                    o.append('<polygon class="bridge" points="%s" fill="%s" stroke="%s" stroke-width="0.9"/>'
+                             % (" ".join("%.1f,%.1f" % p for p in q), st["floor"], ink))
+    for f in by.get("wall", []):  # wall with round towers
+        cs = [P(c) for c in f["geometry"]["coordinates"]]
+        line = " ".join("%.1f,%.1f" % p for p in cs)
+        o.append('<polyline class="wall" points="%s" fill="none" stroke="%s" stroke-width="5" stroke-linejoin="round"/>'
+                 % (line, st["wall"]))
+        o.append('<polyline points="%s" fill="none" stroke="#8a7a62" stroke-width="2.2" stroke-linejoin="round"/>' % line)
+        acc = 0.0
+        towers = [cs[0]]
+        for p, q in zip(cs, cs[1:]):
+            acc += math.dist(p, q)
+            if acc >= 38:
+                towers.append(q)
+                acc = 0.0
+        for x, y in towers:
+            o.append('<circle class="tower" cx="%.1f" cy="%.1f" r="4.2" fill="#8a7a62" stroke="%s" stroke-width="1.2"/>'
+                     % (x, y, st["wall"]))
+    for f in by.get("gate", []):
+        x, y = P(f["geometry"]["coordinates"])
+        o.append('<rect class="gate" x="%.1f" y="%.1f" width="10" height="10" fill="#8a7a62" stroke="%s" stroke-width="1.4"/>'
+                 % (x - 5, y - 5, st["wall"]))
+    o.append('<rect width="100%" height="100%" fill="url(#vig)"/>')
+    title = rc["name"]
+    tb = R.text_box(W / 2, 40.0, 28.0, title, "middle", 0.0, 0.0, 10.0, False)
+    cands = []
+    for f in sorted(by.get("district", []), key=lambda f: (not f["properties"]["inside"], f["properties"]["id"])):
+        x, y = P(f["geometry"]["coordinates"])
+        cands.append((f["properties"]["name"].upper(), x, y, 11.0))
+    labs, _ = place_labels(cands, W, Hs, False, reserved=[tb])
+    fam = escape(st["font"], {'"': "&quot;"})
+    o.append('<g class="labels" font-family="%s" fill="%s" stroke="%s" stroke-width="3" paint-order="stroke" '
+             'font-style="italic">' % (fam, ink, st["halo"]))
+    for text, x, y, size in labs:
+        o.append('<text x="%.1f" y="%.1f" font-size="%.1f" text-anchor="middle">%s</text>' % (x, y, size, escape(text)))
+    o.append("</g>")
+    o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1.6"/>'
+             % (tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1], bg, ink))
+    o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="0.6"/>'
+             % (tb[0] + 3.5, tb[1] + 3.5, tb[2] - tb[0] - 7, tb[3] - tb[1] - 7, ink))
+    o.append('<text class="title" x="%.1f" y="40.0" font-family="%s" font-size="28" text-anchor="middle" fill="%s">%s</text>'
+             % (W / 2, fam, ink, escape(title)))
+    o += R.ornate_frame(Hs, dict(ink=ink, landc=bg))
+    o.append("</svg>")
+    return "\n".join(o) + "\n"
+
+
 def render_city_svg(rc, F, st):
+    if st.get("fantasy"):
+        return render_city_fantasy(rc, F, st)
     e = rc["extent"]
     W = 1000.0
     s = W / (e[2] - e[0])
