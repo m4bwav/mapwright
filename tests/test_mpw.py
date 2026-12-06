@@ -948,6 +948,30 @@ class TestRender(unittest.TestCase):
             for b in boxes[i + 1:]:
                 self.assertFalse(self.R.overlap(a, b))
 
+    def test_symbol_scale_and_variable_gap(self):
+        self.assertEqual(self.R.symbol_scale(1.0), 1.0)
+        self.assertEqual(self.R.symbol_scale(100.0), 2.4)
+        self.assertAlmostEqual(self.R.symbol_scale(4.0), 2.0)
+        pts = [(x * 1.3, (x * 17 % 13) * 1.1, 1.0 + (x % 4)) for x in range(150)]
+        kept = self.R._pick(pts, lambda c: c[2], 0.6)
+        for i, a in enumerate(kept):
+            for b in kept[i + 1:]:
+                self.assertGreaterEqual(math.hypot(a[0] - b[0], a[1] - b[1]), 0.6 * (a[2] + b[2]) - 1e-9)
+
+    def test_fantasy_city(self):
+        import re
+        import mpw_places as P
+        d = self.out("city")
+        P.gen_city(9, d, bands=5, sea=1.57, river=0.4)
+        svg = P.render_svg(d, "fantasy")
+        self.assertEqual(svg, P.render_svg(d, "fantasy"))
+        mpw.ET.fromstring(svg.encode("utf-8"))
+        for cls in ('class="roofs"', 'class="tower"', 'class="bridge"', 'class="dock"', 'class="sea"',
+                    'class="labels"', 'class="title"', 'class="frame"'):
+            self.assertIn(cls, svg)
+        self.assertGreater(len(set(re.findall(r'fill="(#[0-9a-f]{6})" stroke-width="0.5"', svg))), 3)
+        self.assertNotIn('class="roofs"', P.render_svg(d, "ink-and-parchment"))
+
     def test_spaced_keeps_gap(self):
         pts = [(x * 0.7, (x * 37 % 11) * 0.9) for x in range(200)]
         kept = self.R._spaced(pts, 3.0)

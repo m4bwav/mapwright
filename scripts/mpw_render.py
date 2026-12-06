@@ -665,75 +665,148 @@ def _spaced(cands, gap):
     return kept
 
 
-def relief_symbols(rc, m, frame, st, avoid=()):
-    """Pictorial peaks, hill arcs and tree clumps for the fantasy style, drawn back to front.
+def symbol_scale(s):
+    """Symbol size factor from map scale s (px per km): 1 on a world map, up to 2.4 on a close region."""
+    return max(1.0, min(2.4, math.sqrt(max(s, 1e-9))))
 
-    Returns (svg lines, counts). Peaks go on the highest land, hills on the next band, trees on forest biomes.
+
+def _pick(cands, size_of, k=0.62):
+    """Variable-gap blue-noise pick: two marks keep at least k * (size_a + size_b) apart."""
+    cell = {}
+    big = max([size_of(c) for c in cands] or [1.0])
+    gs = max(1.0, 2 * k * big)
+    kept = []
+    for c in cands:
+        x, y, r = c[0], c[1], size_of(c)
+        gx, gy = int(x // gs), int(y // gs)
+        if any((q[0] - x) ** 2 + (q[1] - y) ** 2 < (k * (r + size_of(q))) ** 2
+               for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for q in cell.get((i, j), ())):
+            continue
+        cell.setdefault((gx, gy), []).append(c)
+        kept.append(c)
+    return kept
+
+
+def relief_symbols(rc, m, frame, st, avoid=()):
+    """Pictorial peaks, foothills, hill arcs and forest clumps for the fantasy style, drawn back to front.
+
+    Returns (svg lines, counts). Peaks go on the highest land and grow with height and map scale; foothills
+    ring the ranges; arcs mark the remaining hills; trees gather in clumps on forest biomes, dense at the core.
     avoid: (x, y, r) circles in px kept clear (settlements).
     """
     x0, y0, s, Hs = frame
     seed = rc["seed"]
     X, Y, H, oc, lk, bi = m["x"], m["y"], m["h"], m["ocean"], m["lake"], m["biome"]
     riv = m.get("river") or [0] * len(X)
+    k = symbol_scale(s)
+    sp = float(m.get("sp") or 5.0) * s
     land = sorted(h for h, o, l in zip(H, oc, lk) if not o and l < 0)
     if not land:
         return [], dict(peaks=0, hills=0, trees=0)
     hmax = land[-1]
-    t_m = max(land[int(len(land) * 0.88)], 900.0 / G.ELEV_LAND)
-    t_h = max(land[int(len(land) * 0.70)], 350.0 / G.ELEV_LAND)
+    t_m = max(land[int(len(land) * 0.90)], 900.0 / G.ELEV_LAND)
+    t_h = max(land[int(len(land) * 0.72)], 350.0 / G.ELEV_LAND)
+    t_top = land[int(len(land) * 0.985)]
     forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
     pk, hl, tr = [], [], []
     for i in range(len(X)):
         if oc[i] or lk[i] >= 0:
             continue
-        x, y = (X[i] - x0) * s, (Y[i] - y0) * s
-        if not (14 < x < W - 14 and 18 < y < Hs - 8):
+        cx, cy = (X[i] - x0) * s, (Y[i] - y0) * s
+        if not (16 < cx < W - 16 and 20 < cy < Hs - 10):
             continue
-        if any((x - ax) ** 2 + (y - ay) ** 2 < ar * ar for ax, ay, ar in avoid):
+        if any((cx - ax) ** 2 + (cy - ay) ** 2 < ar * ar for ax, ay, ar in avoid):
             continue
         h = H[i]
-        jx, jy = G.u01(seed, 931, i) - 0.5, G.u01(seed, 932, i) - 0.5
+        x, y = cx + (G.u01(seed, 931, i) - 0.5) * sp * 1.4, cy + (G.u01(seed, 932, i) - 0.5) * sp * 1.4
         if h >= t_m:
-            pk.append((x + jx * 3, y + jy * 3, h, i))
+            t = min(1.0, (h - t_m) / max(1e-9, hmax - t_m))
+            hw = k * (5.5 + 9.0 * t ** 0.8 + 2.5 * G.u01(seed, 935, i)) * (1.35 if h >= t_top else 1.0)
+            pk.append((x, y, hw, i, h))
         elif h >= t_h:
-            hl.append((x + jx * 3, y + jy * 3, h, i))
+            hl.append((x, y, k * (3.5 + 2.5 * G.u01(seed, 934, i)), i, h))
         elif bi[i] in forest and not riv[i]:
-            tr.append((x + jx * 4, y + jy * 4, h, i))
-    pk = _spaced(sorted(pk, key=lambda c: (-c[2], c[3])), 11.0)
-    hl = _spaced(sorted(hl, key=lambda c: (-c[2], c[3])), 13.0)
-    hl = [c for c in hl if all((c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 > 100 for p in pk)]
-    tr = _spaced(sorted(tr, key=lambda c: G.u01(seed, 933, c[3])), 4.6)
+            for j in range(3):
+                tx = cx + (G.u01(seed, 940 + j, i) - 0.5) * sp * 1.2
+                ty = cy + (G.u01(seed, 950 + j, i) - 0.5) * sp * 1.2
+                tr.append((tx, ty, k * (1.6 + 1.3 * G.u01(seed, 960 + j, i) ** 2), i * 3 + j, h))
+    # peaks: tallest first, a little noise in the order so ranges are not a lattice
+    span = max(1e-9, hmax - t_m)
+    pk = _pick(sorted(pk, key=lambda c: (-(c[4] + 0.6 * span * G.u01(seed, 939, c[3])), c[3])),
+               lambda c: c[2], 0.55)
+    # foothills: hill-band cells near a peak become small peaks, the rest stay arcs
+    near = 3.2 * max([p[2] for p in pk] or [0])
+    grid = {}
+    for p in pk:
+        grid.setdefault((int(p[0] // max(near, 1)), int(p[1] // max(near, 1))), []).append(p)
+
+    def by_peak(c):
+        gx, gy = int(c[0] // max(near, 1)), int(c[1] // max(near, 1))
+        return any((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 < (q[2] * 2.6) ** 2
+                   for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for q in grid.get((i, j), ()))
+    foot = [(c[0], c[1], c[2] * 1.15, c[3], c[4], True) for c in hl if by_peak(c)]
+    arcs = [c for c in hl if not by_peak(c)]
+    peaks = _pick([p + (False,) for p in pk] + sorted(foot, key=lambda c: (-c[4], c[3])), lambda c: c[2], 0.55)
+    arcs = _pick(sorted(arcs, key=lambda c: (G.u01(seed, 941, c[3]), c[3])), lambda c: c[2] * 1.6, 0.7)
+    arcs = [c for c in arcs if all((c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 > (p[2] + c[2]) ** 2 for p in peaks)]
+    # forests: clump centres, then keep trees by distance to the nearest centre
+    R = 26.0 * k
+    centres = _spaced(sorted(tr, key=lambda c: (G.u01(seed, 942, c[3]), c[3])), R * 0.9)
+    cg = {}
+    for c in centres:
+        cg.setdefault((int(c[0] // R), int(c[1] // R)), []).append(c)
+    keep = []
+    for c in tr:
+        gx, gy = int(c[0] // R), int(c[1] // R)
+        d = min([math.hypot(q[0] - c[0], q[1] - c[1])
+                 for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for q in cg.get((i, j), ())] or [R * 9])
+        if G.u01(seed, 943, c[3]) < max(0.0, 1.0 - d / (R * 1.15)) ** 0.7:
+            keep.append(c)
+    trees = _pick(sorted(keep, key=lambda c: (G.u01(seed, 933, c[3]), c[3])), lambda c: c[2], 0.85)
+    trees = [c for c in trees if all((c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 > (p[2] * 0.9) ** 2 for p in peaks)]
     ink, paper = st["ink"], st["landc"]
     o = ['<g class="relief-symbols" fill="none" stroke="%s" stroke-linejoin="round" stroke-linecap="round">' % ink]
-    for x, y, h, i in sorted(hl, key=lambda c: (c[1], c[3])):
-        w = 4.5 + 2.5 * G.u01(seed, 934, i)
-        o.append('<path stroke-width="0.8" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>' % (x - w, y, x, y - w * 1.1, x + w, y))
+    for x, y, w, i, h in sorted(arcs, key=lambda c: (c[1], c[3])):
+        o.append('<path stroke-width="%.2f" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>'
+                 % (0.75 * k ** 0.5, x - w, y, x, y - w * 1.1, x + w, y))
         o.append('<path stroke-width="0.5" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>'
-                 % (x + w * 0.15, y - w * 0.35, x + w * 0.55, y - w * 0.3, x + w * 0.75, y - 0.3))
-    for x, y, h, i in sorted(pk, key=lambda c: (c[1], c[3])):
-        t = min(1.0, (h - t_m) / max(1e-9, hmax - t_m))
-        hw = 6.0 + 9.0 * t + 2.5 * G.u01(seed, 935, i)
-        ht = hw * (1.0 + 0.45 * G.u01(seed, 936, i))
+                 % (x + w * 0.2, y - w * 0.4, x + w * 0.6, y - w * 0.3, x + w * 0.8, y - 0.3))
+    for x, y, hw, i, h, ft in sorted(peaks, key=lambda c: (c[1], c[3])):
+        ht = hw * ((0.75 if ft else 1.0) + 0.45 * G.u01(seed, 936, i))
         tx = x + (G.u01(seed, 937, i) - 0.5) * hw * 0.6
         top = y - ht
         lx, rx = x - hw, x + hw
         sides = "M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1f" % (
             lx, y, (lx + tx) / 2 + hw * 0.08, (y + top) / 2, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y)
         o.append('<path fill="%s" stroke="none" d="%sZ"/>' % (paper, sides))
+        o.append('<path fill="%s" fill-opacity="0.13" stroke="none" d="M%.1f %.1fQ%.1f %.1f %.1f %.1fL%.1f %.1fZ"/>'
+                 % (ink, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y, x + hw * 0.1, y))
+        n = 3 if ft else 4 + int(hw / (4.0 * k))
         hatch = []
-        for f in (0.22, 0.38, 0.54, 0.7, 0.86):
+        for q in range(n):
+            f = 0.18 + 0.72 * q / max(1, n - 1)
             hx, hy = tx + (rx - tx) * f, top + ht * f
-            hatch.append("M%.1f %.1fL%.1f %.1f" % (hx - 0.6, hy + 0.8, hx - hw * 0.28 * (1 - f) - 0.8, y - 0.5))
-        o.append('<path stroke-width="0.5" d="%s"/>' % "".join(hatch))
-        o.append('<path stroke-width="1" d="%s"/>' % sides)
-    for x, y, h, i in sorted(tr, key=lambda c: (c[1], c[3])):
-        r = 2.0 + 0.8 * G.u01(seed, 938, i)
-        cy = y - 1.0 - r
-        o.append('<path stroke-width="0.6" d="M%.1f %.1fv-1.4"/><circle cx="%.1f" cy="%.1f" r="%.2f" fill="%s" '
-                 'stroke-width="0.6"/><path stroke-width="0.5" d="M%.1f %.1fa%.2f %.2f 0 0 0 %.2f %.2f"/>'
-                 % (x, y, x, cy, r, paper, x + r * 0.15, cy + r * 0.8, r * 0.8, r * 0.8, r * 0.7, -r * 0.9))
+            hatch.append("M%.1f %.1fL%.1f %.1f" % (hx - 0.6, hy + 0.8, hx - hw * 0.3 * (1 - f) - 0.8, y - 0.5))
+        for f in (0.45, 0.75):
+            if not ft and G.u01(seed, 944, i) > 0.3:
+                hx, hy = tx + (lx - tx) * f, top + ht * f
+                hatch.append("M%.1f %.1fL%.1f %.1f" % (hx + 0.8, hy + 0.6, hx + hw * 0.12, hy + ht * 0.18))
+        o.append('<path stroke-width="%.2f" d="%s"/>' % (0.45 * k ** 0.4, "".join(hatch)))
+        o.append('<path stroke-width="%.2f" d="%s"/>' % ((0.8 if ft else 1.05) * k ** 0.5, sides))
+    for x, y, r, i, h in sorted(trees, key=lambda c: (c[1], c[3])):
+        cy = y - 0.9 * k - r
+        if G.u01(seed, 945, i) < 0.55:  # lollipop
+            o.append('<path stroke-width="0.6" d="M%.1f %.1fv%.1f"/><circle cx="%.1f" cy="%.1f" r="%.2f" fill="%s" '
+                     'stroke-width="0.6"/>' % (x, y, -1.1 * k, x, cy, r, paper))
+        else:  # cloud top: three bumps over a flat base
+            a = r * 0.62
+            o.append('<path fill="%s" stroke-width="0.6" d="M%.1f %.1fa%.2f %.2f 0 0 1 %.2f %.2fa%.2f %.2f 0 0 1 %.2f 0'
+                     'a%.2f %.2f 0 0 1 %.2f %.2fZ"/>'
+                     % (paper, x - r, y - 0.6 * k, a, a, a * 0.9, -a * 1.2, a, a * 1.1, a * 1.4, a, a, a * 0.9, a * 1.2))
+        o.append('<path stroke-width="0.45" d="M%.1f %.1fa%.2f %.2f 0 0 0 %.2f %.2f"/>'
+                 % (x + r * 0.2, cy + r * 0.75, r * 0.8, r * 0.8, r * 0.6, -r * 0.9))
     o.append("</g>")
-    return o, dict(peaks=len(pk), hills=len(hl), trees=len(tr))
+    return o, dict(peaks=len(peaks), hills=len(arcs), trees=len(trees))
 
 
 def ripple_svg(Z, frame, st, coast_d, rings=(3.0, 6.5, 10.5, 15.0)):
