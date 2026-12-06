@@ -435,9 +435,12 @@ def _write(out, name, text):
         f.write(text)
 
 
-def render_sector_svg(rc, sec, st=SST):
+def render_sector_svg(rc, sec, st=SST, classic=False):
     if sec["grid"] is None:
         return _render_real_svg(sec, st)
+    if not classic:
+        import mpw_spaceviz as V
+        return V.sector_svg(rc, sec, HAZ_COL)
     cols, rows = sec["grid"]["cols"], sec["grid"]["rows"]
     rad = 28.0 if cols <= 8 else 14.0
     m = 20.0
@@ -789,11 +792,14 @@ def gen_system(seed, out, star=None, planets=None, version="0.6.0", name_style=N
     comp = _companion(seed, mass, companion)
     age = _system_age(seed, mass)
     bodies = _orbit_physics(seed, bodies, mass, lum, lock, comp, age)
+    belts = system_belts(bodies)
     sysd = dict(star=dict(name=sname, cls=cls, spectral="%s%d V" % (cls, r.randint(0, 9)), mass_sun=_r(mass, 4),
                           luminosity_sun=_r(lum, 5), radius_au=_r(srad, 7), age_gyr=age),
                 habitable_zone_au=[_r(hz[0], 4), _r(hz[1], 4)], snow_line_au=_r(snow, 4), bodies=bodies,
                 lock_rule=lock,
                 notes="schematic: equal spacing, not to scale; orbits.svg: orbits to scale, body markers not")
+    if belts:
+        sysd["belts"] = belts
     if comp:
         sysd["companion"] = comp
     if pin:
@@ -826,6 +832,21 @@ def gen_system(seed, out, star=None, planets=None, version="0.6.0", name_style=N
 
 
 LETTERS = "bcdefghijklmnopqrstuvwxyz"
+BELT_HILL = 4.0        # a belt keeps this many Hill radii clear of the planets either side
+BELT_RATIO = 1.4       # and needs outer/inner edge of at least this to be drawn
+
+
+def system_belts(bodies):
+    """Asteroid belt in the gap just inside the first giant, where a giant stops a planet forming (no draws)."""
+    for b1, b2 in zip(bodies, bodies[1:]):
+        if b2["kind"] in ("gas", "ice-giant") and b1["kind"] not in ("gas", "ice-giant"):
+            lo = b1["a_au"] * (1 + b1.get("e", 0)) + BELT_HILL * b1["hill_au"]
+            hi = b2["a_au"] * (1 - b2.get("e", 0)) - BELT_HILL * b2["hill_au"]
+            if hi / lo < BELT_RATIO:
+                return []
+            gm = math.sqrt(lo * hi)
+            return [dict(name="belt", inner_au=_r(max(lo, gm / 1.2), 4), outer_au=_r(min(hi, gm * 1.2), 4))]
+    return []
 
 
 def _system_age(seed, mass):
@@ -907,7 +928,15 @@ def _body_px(b):
     return {"gas": 16, "ice-giant": 11, "ocean": 7, "rocky": 6, "dwarf": 3.5}[b["kind"]]
 
 
-def render_system_svg(sysd, view="schematic", st=SST):
+SYSTEM_VIEWS = ("schematic", "scale", "log")
+
+
+def render_system_svg(sysd, view="schematic", st=SST, classic=False):
+    if view not in SYSTEM_VIEWS:
+        raise ValueError("system views: " + ", ".join(SYSTEM_VIEWS))
+    if not classic:
+        import mpw_spaceviz as V
+        return V.system_schematic(sysd, st) if view == "schematic" else V.system_topdown(sysd, view, st)
     B = sysd["bodies"]
     star = sysd["star"]
     scol = MS[star["cls"]][1]
@@ -1076,7 +1105,7 @@ def _hx(s):
     return G.hex_rgb(s)
 
 
-def gen_planet(seed, out, kind="rocky", width=1024, version="0.6.0", sampling="sphere"):
+def gen_planet(seed, out, kind="rocky", width=1024, version="0.6.0", sampling="sphere", clouds=False):
     """sampling='uv' is a deliberately wrong 2D sampling used only by tests to prove the bars fail."""
     t0 = time.perf_counter()
     if kind not in PLANET_KINDS:
@@ -1086,6 +1115,7 @@ def gen_planet(seed, out, kind="rocky", width=1024, version="0.6.0", sampling="s
     W, H = width, width // 2
     r = P.Rng(seed, 303)
     n1, n2 = Noise3(seed, 1), Noise3(seed, 2)
+    n3 = Noise3(seed, 3) if clouds and kind != "gas" else None
     craters = []
     if kind in ("moon", "rocky"):
         b = 2.0
@@ -1143,6 +1173,8 @@ def gen_planet(seed, out, kind="rocky", width=1024, version="0.6.0", sampling="s
             x, y, z, lat, lon = pts[j][i]
             h = heights[j][i]
             c = _shade(kind, pal, h, x, y, z, lat, lon, n2, bands, ovals)
+            if n3 is not None:
+                c = _cloud(c, n3, x, y, z, lat)
             row += bytes(_clamp(int(round(v + tint * 0.3)), 0, 255) for v in c)
         rows.append(row)
     png = G.png_bytes(W, H, rows, 8, 2)
@@ -1151,9 +1183,9 @@ def gen_planet(seed, out, kind="rocky", width=1024, version="0.6.0", sampling="s
                 if sampling == "sphere" else "2D (u, v), test only", craters=len(craters),
                 crater_power_law=dict(b=2.0, d_min=0.012, d_max=0.3) if craters else None,
                 crater_diameters=[_r(c[3] * 2, 6) for c in craters], storms=len(ovals),
-                substellar_point=[0.0, 0.0] if kind == "locked" else None)
+                substellar_point=[0.0, 0.0] if kind == "locked" else None, clouds=bool(n3))
     recipe = dict(kind="planet", seed=int(seed), tool_version=version, space_version=SPACE_VERSION,
-                  params=dict(kind=kind, width=W, sampling=sampling), language=None)
+                  params=dict(kind=kind, width=W, sampling=sampling, clouds=bool(clouds)), language=None)
     t1 = time.perf_counter()
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "texture.png"), "wb") as f:
@@ -1168,25 +1200,50 @@ def gen_planet(seed, out, kind="rocky", width=1024, version="0.6.0", sampling="s
 
 def _palette(kind, r):
     if kind == "rocky":
-        return [(-1, _hx("#3d2f26")), (-0.2, _hx("#6e5340")), (0.15, _hx("#a77e5a")), (0.5, _hx("#d8b48a")), (1, _hx("#efe0c8"))]
+        return [(-1, _hx("#24140e")), (-0.45, _hx("#4a2618")), (-0.15, _hx("#7e3d22")), (0.1, _hx("#a9582f")),
+                (0.35, _hx("#c98a55")), (0.6, _hx("#e0b58a")), (1, _hx("#f4e2c8"))]
     if kind == "moon":
-        return [(-1.5, _hx("#2e2e30")), (-0.3, _hx("#5f5f63")), (0.2, _hx("#9a9a9c")), (1, _hx("#d6d6d2"))]
+        return [(-1.5, _hx("#2a2a2d")), (-0.3, _hx("#5c5c61")), (0.2, _hx("#9a9a9c")), (1, _hx("#dedcd6"))]
     if kind == "ice":
-        return [(-1, _hx("#9fb9cc")), (0, _hx("#d5e4ee")), (1, _hx("#f7fbff"))]
+        return [(-1, _hx("#8fb0c8")), (-0.2, _hx("#bcd4e4")), (0.3, _hx("#e2eef6")), (1, _hx("#fbfdff"))]
     if kind == "ocean":
-        return [(-1, _hx("#0b2a55")), (0.15, _hx("#1f5d9e")), (0.3, _hx("#3f86c4")), (0.31, _hx("#c9b57d")),
-                (0.45, _hx("#5e8a4a")), (1, _hx("#8a7a5c"))]
+        return [(-1, _hx("#041a3c")), (-0.3, _hx("#08306a")), (0.1, _hx("#14559a")), (0.24, _hx("#2a86c0")),
+                (0.3, _hx("#4fb3d4")), (0.31, _hx("#d9c88f")), (0.36, _hx("#5f9a45")), (0.5, _hx("#3f7a35")),
+                (0.66, _hx("#7d7a48")), (0.8, _hx("#8f7356")), (0.92, _hx("#b8a894")), (1, _hx("#f2f2ee"))]
     if kind == "gas":
-        a = [_hx("#e9d4ae"), _hx("#c98d55"), _hx("#f4e7cf"), _hx("#a8673e"), _hx("#d9b98a")]
+        sets = [["#ecd9b4", "#c98d55", "#f6ead2", "#a8673e", "#dcbc8c", "#8c4f2c", "#f1dfbf"],
+                ["#e8e0c8", "#b9a27a", "#f4efe0", "#8f7a58", "#d8c9a4", "#6f5a3e", "#ece4cc"],
+                ["#f0d0a8", "#d9884a", "#fbe8d0", "#b55a30", "#e8b282", "#7a3a22", "#f4d8b4"]]
+        a = [_hx(c) for c in sets[r.randint(0, len(sets) - 1)]]
         k = r.randint(0, len(a) - 1)
         return a[k:] + a[:k]
     return [(-1, _hx("#101828")), (-0.2, _hx("#e8f0f8")), (0.1, _hx("#7a8a5a")), (0.45, _hx("#3f6b3a")),
             (0.75, _hx("#c7a46a")), (1, _hx("#2a6fb0"))]
 
 
+def _mixc(a, b, f):
+    return tuple(a[i] + (b[i] - a[i]) * f for i in range(3))
+
+
+def _cloud(c, n3, x, y, z, lat):
+    """Cloud layer: ridged 3D noise, thicker in the storm belts and the mid-latitudes."""
+    v = fbm(n3, x * 1.6, y * 1.6, z * 2.4, 5, 1.8)
+    band = 0.55 + 0.45 * abs(math.sin(lat * 3.0))
+    f = _clamp((v * band - 0.02) * 2.6, 0.0, 0.9)
+    return _mixc(c, (250, 252, 255), f)
+
+
 def _shade(kind, pal, h, x, y, z, lat, lon, n2, bands, ovals):
-    if kind in ("rocky", "moon"):
-        return _ramp(pal, h * (2.2 if kind == "rocky" else 1.6))
+    if kind == "rocky":
+        c = _ramp(pal, h * 2.2)
+        dark = fbm(n2, x * 1.3, y * 1.3, z * 1.3, 3, 1.5)
+        if dark > 0.1:     # basalt plains read darker, as on Mars
+            c = _mixc(c, _hx("#3a2a24"), min(0.55, (dark - 0.1) * 1.6))
+        if abs(z) > 0.93:
+            c = _mixc(c, _hx("#f4f0ea"), min(1.0, (abs(z) - 0.93) / 0.03))
+        return c
+    if kind == "moon":
+        return _ramp(pal, h * 1.6)
     if kind == "ice":
         c = _ramp(pal, h * 2.0)
         ridge = 1 - abs(fbm(n2, x, y, z, 2, 2.0))
@@ -1195,9 +1252,16 @@ def _shade(kind, pal, h, x, y, z, lat, lon, n2, bands, ovals):
             c = tuple(c[i] + (_hx("#8a4b2f")[i] - c[i]) * f * 0.8 for i in range(3))
         return c
     if kind == "ocean":
-        c = _ramp(pal, h * 1.8 - 0.1)
-        if abs(z) + 0.08 * h > 0.86:
-            c = _hx("#f2f6fa")
+        e = h * 1.8 - 0.1
+        c = _ramp(pal, e)
+        if e > 0.31:
+            # dry belts near 25 degrees and in continental interiors
+            dry = math.exp(-((abs(math.degrees(lat)) - 24) / 11.0) ** 2) * (0.6 + fbm(n2, x * 2, y * 2, z * 2, 3, 1.5))
+            if dry > 0.45 and e < 0.85:
+                c = _mixc(c, _hx("#c8a066"), min(0.85, (dry - 0.45) * 2.0))
+        ice = abs(z) + 0.08 * h
+        if ice > 0.86:
+            c = _mixc(c, _hx("#f2f6fa"), min(1.0, (ice - 0.86) / 0.04))
         return c
     if kind == "gas":
         t = z * bands * 0.5 + 0.35 * fbm(n2, x * 2.5, y * 2.5, z * 9.0, 4, 1.0)
@@ -1206,6 +1270,7 @@ def _shade(kind, pal, h, x, y, z, lat, lon, n2, bands, ovals):
         f = f * f * (3 - 2 * f)
         c0, c1 = pal[k], pal[(k + 1) % len(pal)]
         c = tuple(c0[i] + (c1[i] - c0[i]) * f for i in range(3))
+        c = _mixc(c, (255, 255, 255) if h > 0 else (60, 35, 20), min(0.18, abs(h) * 0.25))
         for olat, olon, a, b in ovals:
             dl = (lon - olon + math.pi) % (2 * math.pi) - math.pi
             dd = (dl * math.cos(olat) / a) ** 2 + ((lat - olat) / b) ** 2
@@ -1470,7 +1535,10 @@ def gen_deck(seed, out, w=40, h=21, decks=2, hull="ship", pps=16, version="0.6.0
 DST = dict(P.PSTYLES["blueprint"])
 
 
-def render_deck_svg(dj, pps, st=DST):
+def render_deck_svg(dj, pps, st=DST, classic=False):
+    if not classic:
+        import mpw_spaceviz as V
+        return V.deck_svg(dj, pps)
     w, h = dj["w"], dj["h"]
     pw = w * pps
     ph = h * pps
@@ -1563,12 +1631,18 @@ def _deck_bars(d):
 
 
 # ================================================================== folder-level: render, check, export
+VIEWS = {"system": SYSTEM_VIEWS, "planet": ("texture", "globe")}
+
+
 def render_svg(d, view=None):
     rc = P.load(d, "recipe.json")
     k = rc["kind"]
     if k == "hexcrawl":
         import mpw_hexcrawl as H
         return H.render_svg(P.load(d, "sandbox.json"), P.load(d, "hexcrawl.json")["hexes"])
+    if view is not None and view not in VIEWS.get(k, ()):
+        raise ValueError("--view %s is not drawn for a %s; %s" % (
+            view, k, ("use one of: " + ", ".join(VIEWS[k])) if k in VIEWS else "it has one view"))
     if k == "sector":
         return render_sector_svg(rc, P.load(d, "sector.json"))
     if k == "system":
@@ -1576,6 +1650,9 @@ def render_svg(d, view=None):
     if k == "planet":
         with open(os.path.join(d, "texture.png"), "rb") as f:
             png = f.read()
+        if view == "globe":
+            import mpw_spaceviz as V
+            return V.globe_svg(rc, P.load(d, "planet.json"), png, decode_png, G.png_bytes)
         w, h = P.png_size(png)
         return render_planet_svg(rc, png, w, h)
     return render_deck_svg(P.load(d, "deck.json"), rc["params"]["pps"])
@@ -1598,7 +1675,7 @@ def regenerate(d, tmp):
                    pl and pl["sector_seed"], pl and pl["hex"], p.get("lock", "distance"), p.get("companion"),
                    p.get("tab"))
     elif k == "planet":
-        gen_planet(rc["seed"], tmp, p["kind"], p["width"], v, p.get("sampling", "sphere"))
+        gen_planet(rc["seed"], tmp, p["kind"], p["width"], v, p.get("sampling", "sphere"), p.get("clouds", False))
     else:
         gen_deck(rc["seed"], tmp, p["w"], p["h"], p["decks"], p["hull"], p["pps"], v, p["name_style"])
 

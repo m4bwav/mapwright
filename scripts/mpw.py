@@ -1446,7 +1446,7 @@ def cmd_gen_space(a):
             r = S.gen_system(a.seed, a.out, a.star, a.planets, VERSION, a.name_style, a.sector_seed, a.hex,
                              a.lock, comp, a.tab)
         elif a.what == "planet":
-            r = S.gen_planet(a.seed, a.out, a.kind, a.width, VERSION)
+            r = S.gen_planet(a.seed, a.out, a.kind, a.width, VERSION, clouds=a.clouds)
         else:
             r = S.gen_deck(a.seed, a.out, a.w, a.h, a.decks, a.hull, a.pps, VERSION, a.name_style)
     except (ValueError, OSError, KeyError) as e:
@@ -2429,6 +2429,7 @@ def build_parser():
     pl.add_argument("--seed", type=int, required=True)
     pl.add_argument("--kind", choices=("rocky", "ice", "ocean", "gas", "moon", "locked"), default="rocky")
     pl.add_argument("--width", type=int, default=1024, help="texture width (even, 512+); height is half")
+    pl.add_argument("--clouds", action="store_true", help="add a cloud layer (not on gas giants, whose bands are cloud)")
     dk = gs.add_parser("deck", help="ship or station deck plan: rooms, doors, airlock, lifts, all reachable")
     dk.add_argument("--seed", type=int, required=True)
     dk.add_argument("--hull", choices=("ship", "station"), default="ship")
@@ -2630,7 +2631,10 @@ def build_parser():
     s.add_argument("dir")
     s.add_argument("-o", "--out", required=True)
     s.add_argument("--title")
-    s.add_argument("--view", choices=("schematic", "scale"), help="system recipes: schematic (default) or to scale")
+    s.add_argument("--view", choices=("schematic", "scale", "log", "texture", "globe"),
+                   help="system: schematic (default, log distance axis and data table), scale (top view, orbits to "
+                        "scale with an inner-system inset) or log (top view, log radius); planet: texture (default) "
+                        "or globe (lit orthographic globe with atmosphere rim)")
     s.add_argument("--currents", action="store_true", help="world or region: draw the ocean currents climate model 2 "
                                                            "applies (warm red, cold blue arrows)")
     s.add_argument("--grid", type=int, help="world or region: letter-number index grid this many columns across")
