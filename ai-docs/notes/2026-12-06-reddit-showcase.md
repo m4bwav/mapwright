@@ -4,7 +4,11 @@ Mark's request: 10 to 20 good-looking maps (half real, half invented: Tolkien-li
 
 Done: 0.42.0 added `mpw.py relief` (real places from Terrain Tiles). Images and the command for each: wiki [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) (`gallery/*.jpg` in the wiki repo, place CSVs in `gallery/places/`). README has an 8-image strip.
 
-Left out on purpose (looked weak): to-scale star system (mostly empty), lava and solution caves (thin single passages), battle map. Candidates for a later pass.
+Round 2 (0.43.0, same day): every map kind got a showpiece look (PRs #105 to #109) and the gallery was rebuilt: 13 real places (framed, with Natural Earth rivers and a graticule) and 21 invented maps. Build script: D:/tmp scratch, not kept; the commands are on the Gallery page.
+
+Best 20 for a Reddit gallery: real Alps, South Island, Everest, Aegean, Hawai'i, Grand Canyon, Scotland, Crater Lake; invented Elder Coasts (fantasy), Elder region, Broken Marches, city, old-school dungeon, vellum dungeon, lava cave, battle with road, swamp battle, subsector, system chart, ocean globe.
+
+Round 1 notes: left out on purpose (looked weak): to-scale star system (mostly empty), lava and solution caves (thin single passages), battle map. Candidates for a later pass.
 
 ## Before posting
 
@@ -20,7 +24,7 @@ Every map here comes from one command, with no painting afterwards and no AI ima
 
 Same seed, same map. You can zoom a world into a region and keep the coastline, or drop a city on one of its towns.
 
-It also does hexcrawl sandboxes, dungeons with loops and keys, sci-fi star sectors with jump routes, ship deck plans and planet textures. It exports to Unity, Unreal and Godot heightmaps, Tiled and Universal VTT.
+There's a hand-drawn fantasy look with little mountains and forests, old-school blue and black-and-white dungeons, caves with lava glow, battle maps with trees, ruins and torchlight, and sci-fi star sectors, system charts, deck plans and lit planet globes. It exports to Unity, Unreal and Godot heightmaps, Tiled and Universal VTT.
 
 It's open source (MIT), Python with no installs. It's built as a skill for AI coding agents, but the script runs fine on its own.
 
@@ -34,7 +38,7 @@ Happy to hear what looks off. Coastlines and label placement are where I'd like 
 Title: Shaded relief of the Alps, Everest, New Zealand and 10 other places, drawn from free open elevation data
 
 Body:
-I added real places to a map tool I've been building. It pulls free elevation tiles (Terrain Tiles on AWS Open Data, built from SRTM, GMTED, ETOPO1), lights them from three directions, tints by height, finds lakes as flat areas, and sets labels, a scale bar and the credit line.
+I added real places to a map tool I've been building. It pulls free elevation tiles (Terrain Tiles on AWS Open Data, built from SRTM, GMTED, ETOPO1), lights them from three directions, tints by height, adds Natural Earth rivers, lakes and coasts, and sets labels, a graticule, a scale bar and the credit line.
 
 Six looks: relief, desert, swiss (pale), contour, antique and night. One command each, and the bounding box and place list for every map are on the gallery page.
 
