@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261206-2 · 2026-12-06 · 0.43.0: showpiece looks for every map kind
+- because: Mark asked to make the Reddit and wiki showcase "as nice as possible". The first gallery showed plain dungeons, caves, battle maps, system charts and sectors.
+- files: scripts/mpw_render.py, scripts/mpw_places.py, scripts/mpw_tactical.py, scripts/mpw_caves.py, scripts/mpw_space.py, scripts/mpw_spaceviz.py, scripts/mpw_sphere.py, scripts/mpw_relief.py, scripts/mpw.py, tests (test_tactical, test_spaceviz, test_relief, test_mpw), references/cli-render.md, references/cli-generate.md, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json
+- PRs #105 (fantasy style for worlds, regions, cities), #106 (old-school, vellum, battlemat looks; cave chambers, lava glow, swamp water, `--road`), #107 (relief: Natural Earth water, new tints, frame, graticule, numpy path, width 2000), #108 (system schematic, scale and log charts, belts, sector and deck redesign, planet clouds and globe). Old styles render byte for byte as before. `gen ... --style fantasy` now accepted. Tests: 483 pass, 2 skip.
+
 ### C-20261206-1 · 2026-12-06 · 0.42.0: relief maps of real places, PNG scale
 - because: Mark asked for 10 to 20 showcase maps for Reddit, the wiki and the README, half real places. mapwright could find and fetch real data but had no way to draw a real place.
 - files: scripts/mpw_relief.py, scripts/mpw.py, scripts/mpw_render.py, scripts/mpw_find.py, tests/test_relief.py, skills/mapwright/SKILL.md, references/cli-render.md, plugin.json, .claude-plugin/plugin.json
