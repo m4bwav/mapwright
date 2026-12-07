@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "0.43.0"
+VERSION = "0.44.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1948,6 +1948,29 @@ def _need_recipe(d):
         die("no recipe.json in " + d)
 
 
+def cmd_site(a):
+    import mpw_site as ST
+    try:
+        feats = ST.read_geojson(a.geojson)
+        bbox = [float(v) for v in a.bbox.split(",")] if a.bbox else None
+        svg, info = ST.site_svg(feats, bbox, a.base, a.width, a.title, a.subtitle, a.imagery,
+                                a.contours, a.interval, a.cache)
+        _render().write_out(svg, a.out)
+    except (ValueError, RuntimeError, OSError, KeyError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(info, indent=1))
+    else:
+        print("wrote %s: %s, %d x %d px, %.2f m/px, %d outlines" % (a.out, info["base"], info["width"],
+              info["height"], info["metres_per_px"], info["features"]))
+        if "elev_min_ft" in info:
+            print("elevation %.0f-%.0f ft, contours every %s ft" % (info["elev_min_ft"], info["elev_max_ft"],
+                  info.get("contour_ft", "-")))
+        print("credit: " + info["credit"])
+        for w in info["warnings"]:
+            print("warning: " + w)
+
+
 def cmd_relief(a):
     import mpw_relief as RL
     try:
@@ -2684,6 +2707,23 @@ def build_parser():
     s.add_argument("--cache", default=".mpw-tiles", help="tile cache folder")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_relief)
+
+    s = sub.add_parser("site", help="site map: parcels or other GeoJSON polygons outlined over an aerial photo "
+                       "(--base aerial) or a topographic sheet with contours and elevation key (--base topo)")
+    s.add_argument("--geojson", required=True, help="Polygon/MultiPolygon features; properties label, role, color")
+    s.add_argument("-o", "--out", required=True)
+    s.add_argument("--base", default="aerial", choices=["aerial", "topo"])
+    s.add_argument("--imagery", default="esri", choices=["esri", "usgs"], help="aerial source (default esri)")
+    s.add_argument("--contours", action=argparse.BooleanOptionalAction, default=None,
+                   help="contour lines (default on for topo, off for aerial)")
+    s.add_argument("--interval", type=float, help="contour interval in feet (default picked from the relief)")
+    s.add_argument("--bbox", help="W,S,E,N (default: the polygons plus a margin)")
+    s.add_argument("--title")
+    s.add_argument("--subtitle")
+    s.add_argument("--width", type=int, default=1600)
+    s.add_argument("--cache", default=".mpw-tiles")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_site)
 
     s = sub.add_parser("label", help="place labels with collision avoidance and run the label bars")
     s.add_argument("dir")

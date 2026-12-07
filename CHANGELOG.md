@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261206-3 · 2026-12-06 · 0.44.0: `site` maps parcels over aerial photos and topo sheets
+- because: Mark asked for parcel maps outlined on aerial photos with a topographic or elevation map, for parcelwright's picks.
+- files: scripts/mpw_site.py (new), scripts/mpw.py, skills/mapwright/SKILL.md, tests/test_site.py
+`site` reads GeoJSON polygons and draws an aerial base (Esri or USGS tiles) or a topo sheet (tint, hillshade, marching-squares contours with foot labels, elevation key), with outlines, labels, a feet scale bar and credits. Tests use stub tiles only.
+
 ### C-20261206-2 · 2026-12-06 · 0.43.0: showpiece looks for every map kind
 - because: Mark asked to make the Reddit and wiki showcase "as nice as possible". The first gallery showed plain dungeons, caves, battle maps, system charts and sectors.
 - files: scripts/mpw_render.py, scripts/mpw_places.py, scripts/mpw_tactical.py, scripts/mpw_caves.py, scripts/mpw_space.py, scripts/mpw_spaceviz.py, scripts/mpw_sphere.py, scripts/mpw_relief.py, scripts/mpw.py, tests (test_tactical, test_spaceviz, test_relief, test_mpw), references/cli-render.md, references/cli-generate.md, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json
