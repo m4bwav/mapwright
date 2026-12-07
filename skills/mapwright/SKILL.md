@@ -3,7 +3,7 @@ name: mapwright
 description: "Cartography for real, fantasy and sci-fi worlds: read, write, find and generate maps of places. Reads and converts GeoJSON, GPX, KML and shapefiles, finds OpenStreetMap or Overpass data with its licence, measures distance, area and scale, grows seeded worlds, regions, cities, dungeons, battle maps, star sectors, systems, planets and ship deck plans. Exports engine heightmaps (Unity, Unreal, Godot, Roblox), Tiled tilemaps, Universal VTT, meshes and PDFs. Use for any map of a place or world: 'what is in this GPX', 'KML to GeoJSON', 'find OpenStreetMap data for this area', 'make a fantasy continent map', 'generate a dungeon for my game', 'star sector or deck plan for my sci-fi setting', 'shortest path or chokepoints on my game map', 'export it as a Unity heightmap, Tiled map or dd2vtt'. Also 'refresh mapwright'. Not for code or repository maps (evergreen-map), data charts on a map such as choropleths (chartwright), 3D models of real places (polywright-capture) or pixel-art tiles (pixelwright)."
 license: MIT
 metadata:
-  version: 0.43.0
+  version: 0.44.0
 ---
 
 # mapwright
@@ -64,6 +64,7 @@ Read [references/cli-generate.md](../../references/cli-generate.md) before runni
 
 - `MPW render DIR -o out.svg|png|pdf [--style S]` draws the map from the recipe folder alone (PNG and PDF need Chrome or Edge). `MPW style --list` names the styles. Showpiece looks: `fantasy` (hand-drawn peaks, forests, shore ripples, compass rose; worlds, regions, cities), `old-school` and `vellum` (dungeons and caves), `battlemat` (battle maps); systems take `--view schematic|scale|log`, planets `--view globe`. Set `MAPWRIGHT_PNG_SCALE=2` for a PNG at twice the pixels.
 - `MPW relief --bbox W,S,E,N -o out.png [--look relief|desert|swiss|contour|antique|night] [--places P.csv] [--title T]`: a shaded relief map of a real place from open elevation tiles (Terrain Tiles, cached), lakes found as dead-flat areas, labels from a name,lat,lon,kind CSV, Natural Earth rivers, lakes and coast, scale bar and credit line; `--frame --graticule 1` for a print sheet.
+- `MPW site --geojson lots.geojson -o out.png [--base aerial|topo] [--contours] [--imagery esri|usgs] [--interval FT]`: a site map at lot scale. Parcels or other polygons outlined over an aerial photo (Esri World Imagery to zoom 19, or public-domain USGS to zoom 16), or a topographic sheet (stretched elevation tint, hillshade, vector contours labelled in feet, elevation key); feature properties `label`, `role` (subject or context), `color`. Elevation is Terrain Tiles at zoom 15 (USGS 3DEP in the US): approximate, never a survey.
 
 Read [references/cli-render.md](../../references/cli-render.md) for `label`, `legend`, `serve` (127.0.0.1 only), `sheet`, star charts from RA/Dec (`sky`) and the AI style pass (`aistyle`, denoise 0.45 or below; with `--control canny` up to 0.75; the model never draws text). AI image models: [references/ai-image-models.md](../../references/ai-image-models.md).
 
