@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261207-1 · 2026-12-07 · 1.0.0: first stable release
+- because: Mark asked for a 1.0 release with release notes in the README and wiki, and a README that is easier to follow.
+- files: plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, README.md, CHANGELOG.md
+No command or output changes beyond the version. The README opens with a plain description, a what-you-can-make table, a quick start and the 1.0.0 notes; the per-version feature list moved into a folded section.
+
 ### C-20261206-3 · 2026-12-06 · 0.44.0: `site` maps parcels over aerial photos and topo sheets
 - because: Mark asked for parcel maps outlined on aerial photos with a topographic or elevation map, for parcelwright's picks.
 - files: scripts/mpw_site.py (new), scripts/mpw.py, skills/mapwright/SKILL.md, tests/test_site.py

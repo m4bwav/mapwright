@@ -2,9 +2,13 @@
 
 ![mapwright: a generated world painted as an atlas](.github/images/banner.jpg)
 
-An agent plugin for maps of real places, fantasy worlds and science fiction settings. It reads, writes, finds and generates maps, and checks its own numbers against published values.
+mapwright makes maps. Ask your AI coding agent for "a fantasy continent with rivers and towns", "a dungeon for tonight's game", "a relief map of the Alps" or "turn this GPX hike into KML", and it does the work with one small script, `mpw.py`.
 
-mapwright is a skill for AI coding agents plus one small script, `mpw.py`, that needs nothing but [Python](https://github.com/m4bwav/mapwright/wiki/Install-Python)'s standard library. New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wiki/Getting-Started).
+- **It is an agent plugin.** You talk to your agent in plain words; the agent runs `mpw.py` for you. You can also run the script yourself.
+- **It needs only [Python](https://github.com/m4bwav/mapwright/wiki/Install-Python).** No packages to install, no GPU, no account. Pillow, numpy and headless Chrome make some things faster or prettier when present.
+- **It checks its own work.** Every generated map comes with "proof bars": tests that every room is reachable, rivers run downhill, the same seed gives the same file, and so on. Distances match published survey values to the millimetre.
+
+New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wiki/Getting-Started).
 
 ## Gallery
 
@@ -23,8 +27,48 @@ Real places (top) and invented worlds (bottom), each made by one `mpw.py` comman
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-ocean-globe.jpg" width="24%" alt="ocean planet globe"></a>
 </p>
 
-## What works in 0.10.0
+## What you can make
 
+| You want | Ask for, or run | Out comes |
+|---|---|---|
+| An invented world | `gen world`, then `zoom` into a region | Coasts, rivers, climate, towns, roads and names, drawn in atlas, fantasy, parchment and other looks |
+| A tabletop map | `gen dungeon`, `gen city`, `gen battle`, `gen hexcrawl` | Gridded maps for Foundry and other virtual tabletops, or Tiled, plus a player copy |
+| A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
+| A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos, star charts |
+| Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures |
+| Open map data | `find`, `fetch` | Sources with their licence and a credit line |
+| The map in another tool | `export` | Unity, Unreal, Godot, Roblox, Tiled, Universal VTT, 3D print, print PDF |
+
+## Quick start
+
+1. Install the plugin in your agent (or clone this repository).
+2. Check that Python is ready: `python scripts/mpw.py doctor`
+3. Ask your agent for a map, or try one yourself:
+
+```
+python scripts/mpw.py gen world --seed 7 --out isles.map
+python scripts/mpw.py render isles.map -o isles.png --style fantasy
+python scripts/mpw.py check isles.map
+```
+
+The same seed always gives the same map, so you can share a seed instead of a file.
+
+## What's new in 1.0.0
+
+1.0.0 is the first stable release. It adds no new commands; it marks the command line, the recipe folders and the proof bars as settled, so maps you make now keep regenerating the same way.
+
+- **Stable from here.** Command names, flags and recipe formats will not change in a 1.x release without a note on the [Versions and upgrading](https://github.com/m4bwav/mapwright/wiki/Versions-and-Upgrading) page. Recipes from any 0.x release still read and regenerate.
+- **Since 0.40.0:** Tiled draw bars (0.41.0), relief maps of real places (0.42.0), showpiece looks for every map kind (0.43.0) and `site` parcel maps over aerial photos and topo sheets (0.44.0).
+- **From 0.44.0 to 1.0.0** nothing changes in any output apart from the version number.
+
+Full history: [CHANGELOG.md](CHANGELOG.md) and the [GitHub releases](https://github.com/m4bwav/mapwright/releases).
+
+## Everything it does
+
+<details>
+<summary>The full feature list, with the version that added each</summary>
+
+- **Site maps** (0.44.0): `site` outlines parcels or any GeoJSON polygons over an aerial photo (Esri or USGS) or a topo sheet with contours, foot labels and an elevation key.
 - **Inspect** a map file: GeoJSON, GPX, KML and KMZ, shapefiles, dBASE, PNG heightmaps with world files, GeoPackage and MBTiles. Feature counts, extent, properties and the CRS when the file states one.
 - **Convert** between GeoJSON, GPX and KML, and read shapefiles into GeoJSON. Ring order is fixed on the way (shapefiles clockwise, GeoJSON counter-clockwise).
 - **Measure** geodesic distance and bearing on the WGS84, GRS80 or Clarke 1866 ellipsoid, polygon area on the ellipsoid, and map scale conversions.
@@ -81,9 +125,9 @@ Real places (top) and invented worlds (bottom), each made by one `mpw.py` comman
 
 - **Pathfinding** (0.10.0): `path` finds the cheapest route on dungeons, battle maps (square and hex), deck plans, worlds and regions and draws it on the map; `path --field` gives every cell its cost to the nearest goal and its next step, a flow field for many units; `travel` turns a world or region into walking hours by Tobler's hiking function; `check --chokepoints` lists the cells whose loss splits a map and the smallest cut from entrance to goal; `check --fair` compares starting points by their distance to resources and the ground each reaches first. Every A* cost equals plain Dijkstra on the test maps.
 
-Labels on curves come next.
+</details>
 
-## Use
+## More commands
 
 ```
 python scripts/mpw.py doctor
