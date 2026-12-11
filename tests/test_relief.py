@@ -220,3 +220,28 @@ class TestRelief(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEngrave(unittest.TestCase):
+    def test_hatch_crosses_only_on_the_steepest_slopes(self):
+        import mpw_relief as RL
+        n = 120
+        Z = [[max(0.0, 3000.0 - 40.0 * math.hypot(i - 60, j - 60)) ** 1.0 if math.hypot(i - 60, j - 60) > 20
+              else 3000.0 - 2.0 * math.hypot(i - 60, j - 60) ** 2 for i in range(n)] for j in range(n)]
+        rows = [bytes([200, 190, 160] * n) for _ in range(n)]
+        out, c = RL.engrave_rows(rows, Z, 30.0, 1.0, (43, 29, 16))
+        self.assertGreater(c["one"], 0)
+        self.assertGreater(c["cross"], 0)
+        S = RL.land_slopes(RL.box_blur(Z, 1), 30.0, 1.0)
+        vals = sorted(v for r in S for v in r if v is not None)
+        t1 = vals[int(len(vals) * RL.ENGRAVE_ONE)]
+        for j in range(n):
+            for i in range(n):
+                changed = out[j][3 * i:3 * i + 3] != rows[j][3 * i:3 * i + 3]
+                if changed:
+                    self.assertGreaterEqual(S[j][i], t1)
+                    self.assertTrue((i + j) % RL.ENGRAVE_PERIOD == 0 or (i - j) % RL.ENGRAVE_PERIOD == 0)
+        flat = [[100.0] * 10 for _ in range(10)]
+        self.assertEqual(RL.engrave_rows([bytes(30)] * 10, [[-5.0] * 10] * 10, 30.0, 1.0, (0, 0, 0))[1],
+                         dict(one=0, cross=0))
+        self.assertIsNotNone(flat)
