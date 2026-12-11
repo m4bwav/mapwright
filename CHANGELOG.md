@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-13 · 2026-12-11 · 1.2.1: site lots with their own colour keep it on every edge
+- because: on the wiki's assemblage picture, where two coloured lots shared an edge only the lot drawn last showed its colour (Mark picked the fix on an askwright page).
+- files: scripts/mpw_site.py, tests/test_site.py, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md
+A lot with its own `color` now draws its outline at twice the width, clipped to the lot, so lots that share an edge each show their colour side by side. Lots without a `color` draw byte for byte as before. The README gallery strip gains a row of site maps (40 maps).
+
 ### C-20261211-12 · 2026-12-11 · fantasy roads leave towns between poplar avenues
 - because: harvest gap left by tree-species (#120): the lord-of-the-maps idea of context trees included poplars lining roads, which was not built. Idea only, written fresh.
 - files: scripts/mpw_render.py, tests/test_mpw.py
@@ -57,7 +62,7 @@ Fantasy-family styles draw the title's first letter at 1.55 times the title size
 ### C-20261211-1 · 2026-12-11 · 1.1.0: `site --views` writes the three site sheets in one run
 - because: Mark asked for the three site maps (aerial, topo, aerial with contours) to be built by mapwright itself, with a gallery section on real estate maps and a how-to. Until now a caller ran `site` three times and named the files itself.
 - files: scripts/mpw_site.py, scripts/mpw.py, scripts/data/site-sample.geojson (new), tests/test_site.py, references/site-maps.md (new), references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
-`site --views all` (or a comma list of `aerial`, `topo`, `aerial-contours`) draws every sheet on one shared frame and writes `NAME-aerial`, `NAME-topo` and `NAME-aerial-contours` beside the `-o` name; with a title, each subtitle ends in the sheet's name. A single sheet draws byte for byte as before (T-20261211-1). `--views` with `--base` or `--contours` is refused before any download. `--outlines TEXT` names the source of the outlines in the credit line (default "county parcel GIS"), so invented or hand-drawn lots are not credited to a county. A lot with its own `color` draws its outline inside its own edge, so lots that share an edge each show their colour. New reference file on site maps for land and real estate, and a sample file of invented lots. `metadata.version` in SKILL.md had stayed at 0.44.0 through 1.0.0; it now matches. Six site map pictures are on the wiki Gallery and a new Site-Maps wiki page; the README strip has a third row.
+`site --views all` (or a comma list of `aerial`, `topo`, `aerial-contours`) draws every sheet on one shared frame and writes `NAME-aerial`, `NAME-topo` and `NAME-aerial-contours` beside the `-o` name; with a title, each subtitle ends in the sheet's name. A single sheet draws byte for byte as before (T-20261211-1). `--views` with `--base` or `--contours` is refused before any download. `--outlines TEXT` names the source of the outlines in the credit line (default "county parcel GIS"), so invented or hand-drawn lots are not credited to a county. New reference file on site maps for land and real estate, and a sample file of invented lots. `metadata.version` in SKILL.md had stayed at 0.44.0 through 1.0.0; it now matches. Six site map pictures are on the wiki Gallery and a new Site-Maps wiki page; the README strip has a third row.
 
 ### C-20261207-1 · 2026-12-07 · 1.0.0: first stable release
 - because: Mark asked for a 1.0 release with release notes in the README and wiki, and a README that is easier to follow.
