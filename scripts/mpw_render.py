@@ -456,6 +456,7 @@ LABEL_SPEC = {  # kind: size, letter-spacing, upper, italic, priority
     "range": (12, 2.5, True, False, 5), "city": (15, 0.0, False, False, 0), "town": (12, 0.0, False, False, 4),
     "village": (9.5, 0.0, False, False, 7), "river": (10.5, 0.5, False, True, 6),
 }
+INITIAL_K, INITIAL_RED = 1.55, "#9a2418"  # fantasy title initial: size factor and vermilion ink
 DOT = {"city": 4.5, "town": 3.2, "village": 2.0}
 
 
@@ -1163,6 +1164,11 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     title = title if title is not None else "%s seed %d" % (rc["kind"], rc["seed"])
     tsize, tx_, ty_ = (26, MARGIN + 20, MARGIN + 38) if fan else (20, MARGIN + 6, MARGIN + 24)
     tb = text_box(tx_, ty_, tsize, title, pad=10 if fan else 4, mono=st.get("mono"), metrics=metrics)
+    # red illuminated initial on a fantasy title (technique harvest, blog 2026-12, lord-of-the-maps; idea only)
+    isize = round(tsize * INITIAL_K) if fan and title[:1].isalpha() else 0
+    if isize:
+        grow = text_width(title[0], isize, metrics=metrics) - text_width(title[0], tsize, metrics=metrics)
+        tb = (tb[0], tb[1] - (isize - tsize) * 0.72, tb[2] + grow, tb[3])
     sb, sbox, km = scale_bar(frame, rc, st)
     na, nbox = compass_rose(frame, st) if fan else north_arrow(frame, st)
     ents = legend_entries(feats, m, st, rc)
@@ -1201,8 +1207,13 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     else:
         o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" fill-opacity="0.75"/>'
                  % (tb[0], tb[1], tb[2] - tb[0], tb[3] - tb[1], st["halo"]))
-    o.append('<text class="title" x="%.1f" y="%.1f" font-family="%s" font-size="%d" fill="%s">%s</text>'
-             % (tx_, ty_, fam, tsize, st["ink"], escape(title)))
+    if isize:
+        o.append('<text class="title" x="%.1f" y="%.1f" font-family="%s" font-size="%d" fill="%s"><tspan class="initial" '
+                 'font-size="%d" fill="%s">%s</tspan>%s</text>'
+                 % (tx_, ty_, fam, tsize, st["ink"], isize, INITIAL_RED, escape(title[0]), escape(title[1:])))
+    else:
+        o.append('<text class="title" x="%.1f" y="%.1f" font-family="%s" font-size="%d" fill="%s">%s</text>'
+                 % (tx_, ty_, fam, tsize, st["ink"], escape(title)))
     o += lg + sb + na
     if grid:
         if not 1 <= grid <= 26:
