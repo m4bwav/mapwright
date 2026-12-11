@@ -983,6 +983,18 @@ class TestRender(unittest.TestCase):
         w = self.R.text_width("W", 40) - self.R.text_width("W", 26)
         self.assertIn('width="%.1f"' % (tb[2] + w - tb[0]), svg)
 
+    def test_fantasy_water_and_roads_tremble(self):
+        svg, _ = self.R.render_svg(self.world, "fantasy")
+        root = mpw.ET.fromstring(svg.encode("utf-8"))
+        ns = "{http://www.w3.org/2000/svg}"
+        disp = list(root.iter(ns + "feDisplacementMap"))
+        self.assertEqual(len(disp), 1)
+        self.assertEqual(float(disp[0].get("scale")), 2 * self.R.TREMOR_PX)
+        filt = [e.get("class") for e in root.iter() if e.get("filter") == "url(#tremor)"]
+        self.assertIn("rivers", filt)
+        self.assertNotIn("labels", filt)
+        self.assertNotIn("tremor", self.R.render_svg(self.world, "ink-and-parchment")[0])
+
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
         self.assertEqual(self.R.symbol_scale(100.0), 2.4)

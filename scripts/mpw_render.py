@@ -4,6 +4,7 @@ Standard library only. Labels are placed with collision avoidance using a shippe
 deliberately wide width table (or a TTF's hmtx table with --font). Same recipe and
 style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
+Hand tremor (tremor_def): harvest tremor-filter, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Limned colour (style limned, coast_distance): harvest limned-colour, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 """
 import base64
@@ -900,6 +901,17 @@ def ripple_svg(Z, frame, st, coast_d, rings=(3.0, 6.5, 10.5, 15.0)):
     return head + ring + tail
 
 
+# Hand tremor: fractal noise displaces water and road strokes by up to TREMOR_PX, as if drawn freehand.
+TREMOR_FREQ, TREMOR_PX = 0.045, 1.6
+
+
+def tremor_def(seed):
+    return ('<defs><filter id="tremor" x="-2%%" y="-2%%" width="104%%" height="104%%" filterUnits="objectBoundingBox">'
+            '<feTurbulence type="fractalNoise" baseFrequency="%g" numOctaves="2" seed="%d" result="n"/>'
+            '<feDisplacementMap in="SourceGraphic" in2="n" scale="%g" xChannelSelector="R" yChannelSelector="G"/>'
+            '</filter></defs>' % (TREMOR_FREQ, seed % 10000, 2 * TREMOR_PX))
+
+
 def castle_d(x, y, k=1.0):
     """A small walled town with two towers, base centred on (x, y)."""
     pts = [(-5, 3), (-5, -4), (-4, -4), (-4, -3), (-3, -3), (-3, -4), (-2, -4), (-2, -1), (2, -1), (2, -4), (3, -4),
@@ -1124,15 +1136,21 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
         sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid)
         o += sym
     n_ground = len(o)
+    tremor = ""
+    if fan:  # hand tremor on water and roads (TREMOR_* below)
+        o.append(tremor_def(rc["seed"]))
+        tremor = ' filter="url(#tremor)"'
     d_l = []
     for f in lakes:
         for poly in f["geometry"]["coordinates"]:
             for ring in poly:
                 d_l.append("M" + "L".join(_P(c, x0, y0, s) for c in ring) + "Z")
     if d_l:
-        o.append('<path class="lakes" fill="%s" stroke="%s" stroke-width="0.6" d="%s"/>' % (st["lake"], st["river"], "".join(d_l)))
+        o.append('<path class="lakes" fill="%s" stroke="%s" stroke-width="0.6"%s d="%s"/>'
+                 % (st["lake"], st["river"], tremor, "".join(d_l)))
     thr = rc["params"]["river_threshold"]
-    o.append('<g class="rivers" fill="none" stroke="%s" stroke-linecap="round" stroke-linejoin="round">' % st["river"])
+    o.append('<g class="rivers" fill="none" stroke="%s" stroke-linecap="round" stroke-linejoin="round"%s>'
+             % (st["river"], tremor))
     for f in rivers:
         w = min(3.5, 0.5 + 0.35 * math.sqrt(f["properties"]["acc"] / thr))
         o.append('<path stroke-width="%.2f" d="M%s"/>' % (w, "L".join(_P(c, x0, y0, s) for c in f["geometry"]["coordinates"])))
@@ -1146,11 +1164,15 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     if arrows:
         o += currents_svg(arrows)
     rk = {"major": (0, 1.6, ""), "minor": (1, 1.0, ""), "track": (2, 0.7, "3 2")}
+    if fan and roads:
+        o.append('<g class="roads"%s>' % tremor)
     for f in roads:
         i, w, dash = rk.get(f["properties"].get("rank"), rk["minor"])
         o.append('<path fill="none" stroke="%s" stroke-width="%.1f"%s d="M%s"/>'
                  % (st["roads"][i], w, ' stroke-dasharray="%s"' % dash if dash else "",
                     "L".join(_P(c, x0, y0, s) for c in f["geometry"]["coordinates"])))
+    if fan and roads:
+        o.append("</g>")
     for f in sets:
         p = _to_px(f["geometry"]["coordinates"], x0, y0, s)
         if fan and f["properties"]["rank"] == "city":
