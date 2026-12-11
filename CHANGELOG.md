@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-2 · 2026-12-11 · 1.2.0: `limned` style: limned colour
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): old printed atlases were hand-coloured only in a band along coasts and borders. Written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md, plugin.json, .claude-plugin/plugin.json, scripts/mpw.py
+`--style limned` is `fantasy` plus a green wash laid only within 14 px (at 768 px raster) of the coast, fading inland by a power curve. `coast_distance` gives the chessboard distance to sea. On held-out seed 4242: every land pixel in the band changed, 0 of 126,860 inland pixels changed. Region borders are not drawn by mapwright yet, so only coasts are limned.
+
 ### C-20261211-1 · 2026-12-11 · 1.1.0: `site --views` writes the three site sheets in one run
 - because: Mark asked for the three site maps (aerial, topo, aerial with contours) to be built by mapwright itself, with a gallery section on real estate maps and a how-to. Until now a caller ran `site` three times and named the files itself.
 - files: scripts/mpw_site.py, scripts/mpw.py, scripts/data/site-sample.geojson (new), tests/test_site.py, references/site-maps.md (new), references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

@@ -948,6 +948,31 @@ class TestRender(unittest.TestCase):
             for b in boxes[i + 1:]:
                 self.assertFalse(self.R.overlap(a, b))
 
+    def test_limned_style_limns_only_the_coast(self):
+        rc, m = self.R.G.load(self.world, "recipe.json"), self.R.G.load(self.world, "mesh.json")
+        st = self.R.style("limned")
+        keep = {}
+        lim = self.R.land_rows(rc, m, st, keep=keep)
+        plain = self.R.land_rows(rc, m, self.R.style("fantasy"))
+        Z = keep["Z"]
+        band = int(st["limn_px"] * len(Z[0]) / 768.0)
+        D = self.R.coast_distance(Z, band)
+        near = far = changed_far = 0
+        for r in range(0, len(Z), 3):
+            for c in range(0, len(Z[0]), 3):
+                if Z[r][c] < 0:
+                    self.assertEqual(lim[r][3 * c:3 * c + 3], plain[r][3 * c:3 * c + 3])
+                elif D[r][c] >= band:
+                    far += 1
+                    changed_far += lim[r][3 * c:3 * c + 3] != plain[r][3 * c:3 * c + 3]
+                elif D[r][c] <= 2:
+                    near += lim[r][3 * c + 1] - lim[r][3 * c] > plain[r][3 * c + 1] - plain[r][3 * c]
+        self.assertGreater(far, 0)
+        self.assertEqual(changed_far, 0)  # inland paper stays bare
+        self.assertGreater(near, 0)  # the coast band is greener than plain parchment
+        svg, _ = self.R.render_svg(self.world, "limned")
+        self.assertIn('class="relief-symbols"', svg)
+
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
         self.assertEqual(self.R.symbol_scale(100.0), 2.4)
