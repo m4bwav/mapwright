@@ -433,6 +433,25 @@ def _river_spots(pts, need, maxdev=3.5):
     return [(pts[i], pts[j]) for _, i, j in out]
 
 
+def _inked_attrs(seed, text, size):
+    """Hand-inked lettering for the fantasy style: each letter sits a little off the baseline and leans a little.
+    Technique from 'Making a fantasy map like a 16th-century atlas' (Sprite Fusion blog, 2026), written fresh.
+    Seeded by map seed and text, so the same map gives the same SVG. Shifts stay inside the label halo pad:
+    dy per letter within +-4% of the font size (relative steps, so the line wanders back), tilt within +-3 deg."""
+    import hashlib
+    import random
+    h = int(hashlib.sha1(("%d|%s" % (seed, text)).encode("utf-8")).hexdigest()[:12], 16)
+    rng = random.Random(h)
+    amp = 0.04 * size
+    pos, dys, rots = 0.0, [], []
+    for _ in text:
+        nxt = max(-amp, min(amp, pos + rng.uniform(-0.6, 0.6) * amp))
+        dys.append("%.2f" % (nxt - pos))
+        pos = nxt
+        rots.append("%.1f" % rng.uniform(-3.0, 3.0))
+    return ['dy="%s"' % " ".join(dys), 'rotate="%s"' % " ".join(rots)]
+
+
 def place_labels(features, frame, st, reserved=(), metrics=None):
     """Greedy placement in priority order. Returns (placed, dropped).
 
@@ -1122,6 +1141,8 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
             attrs.append('font-style="italic"')
         if lb["angle"]:
             attrs.append('transform="rotate(%g %.1f %.1f)"' % (lb["angle"], lb["x"], lb["y"]))
+        if fan:
+            attrs.extend(_inked_attrs(rc["seed"], lb["text"], lb["size"]))
         o.append("<text %s>%s</text>" % (" ".join(attrs), escape(lb["text"])))
     o.append("</g>")
     if fan:
