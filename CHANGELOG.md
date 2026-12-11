@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-8 · 2026-12-11 · antique relief gets engraved hatching
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): engraved maps hatch steep ground one way, cross the hatch on the steepest, and lay a wash over it. Written fresh.
+- files: scripts/mpw_relief.py, tests/test_relief.py, skills/mapwright/SKILL.md
+`relief --look antique` darkens 1 px lines every 6 px toward the look's ink where the (lightly smoothed) slope is in the top quarter of land, and adds the crossing direction in the top 8%, with floors of slope 0.20 and 0.45 so plains stay bare. Sea depth is clamped before the slope pass, so shores get no false rim. The shaded wash stays underneath. Sea and lakes are never hatched. Share of land on lines at 600 px: Rainier 5.1%, central Kansas 0.3%. Other looks are unchanged.
+
 ### C-20261211-6 · 2026-12-11 · fantasy trees pick their species from context
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): pines toward the peaks, willows on river banks. Written fresh.
 - files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md

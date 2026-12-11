@@ -1,4 +1,5 @@
 """Shaded relief maps of real places from open elevation tiles.
+Engraved hatching (engrave_rows, antique look): harvest engraved-relief, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 
 `mpw.py relief --bbox W,S,E,N -o map.png` downloads Terrain Tiles (Terrarium PNG, AWS Open Data,
 public), joins them, crops the box in Web Mercator, and draws hypsometric tints or a mono
@@ -376,11 +377,82 @@ def _stats(vals):
     return vals[int(len(vals) * 0.02)], vals[min(len(vals) - 1, int(len(vals) * 0.98))]
 
 
+# Engraved hatching for the antique look: lines one way on the steepest quarter of land, crossed on the
+# steepest 8%, laid over the shaded wash (harvest engraved-relief, idea from
+# https://github.com/alanvillalobos/lord-of-the-maps, written fresh).
+ENGRAVE_PERIOD, ENGRAVE_ONE, ENGRAVE_CROSS, ENGRAVE_INK = 6, 0.75, 0.92, 0.55
+ENGRAVE_FLOOR = (0.20, 0.45)  # slope tangents below these never hatch / cross, so plains stay bare
+
+
+def land_slopes(Z, metres_per_px, ex, sea_level=0.0):
+    """Slope tangent per pixel (None on sea), Sobel as in the shading."""
+    h, w = len(Z), len(Z[0])
+    S = []
+    for j in range(h):
+        r0, r1, r2 = Z[max(j - 1, 0)], Z[j], Z[min(j + 1, h - 1)]
+        row = []
+        for i in range(w):
+            if r1[i] <= sea_level:
+                row.append(None)
+                continue
+            il, ir = max(i - 1, 0), min(i + 1, w - 1)
+            dzdx = ((r0[ir] + 2 * r1[ir] + r2[ir]) - (r0[il] + 2 * r1[il] + r2[il])) / (8.0 * metres_per_px) * ex
+            dzdy = ((r2[il] + 2 * r2[i] + r2[ir]) - (r0[il] + 2 * r0[i] + r0[ir])) / (8.0 * metres_per_px) * ex
+            row.append(math.hypot(dzdx, dzdy))
+        S.append(row)
+    return S
+
+
+def engrave_rows(rows, Z, metres_per_px, ex, ink, sea_level=0.0, lakes=None):
+    """Darken hatch lines toward ink: '/' lines where slope is in the top quarter of land, '\\' too in the
+    top 8%. Returns (rows, counts) with counts of single and crossed pixels on the lines."""
+    if hasattr(Z, "tolist"):
+        Z = Z.tolist()
+    Zc = [[max(v, sea_level) for v in row] for row in Z]  # sea depth would make every shore look steep
+    Zs = box_blur(Zc, max(1, len(Z[0]) // 300))  # smooth first, so hatch patches have clean edges
+    S = land_slopes(Zs, metres_per_px, ex, sea_level)
+    S = [[None if Z[j][i] <= sea_level else v for i, v in enumerate(row)] for j, row in enumerate(S)]
+    vals = sorted(v for row in S for v in row if v is not None)
+    if not vals:
+        return rows, dict(one=0, cross=0)
+    t1 = max(ENGRAVE_FLOOR[0], vals[min(len(vals) - 1, int(len(vals) * ENGRAVE_ONE))])
+    t2 = max(ENGRAVE_FLOOR[1], vals[min(len(vals) - 1, int(len(vals) * ENGRAVE_CROSS))])
+    if t2 <= t1:  # one slope everywhere: hatch, never cross all of it
+        t2 = float("inf")
+    P, k = ENGRAVE_PERIOD, ENGRAVE_INK
+    counts = dict(one=0, cross=0)
+    out = []
+    for j, row in enumerate(rows):
+        line = bytearray(row)
+        for i, v in enumerate(S[j]):
+            if v is None or v < t1 or (lakes is not None and lakes[j][i]):
+                continue
+            on = (i + j) % P == 0
+            if v > t2:
+                on = on or (i - j) % P == 0
+                counts["cross"] += on
+            else:
+                counts["one"] += on
+            if on:
+                for c in range(3):
+                    line[3 * i + c] = int(line[3 * i + c] * (1 - k) + ink[c] * k)
+        out.append(bytes(line))
+    return out, counts
+
+
 def shade_rows(Z, metres_per_px, look, exaggerate=None, contour=0, sea_level=0.0, lakes=None):
     """RGB rows: tint by elevation, aerial perspective, a multi-direction hillshade with a cool shadow
     tint and light highlights, a local-relief texture term, a faint sea-floor shade and optional
     contour lines. Returns (rows of bytes, exaggeration)."""
     ex = exaggerate or max(1.0, min(10.0, (metres_per_px / 40.0) ** 0.6))
+    rows, ex = _shade_rows(Z, metres_per_px, look, ex, contour, sea_level, lakes)
+    if look == "antique":
+        lk = lakes.tolist() if hasattr(lakes, "tolist") else lakes
+        rows, _ = engrave_rows(rows, Z, metres_per_px, ex, G.hex_rgb(LOOKS[look][3]), sea_level, lk)
+    return rows, ex
+
+
+def _shade_rows(Z, metres_per_px, look, ex, contour, sea_level, lakes):
     np = _np()
     if np is not None and hasattr(Z, "shape"):
         return _shade_np(np, Z, metres_per_px, look, ex, contour, sea_level, lakes), ex
