@@ -994,6 +994,22 @@ class TestRender(unittest.TestCase):
         self.assertIn("rivers", filt)
         self.assertNotIn("labels", filt)
         self.assertNotIn("tremor", self.R.render_svg(self.world, "ink-and-parchment")[0])
+    def test_peaks_use_five_shapes_and_solid_east_faces(self):
+        import re
+        counts = [0] * 5
+        for i in range(2000):
+            counts[self.R.peak_shape(7, i)] += 1
+        self.assertTrue(all(c > 300 for c in counts), counts)
+        for shape in range(5):
+            d = self.R.peak_sides(shape, 0.0, 20.0, 30.0, 10.0, 10.0, 10.0)
+            nums = [float(v) for v in re.findall(r"-?\d+\.?\d*", d)]
+            self.assertEqual(nums[:2], [0.0, 30.0])
+            self.assertEqual(nums[-2:], [20.0, 30.0])
+            self.assertGreaterEqual(min(nums[1::2]), 10.0 - 1e-9)  # nothing above the summit
+        svg, _ = self.R.render_svg(self.world, "fantasy")
+        ops = re.findall(r'class="east-face" fill="[^"]+" fill-opacity="([\d.]+)"', svg)
+        self.assertIn("0.50", ops)
+        self.assertIn("0.13", ops)
 
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
