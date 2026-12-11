@@ -57,6 +57,11 @@ STYLES = {
                     river="#46607a", lake="#d9d2ac", roads=("#8a3a24", "#8a3a24", "#9a5a3a"), dot="#2b1d10",
                     ink="#2b1d10", halo="#f0e2bd", font=OLD, paper="#e2d2a6", fantasy=True),
 }
+# limned: the fantasy look with limned colour, a wash laid only in a band along the coast and fading inland,
+# as on hand-coloured printed atlases (technique harvest, blog 2026-12, lord-of-the-maps; idea only).
+STYLES["limned"] = dict(STYLES["fantasy"], desc="fantasy map with limned colour: a green wash only along the coasts, "
+                       "fading inland, as on hand-coloured atlases", limn="#9fb87a", limn_px=14)
+
 DEFAULT_STYLE = "topographic"
 
 HYPSO = [(0, "#8fbf7f"), (200, "#b5d38f"), (500, "#e3e2a0"), (1000, "#d9b77a"), (2000, "#b88a5a"),
@@ -342,6 +347,45 @@ def _parch_field(seed, Hh, Wd):
     return out
 
 
+def coast_distance(Z, cap):
+    """Chessboard distance in raster cells from each land cell to the nearest sea cell, capped at cap."""
+    Hh, Wd = len(Z), len(Z[0])
+    D = [[0 if Z[r][c] < 0 else cap for c in range(Wd)] for r in range(Hh)]
+    front = [(r, c) for r in range(Hh) for c in range(Wd) if Z[r][c] < 0]
+    k = 0
+    while front and k < cap - 1:
+        k += 1
+        nxt = []
+        for r, c in front:
+            for rr in (r - 1, r, r + 1):
+                if 0 <= rr < Hh:
+                    row = D[rr]
+                    for cc in (c - 1, c, c + 1):
+                        if 0 <= cc < Wd and row[cc] > k:
+                            row[cc] = k
+                            nxt.append((rr, cc))
+        front = nxt
+    return D
+
+
+def _limned_rows(Z, P, lc, sc, limn, band):
+    """Parchment rows with limned colour: full wash at the coast, fading to bare paper `band` cells inland."""
+    band = max(2, band)
+    D = coast_distance(Z, band)
+    rows = []
+    for r in range(len(Z)):
+        out = bytearray()
+        for c in range(len(Z[0])):
+            if Z[r][c] < 0:
+                col = sc
+            else:
+                t = max(0.0, 1.0 - D[r][c] / float(band)) ** 1.5 * 0.85
+                col = tuple(a + (b - a) * t for a, b in zip(lc, limn))
+            out += bytes(max(0, min(255, int(ch * P[r][c]))) for ch in col)
+        rows.append(out)
+    return rows
+
+
 def land_rows(rc, m, st, keep=None):
     """RGB rows of the land and sea raster for a style, with Horn hillshade.
 
@@ -359,6 +403,8 @@ def land_rows(rc, m, st, keep=None):
     if st["land"] == "parch":
         P = _parch_field(rc["seed"], Hh, Wd)
         lc, sc = G.hex_rgb(st["landc"]), G.hex_rgb(st["sea"][0])
+        if st.get("limn"):
+            return _limned_rows(Z, P, lc, sc, G.hex_rgb(st["limn"]), int(st.get("limn_px", 14) * Wd / 768.0))
         return [bytearray(b for c in range(Wd) for b in
                           (max(0, min(255, int(ch * P[r][c]))) for ch in (lc if Z[r][c] >= 0 else sc)))
                 for r in range(Hh)]
