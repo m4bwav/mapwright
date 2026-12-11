@@ -430,8 +430,16 @@ def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=N
         if base == "aerial":
             o.append('<path d="%s" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="%.1f" '
                      'stroke-linejoin="round"/>' % (d, (sw + 2.4) * sc))
-        o.append('<path d="%s" fill="%s" fill-opacity="%.2f" fill-rule="evenodd" stroke="%s" stroke-width="%.1f" '
-                 'stroke-linejoin="round"/>' % (d, colr, 0.08 if f["role"] == "subject" else 0, colr, sw * sc))
+        fo = 0.08 if f["role"] == "subject" else 0
+        if f["color"]:
+            # an own colour sits inside its own lot: shared edges show both lots' colours side by side
+            cid = "lot%d" % len(total)
+            o.append('<clipPath id="%s"><path d="%s" clip-rule="evenodd"/></clipPath>' % (cid, d))
+            o.append('<path d="%s" fill="%s" fill-opacity="%.2f" fill-rule="evenodd" stroke="%s" stroke-width="%.1f" '
+                     'stroke-linejoin="round" clip-path="url(#%s)"/>' % (d, colr, fo, colr, 2 * sw * sc, cid))
+        else:
+            o.append('<path d="%s" fill="%s" fill-opacity="%.2f" fill-rule="evenodd" stroke="%s" stroke-width="%.1f" '
+                     'stroke-linejoin="round"/>' % (d, colr, fo, colr, sw * sc))
         big = max(f["rings"], key=ring_area_m2)
         acres = sum(ring_area_m2(r) for r in f["rings"][:1]) / 4046.86
         total.append(acres)

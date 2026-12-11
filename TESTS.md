@@ -12,10 +12,10 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
-### T-20261211-2 · 2026-12-11 · unittest (python -m unittest discover -s tests) after `site --outlines` · Windows · 492 passed, 2 skipped of 494
+### T-20261211-2 · 2026-12-11 · unittest (python -m unittest discover -s tests) after `site --outlines` · Windows · 493 passed, 2 skipped of 495
 - Before `--outlines`, same machine: 491 passed, 2 skipped of 493. The two Linux failures in T-20261211-1 (font width, PNG byte identity) pass here.
-- New: test_outlines_credit (default credit unchanged; `outlines="invented lots"` replaces the source in the info and the SVG).
-- Real tiles: the sample drawn with `--views all --imagery usgs` (USGS imagery, Terrain Tiles elevation). 6189-6449 ft, contours every 20 ft; lots on open grass with a wooded draw through Lot 1 and Lot 2. The sample did not move. Also drawn: assemblage, neighbourhood (3x frame) and setting (relief, 10 mi). Weak: on the assemblage, a shared edge shows only the colour drawn last, so Lot 1's yellow outline shows on one side; the fills still tell the lots apart.
+- New: test_outlines_credit (default credit unchanged; `outlines="invented lots"` replaces the source in the info and the SVG); test_own_colour_drawn_inside_its_lot (a lot with its own colour gets a clip path; lots without one draw as before).
+- Real tiles: the sample drawn with `--views all --imagery usgs` (USGS imagery, Terrain Tiles elevation). 6189-6449 ft, contours every 20 ft; lots on open grass with a wooded draw through Lot 1 and Lot 2. The sample did not move. Also drawn: assemblage, neighbourhood (3x frame) and setting (relief, 10 mi). First assemblage draw showed only the colour drawn last on a shared edge; fixed by clipping each own-colour outline to its lot, redrawn, every lot's colour shows on all its edges.
 - led to: C-20261211-1
 
 ### T-20261211-1 · 2026-12-11 · unittest (python -m unittest discover -s tests) after `site --views` · Linux, Python 3.13, no Chrome · 487 passed, 4 skipped, 2 failed of 493

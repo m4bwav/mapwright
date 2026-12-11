@@ -91,6 +91,9 @@ Once the pictures are on the wiki, add a third row to the README gallery strip w
 
 ## Checklist
 
+All five done 2026-12-11 on Windows: sample kept where it was, pictures and pages live on the wiki, README row added. Frames: neighbourhood -105.2181,39.7726,-105.1979,39.7886; setting -105.302,39.708,-105.114,39.853.
+
+
 1. Draw the first command with real tiles. Look at all three sheets.
 2. Move the sample lots if needed; rerun `python -m unittest discover -s tests`.
 3. Draw the other three pictures; fill in the frames above.
