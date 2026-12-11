@@ -12,7 +12,7 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places (top) and invented worlds (bottom), each made by one `mpw.py` command. All 34 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places (top), invented worlds (middle) and site maps of invented lots (bottom), each made by one `mpw.py` command. All 40 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-alps.jpg" width="24%" alt="Western Alps relief"></a>
@@ -25,6 +25,12 @@ Real places (top) and invented worlds (bottom), each made by one `mpw.py` comman
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-battle-road.jpg" width="24%" alt="battle map with trees, ruins and torchlight"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-sector.jpg" width="24%" alt="sci-fi star sector"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-ocean-globe.jpg" width="24%" alt="ocean planet globe"></a>
+</p>
+<p>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/site-aerial.jpg" width="24%" alt="site map over an aerial photo"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/site-topo.jpg" width="24%" alt="topographic site map with contours"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/site-aerial-contours.jpg" width="24%" alt="aerial site map with contours"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/site-assemblage.jpg" width="24%" alt="assemblage of lots, a colour each"></a>
 </p>
 
 ## What you can make

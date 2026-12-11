@@ -80,6 +80,16 @@ class SiteTests(unittest.TestCase):
         self.assertIn("Outlines: invented lots; not a survey.", got[0][2]["credit"])
         self.assertNotIn("county parcel", got[0][1])
 
+    def test_own_colour_drawn_inside_its_lot(self):
+        feats = ST.read_geojson(self.gj)
+        plain, _ = ST.site_svg(feats, base="topo", width=300, cache=self.tmp, fetch=terrarium_tile)
+        self.assertNotIn("url(#lot0)", plain)
+        for f in feats:
+            f["color"] = "#00c2ff"
+        svg, _ = ST.site_svg(feats, base="topo", width=300, cache=self.tmp, fetch=terrarium_tile)
+        self.assertEqual(svg.count("<clipPath id=\"lot"), len(feats))
+        self.assertIn('clip-path="url(#lot0)"', svg)
+
     def test_views_share_one_frame(self):
         feats = ST.read_geojson(self.gj)
         got = ST.site_views(feats, width=600, title="T", subtitle="12 ac", cache=self.tmp,
