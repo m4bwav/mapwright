@@ -1,4 +1,5 @@
 """Shaded relief maps of real places from open elevation tiles.
+Engraved hatching (engrave_rows, antique look): harvest engraved-relief, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 
 `mpw.py relief --bbox W,S,E,N -o map.png` downloads Terrain Tiles (Terrarium PNG, AWS Open Data,
 public), joins them, crops the box in Web Mercator, and draws hypsometric tints or a mono
