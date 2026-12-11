@@ -4,6 +4,7 @@ Standard library only. Labels are placed with collision avoidance using a shippe
 deliberately wide width table (or a TTF's hmtx table with --font). Same recipe and
 style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
+Limned colour (style limned, coast_distance): harvest limned-colour, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 """
 import base64
 import http.server
