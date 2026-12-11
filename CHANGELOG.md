@@ -4,6 +4,10 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-10 · 2026-12-11 · fantasy trees stay on their forest ground
+- because: harvest gap left by tree-species (#120): tree glyphs jitter up to 0.6 cell spacing off their source cell, so some landed on hills or in water.
+- files: scripts/mpw_render.py, tests/test_mpw.py
+A tree is now dropped when the mesh cell nearest its drawn spot is sea, lake or hill. The shared `cell_finder` also serves farm fields. Dropped at 3000 cells: seed 31 31 of 209, seed 7 32 of 350, held-out seed 44 32 of 353. `info["symbols"]["strays"]` reports the count.
 ### C-20261211-8 · 2026-12-11 · antique relief gets engraved hatching
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): engraved maps hatch steep ground one way, cross the hatch on the steepest, and lay a wash over it. Written fresh.
 - files: scripts/mpw_relief.py, tests/test_relief.py, skills/mapwright/SKILL.md

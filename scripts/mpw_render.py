@@ -4,6 +4,7 @@ Standard library only. Labels are placed with collision avoidance using a shippe
 deliberately wide width table (or a TTF's hmtx table with --font). Same recipe and
 style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
+Stray trees (stray_tree): harvest tree-jitter gap, written fresh.
 Furrowed fields (farm_fields): harvest furrowed-fields, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Context tree species (tree_species, near_river): harvest tree-species, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Arced region names (arc_sweep, arc_offsets, ARC_TILTS): harvest arced-names, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
@@ -836,6 +837,30 @@ def near_river(rgrid, x, y, sp, dist):
                for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for qx, qy in rgrid.get((i, j), ()))
 
 
+def cell_finder(X, Y, x0, y0, s, sp):
+    """Nearest mesh cell to a px point, by a coarse grid of cell centres."""
+    grid = {}
+    for i in range(len(X)):
+        grid.setdefault((int((X[i] - x0) * s // sp), int((Y[i] - y0) * s // sp)), []).append(i)
+
+    def cell_at(px_, py_):
+        gx, gy = int(px_ // sp), int(py_ // sp)
+        best, bd = None, None
+        for a in (gx - 1, gx, gx + 1):
+            for b in (gy - 1, gy, gy + 1):
+                for i in grid.get((a, b), ()):
+                    d = ((X[i] - x0) * s - px_) ** 2 + ((Y[i] - y0) * s - py_) ** 2
+                    if bd is None or d < bd:
+                        best, bd = i, d
+        return best
+    return cell_at
+
+
+def stray_tree(i, oc, lk, H, t_hill):
+    """True when a tree glyph's ground cell is missing, sea, lake or hill."""
+    return i is None or bool(oc[i]) or lk[i] >= 0 or H[i] >= t_hill
+
+
 def tree_species(h, t_hill, by_river):
     """Context species: pines toward the peaks, willows on river banks, broadleaf elsewhere."""
     if h >= t_hill * PINE_FRAC:
@@ -862,20 +887,7 @@ def farm_fields(rc, m, frame, st, sets):
         return [], 0
     t_h = max(land[int(len(land) * 0.72)], 350.0 / G.ELEV_LAND)
     forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
-    grid = {}
-    for i in range(len(X)):
-        grid.setdefault((int((X[i] - x0) * s // sp), int((Y[i] - y0) * s // sp)), []).append(i)
-
-    def cell_at(px_, py_):
-        gx, gy = int(px_ // sp), int(py_ // sp)
-        best, bd = None, None
-        for a in (gx - 1, gx, gx + 1):
-            for b in (gy - 1, gy, gy + 1):
-                for i in grid.get((a, b), ()):
-                    d = ((X[i] - x0) * s - px_) ** 2 + ((Y[i] - y0) * s - py_) ** 2
-                    if bd is None or d < bd:
-                        best, bd = i, d
-        return best
+    cell_at = cell_finder(X, Y, x0, y0, s, sp)
 
     kept, o = [], ['<g class="fields" fill="none" stroke="%s" stroke-linecap="round" stroke-opacity="0.7">' % st["ink"]]
     for n, f in enumerate(sets):
@@ -996,6 +1008,11 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
             keep.append(c)
     trees = _pick(sorted(keep, key=lambda c: (G.u01(seed, 933, c[3]), c[3])), lambda c: c[2], 0.85)
     trees = [c for c in trees if all((c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 > (p[2] * 0.9) ** 2 for p in peaks)]
+    # jitter can carry a glyph off its forest cell: drop it where the ground under it is water or hill
+    cell_at = cell_finder(X, Y, x0, y0, s, sp)
+    n_before = len(trees)
+    trees = [c for c in trees if not stray_tree(cell_at(c[0], c[1]), oc, lk, H, t_h)]
+    strays = n_before - len(trees)
     ink, paper = st["ink"], st["landc"]
     o = ['<g class="relief-symbols" fill="none" stroke="%s" stroke-linejoin="round" stroke-linecap="round">' % ink]
     for x, y, w, i, h in sorted(arcs, key=lambda c: (c[1], c[3])):
@@ -1057,7 +1074,7 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
         o.append('<path stroke-width="0.45" d="M%.1f %.1fa%.2f %.2f 0 0 0 %.2f %.2f"/>'
                  % (x + r * 0.2, cy + r * 0.75, r * 0.8, r * 0.8, r * 0.6, -r * 0.9))
     o.append("</g>")
-    out = dict(peaks=len(peaks), hills=len(arcs), trees=len(trees))
+    out = dict(peaks=len(peaks), hills=len(arcs), trees=len(trees), strays=strays)
     out.update(counts_sp)
     return o, out
 
