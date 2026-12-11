@@ -8,6 +8,8 @@ Status: finished (session 46, 2026-11-17: three more books distilled and applied
 
 2026-12-11: 1.1.0 in a pull request, not merged or released: `site --views all` writes the aerial, topo and aerial-with-contours sheets on one frame from one run; new [references/site-maps.md](../references/site-maps.md) (how to make site maps for land and real estate) and `scripts/data/site-sample.geojson` (invented lots). Built on a machine with no route to the tile servers, so every test uses stub tiles. Open: draw the sample with real tiles and look at it (move the invented lots if they land badly), then the wiki: a "Site maps" section on the Gallery page, a Site-Maps how-to page and a README strip row. Drafts and the checklist: [notes/2026-12-11-site-maps-wiki-draft.md](notes/2026-12-11-site-maps-wiki-draft.md). Two unit tests fail on that Linux machine for reasons that predate the change (TESTS.md T-20261211-1); rerun on Windows before the release.
 
+2026-12-11 later (Windows): site maps live on the wiki (Gallery section, Site-Maps page, sidebar, Home; wiki 17a9cb9, pushed on Mark's yes before the release). PR 113 also gained `site --outlines` (credit line source) and own-colour outlines drawn inside their lot. Windows tests 493 pass, 2 skip. Sample lots kept where they were. PR 113 shipped in 1.2.0; the own-colour fix and README row shipped in 1.2.1. Nothing open on site maps. The wiki pre-push hook pointed at a removed wikiwright-prepush folder; fixed in the local wiki clone only.
+
 Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-prompt.md)
 
 ## Mark's request (2026-11-14)
