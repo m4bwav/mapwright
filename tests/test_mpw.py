@@ -972,6 +972,16 @@ class TestRender(unittest.TestCase):
         self.assertGreater(near, 0)  # the coast band is greener than plain parchment
         svg, _ = self.R.render_svg(self.world, "limned")
         self.assertIn('class="relief-symbols"', svg)
+    def test_fantasy_title_has_red_initial_inside_its_box(self):
+        svg, info = self.R.render_svg(self.world, "fantasy", title="Wyrmhold")
+        self.assertIn('<tspan class="initial" font-size="40" fill="%s">W</tspan>yrmhold' % self.R.INITIAL_RED, svg)
+        plain, _ = self.R.render_svg(self.world, "ink-and-parchment", title="Wyrmhold")
+        self.assertNotIn('class="initial"', plain)
+        self.assertNotIn('class="initial"', self.R.render_svg(self.world, "fantasy", title="1st age")[0])
+        # the cartouche box grew to hold the bigger letter
+        tb = self.R.text_box(46, 58, 26, "Wyrmhold", pad=10)
+        w = self.R.text_width("W", 40) - self.R.text_width("W", 26)
+        self.assertIn('width="%.1f"' % (tb[2] + w - tb[0]), svg)
 
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
