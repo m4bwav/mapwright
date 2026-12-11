@@ -4,6 +4,16 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-4 · 2026-12-11 · fantasy water and roads get a hand tremor
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): an SVG displacement filter makes ruler-straight strokes look freehand. Written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
+Fantasy-family styles put lakes, rivers and roads under one `feTurbulence` plus `feDisplacementMap` filter (frequency 0.045, at most 1.6 px each way, seeded by the world seed, so the SVG stays byte-identical per seed). Labels, symbols and the coast are not filtered. 1.6 px is under the smallest settlement dot radius (2 px), so roads still end on their towns.
+
+### C-20261211-3 · 2026-12-11 · fantasy titles get a red illuminated initial
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): printed atlases set the first letter of the title large in red. Written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
+Fantasy-family styles draw the title's first letter at 1.55 times the title size in vermilion; the cartouche box widens and rises to hold it. A title that starts with a digit or symbol is drawn as before. Other styles are unchanged. (Entry and provenance line restored here; both were lost in a rebase of PR #117.)
+
 ### C-20261211-2 · 2026-12-11 · 1.2.0: `limned` style: limned colour
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): old printed atlases were hand-coloured only in a band along coasts and borders. Written fresh.
 - files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md, plugin.json, .claude-plugin/plugin.json, scripts/mpw.py
