@@ -5,6 +5,7 @@ deliberately wide width table (or a TTF's hmtx table with --font). Same recipe a
 style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
 Stray trees (stray_tree): harvest tree-jitter gap, written fresh.
+Fields clear of roads (near_line): harvest fields-roads gap, written fresh.
 Furrowed fields (farm_fields): harvest furrowed-fields, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Context tree species (tree_species, near_river): harvest tree-species, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Arced region names (arc_sweep, arc_offsets, ARC_TILTS): harvest arced-names, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
@@ -872,11 +873,43 @@ FIELDS_PER = {"city": 7, "town": 5, "village": 3}  # furrowed fields around each
 FIELD_RING = (7.0, 18.0)  # px from the settlement, before symbol scale
 
 
-def farm_fields(rc, m, frame, st, sets):
+FIELD_TRIES = 4  # spots tried per field
+FIELD_CLEAR = 1.5  # px kept between a field's corners and a road or river line
+
+
+def seg_dist(px_, py_, a, b):
+    """Distance from a point to the segment a-b, in px."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = dx * dx + dy * dy
+    t = 0.0 if L == 0 else max(0.0, min(1.0, ((px_ - a[0]) * dx + (py_ - a[1]) * dy) / L))
+    return math.hypot(px_ - a[0] - t * dx, py_ - a[1] - t * dy)
+
+
+def line_grid(lines, cell):
+    """Segments of px polylines by coarse grid cell, for fast nearness tests."""
+    g = {}
+    for line in lines:
+        for a, b in zip(line, line[1:]):
+            for gx in range(int(min(a[0], b[0]) // cell), int(max(a[0], b[0]) // cell) + 1):
+                for gy in range(int(min(a[1], b[1]) // cell), int(max(a[1], b[1]) // cell) + 1):
+                    g.setdefault((gx, gy), []).append((a, b))
+    return g
+
+
+def near_line(g, cell, x, y, r):
+    """True when a segment in line_grid g passes within r px of (x, y)."""
+    n = int(r // cell) + 1
+    gx, gy = int(x // cell), int(y // cell)
+    return any(seg_dist(x, y, a, b) < r for i in range(gx - n, gx + n + 1) for j in range(gy - n, gy + n + 1)
+               for a, b in g.get((i, j), ()))
+
+
+def farm_fields(rc, m, frame, st, sets, lines=()):
     """Furrowed fields on open lowland around settlements, each ploughed in its own direction.
 
     Returns (svg lines, count). A field is a small seeded parallelogram with 3 to 5 furrows; it is kept only
-    where the nearest mesh cell is land, not forest, below the hill line, and clear of other fields."""
+    where the nearest mesh cell is land, not forest, below the hill line, and clear of other fields and of
+    `lines` (px polylines of roads and rivers)."""
     x0, y0, s, Hs = frame
     seed = rc["seed"]
     X, Y, H, oc, lk, bi = m["x"], m["y"], m["h"], m["ocean"], m["lake"], m["biome"]
@@ -889,21 +922,29 @@ def farm_fields(rc, m, frame, st, sets):
     forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
     cell_at = cell_finder(X, Y, x0, y0, s, sp)
 
+    lcell = max(8.0, sp)
+    lg = line_grid(lines, lcell)
     kept, o = [], ['<g class="fields" fill="none" stroke="%s" stroke-linecap="round" stroke-opacity="0.7">' % st["ink"]]
     for n, f in enumerate(sets):
         cx, cy = _to_px(f["geometry"]["coordinates"], x0, y0, s)
         for q in range(FIELDS_PER.get(f["properties"]["rank"], 3)):
-            u = n * 16 + q
-            ang = G.u01(seed, 971, u) * 2 * math.pi
-            dist = k * (FIELD_RING[0] + (FIELD_RING[1] - FIELD_RING[0]) * G.u01(seed, 972, u))
-            fx, fy = cx + math.cos(ang) * dist, cy + math.sin(ang) * dist
-            hw = k * (2.6 + 1.6 * G.u01(seed, 973, u))
-            if not (MARGIN + hw < fx < W - MARGIN - hw and MARGIN + hw < fy < Hs - MARGIN - hw):
-                continue
-            i = cell_at(fx, fy)
-            if i is None or oc[i] or lk[i] >= 0 or H[i] >= t_h or bi[i] in forest:
-                continue
-            if any((fx - a) ** 2 + (fy - b) ** 2 < (r + hw + 1.0) ** 2 for a, b, r in kept):
+            for tr in range(FIELD_TRIES):  # a blocked spot retries elsewhere on the ring
+                u = n * 16 + q if tr == 0 else 100000 + (n * 16 + q) * FIELD_TRIES + tr
+                ang = G.u01(seed, 971, u) * 2 * math.pi
+                dist = k * (FIELD_RING[0] + (FIELD_RING[1] - FIELD_RING[0]) * G.u01(seed, 972, u))
+                fx, fy = cx + math.cos(ang) * dist, cy + math.sin(ang) * dist
+                hw = k * (2.6 + 1.6 * G.u01(seed, 973, u))
+                if not (MARGIN + hw < fx < W - MARGIN - hw and MARGIN + hw < fy < Hs - MARGIN - hw):
+                    continue
+                i = cell_at(fx, fy)
+                if i is None or oc[i] or lk[i] >= 0 or H[i] >= t_h or bi[i] in forest:
+                    continue
+                if any((fx - a) ** 2 + (fy - b) ** 2 < (r + hw + 1.0) ** 2 for a, b, r in kept):
+                    continue
+                if lg and near_line(lg, lcell, fx, fy, hw * 1.32 + FIELD_CLEAR):  # corner reach of the sheared square
+                    continue
+                break
+            else:
                 continue
             kept.append((fx, fy, hw))
             rot = G.u01(seed, 974, u) * math.pi  # each field its own furrow direction
@@ -1336,7 +1377,8 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
         avoid = [_to_px(f["geometry"]["coordinates"], x0, y0, s) + (DOT[f["properties"]["rank"]] + 6,) for f in sets]
         rl = [[_to_px(c, x0, y0, s) for c in f["geometry"]["coordinates"]]
               for f in feats if f["properties"]["kind"] == "river"]
-        fl, n_fields = farm_fields(rc, m, frame, st, sets)
+        road_px = [[_to_px(c, x0, y0, s) for c in f["geometry"]["coordinates"]] for f in roads]
+        fl, n_fields = farm_fields(rc, m, frame, st, sets, lines=road_px + rl)
         o += fl  # under the relief symbols, so trees and peaks cover a field edge, never the reverse
         sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid, river_lines=rl)
         sym_counts["fields"] = n_fields
