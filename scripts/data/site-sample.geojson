@@ -1,0 +1,14 @@
+{"type": "FeatureCollection",
+ "name": "site-sample: invented lots for examples, not real property lines",
+ "features": [
+  {"type": "Feature", "properties": {"label": "Lot 1", "role": "subject"},
+   "geometry": {"type": "Polygon", "coordinates": [[[-105.2100, 39.7790], [-105.2080, 39.7790], [-105.2080, 39.7805], [-105.2100, 39.7805], [-105.2100, 39.7790]]]}},
+  {"type": "Feature", "properties": {"label": "Lot 2", "role": "subject"},
+   "geometry": {"type": "Polygon", "coordinates": [[[-105.2080, 39.7790], [-105.2060, 39.7790], [-105.2060, 39.7805], [-105.2080, 39.7805], [-105.2080, 39.7790]]]}},
+  {"type": "Feature", "properties": {"label": "Lot 3", "role": "subject"},
+   "geometry": {"type": "Polygon", "coordinates": [[[-105.2100, 39.7805], [-105.2060, 39.7805], [-105.2060, 39.7815], [-105.2085, 39.7815], [-105.2085, 39.7822], [-105.2100, 39.7822], [-105.2100, 39.7805]]]}},
+  {"type": "Feature", "properties": {"role": "context"},
+   "geometry": {"type": "Polygon", "coordinates": [[[-105.2060, 39.7790], [-105.2040, 39.7790], [-105.2040, 39.7815], [-105.2060, 39.7815], [-105.2060, 39.7790]]]}},
+  {"type": "Feature", "properties": {"role": "context"},
+   "geometry": {"type": "Polygon", "coordinates": [[[-105.2120, 39.7790], [-105.2100, 39.7790], [-105.2100, 39.7822], [-105.2120, 39.7822], [-105.2120, 39.7790]]]}}
+ ]}

@@ -6,6 +6,8 @@ Status: finished (session 46, 2026-11-17: three more books distilled and applied
 
 2026-12-06 later: 0.43.0 released (PRs #105-#109): fantasy style (worlds, regions, cities), old-school/vellum/battlemat looks, cave chambers, lava glow, swamp and road battle maps, system charts (schematic/scale/log), sector and deck redesign, planet globe and clouds, relief with Natural Earth water, frame, graticule, numpy path. Wiki Gallery rebuilt (34 maps). Open, optional: curved sea labels (label bars read x,y from text elements, needs rework first), ice symbols on arctic fantasy maps, hex battle maps still flat, city generator puts the sea far from town, sol8 cave fills half its canvas, rings on gas giants.
 
+2026-12-11: 1.1.0 in a pull request, not merged or released: `site --views all` writes the aerial, topo and aerial-with-contours sheets on one frame from one run; new [references/site-maps.md](../references/site-maps.md) (how to make site maps for land and real estate) and `scripts/data/site-sample.geojson` (invented lots). Built on a machine with no route to the tile servers, so every test uses stub tiles. Open: draw the sample with real tiles and look at it (move the invented lots if they land badly), then the wiki: a "Site maps" section on the Gallery page, a Site-Maps how-to page and a README strip row. Drafts and the checklist: [notes/2026-12-11-site-maps-wiki-draft.md](notes/2026-12-11-site-maps-wiki-draft.md). Two unit tests fail on that Linux machine for reasons that predate the change (TESTS.md T-20261211-1); rerun on Windows before the release.
+
 Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-prompt.md)
 
 ## Mark's request (2026-11-14)
