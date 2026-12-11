@@ -1041,6 +1041,22 @@ class TestRender(unittest.TestCase):
         _, plain = R.render_svg(self.world, "ink-and-parchment")
         self.assertTrue(all(not lb.get("arc") for lb in plain["labels"]))
 
+    def test_fantasy_fields_ring_settlements_with_own_furrows(self):
+        import re
+        svg, info = self.R.render_svg(self.world, "fantasy")
+        n = info["symbols"]["fields"]
+        self.assertGreater(n, 0)
+        grp = re.search(r'<g class="fields".*?</g>', svg, re.S).group(0)
+        outlines = re.findall(r'stroke-width="0.55" d="M([^Z]+) Z"', grp)
+        self.assertEqual(len(outlines), n)
+        dirs = set()
+        for d in outlines:
+            v = [float(x) for x in re.findall(r"-?[0-9.]+", d)]
+            dirs.add(round(math.degrees(math.atan2(v[3] - v[1], v[2] - v[0])) % 180 / 10))
+        self.assertGreater(len(dirs), min(4, n - 1))  # furrow directions vary field to field
+        self.assertLess(svg.index('class="fields"'), svg.index('class="relief-symbols"'))
+        self.assertNotIn('class="fields"', self.R.render_svg(self.world, "ink-and-parchment")[0])
+
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
         self.assertEqual(self.R.symbol_scale(100.0), 2.4)

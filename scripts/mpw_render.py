@@ -4,6 +4,7 @@ Standard library only. Labels are placed with collision avoidance using a shippe
 deliberately wide width table (or a TTF's hmtx table with --font). Same recipe and
 style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
+Furrowed fields (farm_fields): harvest furrowed-fields, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Context tree species (tree_species, near_river): harvest tree-species, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Arced region names (arc_sweep, arc_offsets, ARC_TILTS): harvest arced-names, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Hand tremor (tremor_def): harvest tremor-filter, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
@@ -842,6 +843,75 @@ def tree_species(h, t_hill, by_river):
     return "willow" if by_river else "broadleaf"
 
 
+FIELDS_PER = {"city": 7, "town": 5, "village": 3}  # furrowed fields around each settlement
+FIELD_RING = (7.0, 18.0)  # px from the settlement, before symbol scale
+
+
+def farm_fields(rc, m, frame, st, sets):
+    """Furrowed fields on open lowland around settlements, each ploughed in its own direction.
+
+    Returns (svg lines, count). A field is a small seeded parallelogram with 3 to 5 furrows; it is kept only
+    where the nearest mesh cell is land, not forest, below the hill line, and clear of other fields."""
+    x0, y0, s, Hs = frame
+    seed = rc["seed"]
+    X, Y, H, oc, lk, bi = m["x"], m["y"], m["h"], m["ocean"], m["lake"], m["biome"]
+    k = symbol_scale(s)
+    sp = float(m.get("sp") or 5.0) * s
+    land = sorted(h for h, o, l in zip(H, oc, lk) if not o and l < 0)
+    if not land or not sets:
+        return [], 0
+    t_h = max(land[int(len(land) * 0.72)], 350.0 / G.ELEV_LAND)
+    forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
+    grid = {}
+    for i in range(len(X)):
+        grid.setdefault((int((X[i] - x0) * s // sp), int((Y[i] - y0) * s // sp)), []).append(i)
+
+    def cell_at(px_, py_):
+        gx, gy = int(px_ // sp), int(py_ // sp)
+        best, bd = None, None
+        for a in (gx - 1, gx, gx + 1):
+            for b in (gy - 1, gy, gy + 1):
+                for i in grid.get((a, b), ()):
+                    d = ((X[i] - x0) * s - px_) ** 2 + ((Y[i] - y0) * s - py_) ** 2
+                    if bd is None or d < bd:
+                        best, bd = i, d
+        return best
+
+    kept, o = [], ['<g class="fields" fill="none" stroke="%s" stroke-linecap="round" stroke-opacity="0.7">' % st["ink"]]
+    for n, f in enumerate(sets):
+        cx, cy = _to_px(f["geometry"]["coordinates"], x0, y0, s)
+        for q in range(FIELDS_PER.get(f["properties"]["rank"], 3)):
+            u = n * 16 + q
+            ang = G.u01(seed, 971, u) * 2 * math.pi
+            dist = k * (FIELD_RING[0] + (FIELD_RING[1] - FIELD_RING[0]) * G.u01(seed, 972, u))
+            fx, fy = cx + math.cos(ang) * dist, cy + math.sin(ang) * dist
+            hw = k * (2.6 + 1.6 * G.u01(seed, 973, u))
+            if not (MARGIN + hw < fx < W - MARGIN - hw and MARGIN + hw < fy < Hs - MARGIN - hw):
+                continue
+            i = cell_at(fx, fy)
+            if i is None or oc[i] or lk[i] >= 0 or H[i] >= t_h or bi[i] in forest:
+                continue
+            if any((fx - a) ** 2 + (fy - b) ** 2 < (r + hw + 1.0) ** 2 for a, b, r in kept):
+                continue
+            kept.append((fx, fy, hw))
+            rot = G.u01(seed, 974, u) * math.pi  # each field its own furrow direction
+            ux, uy = math.cos(rot), math.sin(rot)
+            vx, vy = -uy * 0.8 + ux * 0.25, ux * 0.8 + uy * 0.25  # slight shear: a parallelogram
+            pts = [(fx + sx * hw * ux + sy * hw * vx, fy + sx * hw * uy + sy * hw * vy)
+                   for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            o.append('<path stroke-width="0.55" d="M%s Z"/>' % " L".join("%.1f %.1f" % p for p in pts))
+            nf = 3 + int(G.u01(seed, 975, u) * 3)
+            fur = []
+            for j in range(nf):
+                t = -1 + 2.0 * (j + 1) / (nf + 1)
+                ax, ay = fx - hw * ux + t * hw * vx, fy - hw * uy + t * hw * vy
+                bx, by = fx + hw * ux + t * hw * vx, fy + hw * uy + t * hw * vy
+                fur.append("M%.1f %.1fL%.1f %.1f" % (ax, ay, bx, by))
+            o.append('<path stroke-width="0.35" d="%s"/>' % "".join(fur))
+    o.append("</g>")
+    return (o if kept else []), len(kept)
+
+
 def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
     """Pictorial peaks, foothills, hill arcs and forest clumps for the fantasy style, drawn back to front.
 
@@ -1249,7 +1319,10 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
         avoid = [_to_px(f["geometry"]["coordinates"], x0, y0, s) + (DOT[f["properties"]["rank"]] + 6,) for f in sets]
         rl = [[_to_px(c, x0, y0, s) for c in f["geometry"]["coordinates"]]
               for f in feats if f["properties"]["kind"] == "river"]
+        fl, n_fields = farm_fields(rc, m, frame, st, sets)
+        o += fl  # under the relief symbols, so trees and peaks cover a field edge, never the reverse
         sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid, river_lines=rl)
+        sym_counts["fields"] = n_fields
         o += sym
     n_ground = len(o)
     tremor = ""

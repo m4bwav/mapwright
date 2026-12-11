@@ -8,6 +8,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): engraved maps hatch steep ground one way, cross the hatch on the steepest, and lay a wash over it. Written fresh.
 - files: scripts/mpw_relief.py, tests/test_relief.py, skills/mapwright/SKILL.md
 `relief --look antique` darkens 1 px lines every 6 px toward the look's ink where the (lightly smoothed) slope is in the top quarter of land, and adds the crossing direction in the top 8%, with floors of slope 0.20 and 0.45 so plains stay bare. Sea depth is clamped before the slope pass, so shores get no false rim. The shaded wash stays underneath. Sea and lakes are never hatched. Share of land on lines at 600 px: Rainier 5.1%, central Kansas 0.3%. Other looks are unchanged.
+### C-20261211-9 · 2026-12-11 · fantasy maps get furrowed fields around settlements
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): atlas farmland is a patchwork of small fields, each ploughed in its own direction. Written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
+Fantasy styles draw 7, 5 or 3 small seeded parallelogram fields around each city, town or village, 7 to 18 px out, with 3 to 5 furrows each in its own direction. A field is kept only on open lowland (land, not forest, below the hill line) and clear of other fields, and is drawn under the relief symbols. `info["symbols"]["fields"]` counts them; held-out seed 4242 draws 77. Fields may cross a road; they do not avoid roads yet.
 
 ### C-20261211-6 · 2026-12-11 · fantasy trees pick their species from context
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): pines toward the peaks, willows on river banks. Written fresh.
