@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-6 · 2026-12-11 · fantasy trees pick their species from context
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): pines toward the peaks, willows on river banks. Written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
+Forest trees above 0.8 of the hill line draw as pines; trees within 1.2 cell spacings of a river draw as willows (forest on river cells is no longer skipped); the rest stay broadleaf. `info["symbols"]` counts each. Held-out seed 4242: 12 pines, 54 willows, 800 broadleaf. Poplar avenues along roads are not built: roads are drawn after the symbols and have no tree slots yet.
+
 ### C-20261211-5 · 2026-12-11 · fantasy peaks: five outlines and solid east faces
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): atlas mountains vary their outline and darken the east face of the highest summits. Written fresh.
 - files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
