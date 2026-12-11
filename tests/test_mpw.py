@@ -1057,6 +1057,19 @@ class TestRender(unittest.TestCase):
         self.assertLess(svg.index('class="fields"'), svg.index('class="relief-symbols"'))
         self.assertNotIn('class="fields"', self.R.render_svg(self.world, "ink-and-parchment")[0])
 
+    def test_trees_stay_on_their_ground(self):
+        self.assertTrue(self.R.stray_tree(None, [0], [-1], [0.1], 0.5))
+        self.assertTrue(self.R.stray_tree(0, [1], [-1], [0.1], 0.5))
+        self.assertTrue(self.R.stray_tree(0, [0], [2], [0.1], 0.5))
+        self.assertTrue(self.R.stray_tree(0, [0], [-1], [0.6], 0.5))
+        self.assertFalse(self.R.stray_tree(0, [0], [-1], [0.1], 0.5))
+        at = self.R.cell_finder([0.0, 10.0], [0.0, 0.0], 0.0, 0.0, 1.0, 5.0)
+        self.assertEqual(at(8.0, 1.0), 1)
+        self.assertEqual(at(2.0, -1.0), 0)
+        sym = self.R.render_svg(self.world, "fantasy")[1]["symbols"]
+        self.assertGreater(sym["strays"], 0)
+        self.assertGreater(sym["trees"], 0)
+
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
         self.assertEqual(self.R.symbol_scale(100.0), 2.4)
