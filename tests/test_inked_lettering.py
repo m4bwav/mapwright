@@ -1,4 +1,6 @@
-"""Fantasy-style hand-inked lettering (per-letter dy and tilt), seeded and bounded."""
+"""Fantasy-style hand-inked lettering (per-letter dy and tilt), seeded and bounded.
+Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
+"""
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import mpw_render as R
