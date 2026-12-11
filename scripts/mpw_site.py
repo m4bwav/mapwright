@@ -299,7 +299,8 @@ def topo_raster(rows, m_per_px, lo, hi):
 # ---------- the map ----------
 
 def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=None, imagery="esri",
-             contours=None, interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None):
+             contours=None, interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None,
+             outlines=None):
     """Return (svg, info). base is 'aerial' or 'topo'; contours defaults on for topo, off for aerial."""
     if base not in ("aerial", "topo"):
         raise ValueError("--base wants aerial or topo")
@@ -491,7 +492,7 @@ def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=N
                  '<text x="%.1f" y="%.1f" text-anchor="end">%d</text></g>'
                  % (SANS, 11 * sc, ink, kx, ky - 8 * sc, info.get("contour_ft", "-"), kx, ky + kh + 14 * sc,
                     lo * FT, kx + kw, ky + kh + 14 * sc, hi * FT))
-    credit = ". ".join(credits) + ". Outlines: county parcel GIS; not a survey."
+    credit = ". ".join(credits) + ". Outlines: %s; not a survey." % (outlines or "county parcel GIS")
     o.append('<text x="%.1f" y="%.1f" font-family="%s" font-size="%.1f" fill="#ffffff" stroke="#000" '
              'stroke-width="%.1f" stroke-opacity="0.7" paint-order="stroke">%s</text>'
              % (12 * sc, H - 10 * sc, SANS, 10 * sc, 2.5 * sc, escape(credit)))
@@ -500,3 +501,59 @@ def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=N
     info.update(credit=credit, warnings=warnings, features=len(feats),
                 acres=[round(a, 2) for a in total], scale_ft=ft_bar, seconds=round(time.perf_counter() - t0, 2))
     return "\n".join(o), info
+
+
+# The three sheets a site pack usually carries, in the order they are written.
+# Each row: tag (also the file suffix), base, contours, words for the subtitle.
+VIEWS = (("aerial", "aerial", False, "aerial"),
+         ("topo", "topo", None, "topo"),
+         ("aerial-contours", "aerial", True, "aerial + contours"))
+
+
+def parse_views(spec):
+    """'all' or a comma list of view tags -> list of tags, in the order given, no repeats."""
+    known = [v[0] for v in VIEWS]
+    if spec is None or spec.strip().lower() == "all":
+        return list(known)
+    out = []
+    for tag in (t.strip().lower() for t in spec.split(",")):
+        if not tag:
+            continue
+        if tag not in known:
+            raise ValueError("--views wants all, or a comma list of %s" % ", ".join(known))
+        if tag not in out:
+            out.append(tag)
+    if not out:
+        raise ValueError("--views wants all, or a comma list of %s" % ", ".join(known))
+    return out
+
+
+def view_path(out, tag):
+    """out/lots.png + aerial-contours -> out/lots-aerial-contours.png."""
+    stem, ext = os.path.splitext(out)
+    return "%s-%s%s" % (stem, tag, ext)
+
+
+def site_views(feats, views=None, bbox=None, width=1600, title=None, subtitle=None, imagery="esri",
+               interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None, outlines=None):
+    """Draw several views of one site on one frame. Return [(tag, svg, info), ...].
+
+    Every view shares the bounding box, so the sheets overlay each other exactly. With a title,
+    each sheet's subtitle ends in the view's name, so a loose print still says what it is."""
+    tags = parse_views(None) if views is None else list(views)
+    rows = dict((v[0], v) for v in VIEWS)
+    for tag in tags:
+        if tag not in rows:
+            raise ValueError("unknown view %r" % (tag,))
+    box = list(bbox) if bbox else list(feats_bbox(feats))
+    out = []
+    for tag in tags:
+        _, base, contours, words = rows[tag]
+        sub = None
+        if title:
+            sub = (subtitle + "  |  " if subtitle else "") + words
+        svg, info = site_svg(feats, box, base, width, title, sub, imagery, contours, interval_ft,
+                             cache, fetch, img_fetch, outlines)
+        info["view"] = tag
+        out.append((tag, svg, info))
+    return out

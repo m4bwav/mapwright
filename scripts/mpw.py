@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1950,22 +1950,51 @@ def _need_recipe(d):
 
 def cmd_site(a):
     import mpw_site as ST
-    try:
-        feats = ST.read_geojson(a.geojson)
-        bbox = [float(v) for v in a.bbox.split(",")] if a.bbox else None
-        svg, info = ST.site_svg(feats, bbox, a.base, a.width, a.title, a.subtitle, a.imagery,
-                                a.contours, a.interval, a.cache)
-        _render().write_out(svg, a.out)
-    except (ValueError, RuntimeError, OSError, KeyError) as e:
-        die(str(e))
-    if a.json:
-        print(json.dumps(info, indent=1))
-    else:
-        print("wrote %s: %s, %d x %d px, %.2f m/px, %d outlines" % (a.out, info["base"], info["width"],
+
+    def say(out, info):
+        print("wrote %s: %s, %d x %d px, %.2f m/px, %d outlines" % (out, info["base"], info["width"],
               info["height"], info["metres_per_px"], info["features"]))
         if "elev_min_ft" in info:
             print("elevation %.0f-%.0f ft, contours every %s ft" % (info["elev_min_ft"], info["elev_max_ft"],
                   info.get("contour_ft", "-")))
+
+    try:
+        tags = ST.parse_views(a.views) if a.views else None
+        if tags and (a.base or a.contours is not None):
+            raise ValueError("--views picks the base and the contours for each sheet; leave out --base and --contours")
+        feats = ST.read_geojson(a.geojson)
+        bbox = [float(v) for v in a.bbox.split(",")] if a.bbox else None
+        if tags:
+            done = []
+            for tag, svg, info in ST.site_views(feats, tags, bbox, a.width, a.title, a.subtitle, a.imagery,
+                                                a.interval, a.cache, outlines=a.outlines):
+                info["out"] = ST.view_path(a.out, tag)
+                _render().write_out(svg, info["out"])
+                done.append(info)
+        else:
+            svg, info = ST.site_svg(feats, bbox, a.base or "aerial", a.width, a.title, a.subtitle, a.imagery,
+                                    a.contours, a.interval, a.cache, outlines=a.outlines)
+            _render().write_out(svg, a.out)
+    except (ValueError, RuntimeError, OSError, KeyError) as e:
+        die(str(e))
+    if tags:
+        if a.json:
+            print(json.dumps({"views": done}, indent=1))
+            return
+        seen = []
+        for info in done:
+            say(info["out"], info)
+            for w in info["warnings"]:
+                if w not in seen:
+                    seen.append(w)
+        print("credit: " + "; ".join(dict.fromkeys(i["credit"] for i in done)))
+        for w in seen:
+            print("warning: " + w)
+        return
+    if a.json:
+        print(json.dumps(info, indent=1))
+    else:
+        say(a.out, info)
         print("credit: " + info["credit"])
         for w in info["warnings"]:
             print("warning: " + w)
@@ -2709,14 +2738,19 @@ def build_parser():
     s.set_defaults(fn=cmd_relief)
 
     s = sub.add_parser("site", help="site map: parcels or other GeoJSON polygons outlined over an aerial photo "
-                       "(--base aerial) or a topographic sheet with contours and elevation key (--base topo)")
+                       "(--base aerial) or a topographic sheet with contours and elevation key (--base topo); "
+                       "--views all writes the aerial, topo and aerial-with-contours sheets in one run")
     s.add_argument("--geojson", required=True, help="Polygon/MultiPolygon features; properties label, role, color")
-    s.add_argument("-o", "--out", required=True)
-    s.add_argument("--base", default="aerial", choices=["aerial", "topo"])
+    s.add_argument("-o", "--out", required=True, help="with --views, the name each sheet's tag is added to: "
+                   "lots.png gives lots-aerial.png, lots-topo.png, lots-aerial-contours.png")
+    s.add_argument("--base", choices=["aerial", "topo"], help="one sheet: aerial (default) or topo")
+    s.add_argument("--views", help="several sheets on one frame from one run: all, or a comma list of "
+                   "aerial, topo, aerial-contours")
     s.add_argument("--imagery", default="esri", choices=["esri", "usgs"], help="aerial source (default esri)")
     s.add_argument("--contours", action=argparse.BooleanOptionalAction, default=None,
                    help="contour lines (default on for topo, off for aerial)")
     s.add_argument("--interval", type=float, help="contour interval in feet (default picked from the relief)")
+    s.add_argument("--outlines", help='where the outlines came from, for the credit line (default "county parcel GIS")')
     s.add_argument("--bbox", help="W,S,E,N (default: the polygons plus a margin)")
     s.add_argument("--title")
     s.add_argument("--subtitle")

@@ -12,6 +12,18 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261211-2 · 2026-12-11 · unittest (python -m unittest discover -s tests) after `site --outlines` · Windows · 492 passed, 2 skipped of 494
+- Before `--outlines`, same machine: 491 passed, 2 skipped of 493. The two Linux failures in T-20261211-1 (font width, PNG byte identity) pass here.
+- New: test_outlines_credit (default credit unchanged; `outlines="invented lots"` replaces the source in the info and the SVG).
+- Real tiles: the sample drawn with `--views all --imagery usgs` (USGS imagery, Terrain Tiles elevation). 6189-6449 ft, contours every 20 ft; lots on open grass with a wooded draw through Lot 1 and Lot 2. The sample did not move. Also drawn: assemblage, neighbourhood (3x frame) and setting (relief, 10 mi). Weak: on the assemblage, a shared edge shows only the colour drawn last, so Lot 1's yellow outline shows on one side; the fills still tell the lots apart.
+- led to: C-20261211-1
+
+### T-20261211-1 · 2026-12-11 · unittest (python -m unittest discover -s tests) after `site --views` · Linux, Python 3.13, no Chrome · 487 passed, 4 skipped, 2 failed of 493
+- Before the change, same machine: 481 passed, 4 skipped, 2 failed of 487. The same two fail before and after and neither touches `site`: test_width_table_is_wide_enough (DejaVu Serif "b" measures 0.6401 em against 0.64 in the width table, a font on this machine) and test_070_recipes_still_pass (bar 12, map.png differs between two runs of one seed on this machine). Not yet rerun on Windows, where both passed at 1.0.0.
+- New in tests/test_site.py (6): three views share one bbox and one pixel size; topo and aerial-contours pick the same contour interval; each view's SVG equals the single-sheet SVG on the same box, byte for byte; `--views` parsing and file names; the command writes lots-aerial, lots-topo and lots-aerial-contours and lists them in `--json`; `--views` with `--base`, `--contours` or an unknown name exits non-zero and writes nothing; the sample lots read as three subject and two context outlines. All offline, stub tiles only.
+- Not tested here: real tiles. This machine cannot reach the imagery or elevation servers, so no sheet was drawn from real data in this run.
+- led to: C-20261211-1
+
 ### T-20261117-2 · 2026-11-17 · unittest (python -m unittest discover -s tests) after books round 20 · Windows · 318 passed, 2 skipped
 - Before: 307 passed, 2 skipped. New tests/test_books_r20.py (11): gloss bar passes, fails on a dropped gloss and on a flipped site word; custom pattern gets no root; current arrows all at sea, none for model 1; grid refs and gazetteer CSV; player copy has no secret floor, marks or failing bars; hazard tiers, avoidance and default byte-identity; OSM boundary notes.
 - Real material: seed 7 worlds in six styles: 263 of 486 settlements carry a site word (coast 143, river mouth 78, ford 42, hill 0), 0 mismatched. Seed 7 world: 15 warm and 13 cold arrows, all at sea by eye. Cyclic dungeons seeds 1-8 with 4 branches: secret-only floor on 8 of 8 (15 to 76 squares). Sectors seeds 1-10 with 6 zones: 22 routes dropped, 21 kept tagged, graph connected on all.

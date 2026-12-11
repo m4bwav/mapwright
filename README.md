@@ -34,7 +34,7 @@ Real places (top) and invented worlds (bottom), each made by one `mpw.py` comman
 | An invented world | `gen world`, then `zoom` into a region | Coasts, rivers, climate, towns, roads and names, drawn in atlas, fantasy, parchment and other looks |
 | A tabletop map | `gen dungeon`, `gen city`, `gen battle`, `gen hexcrawl` | Gridded maps for Foundry and other virtual tabletops, or Tiled, plus a player copy |
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
-| A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos, star charts |
+| A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures |
 | Open map data | `find`, `fetch` | Sources with their licence and a credit line |
 | The map in another tool | `export` | Unity, Unreal, Godot, Roblox, Tiled, Universal VTT, 3D print, print PDF |
@@ -53,6 +53,27 @@ python scripts/mpw.py check isles.map
 
 The same seed always gives the same map, so you can share a seed instead of a file.
 
+## Site maps for land and real estate
+
+`site` draws the lots you give it, as GeoJSON, over an aerial photo, over a topographic sheet, or over the photo with contour lines. One run makes all three on the same frame:
+
+```
+python scripts/mpw.py site --geojson scripts/data/site-sample.geojson -o pack/lots.png --views all --title "Example site"
+```
+
+| Sheet | File | Shows |
+|---|---|---|
+| Aerial | `lots-aerial.png` | What is on the ground now |
+| Topo | `lots-topo.png` | Elevation tint, hillshade, contours in feet, elevation key |
+| Aerial with contours | `lots-aerial-contours.png` | Slope read against what is on the ground |
+
+The sample file holds invented lots, not real property lines. The same command also makes assemblage maps (a colour per lot) and neighbourhood maps (a wider frame with the neighbours in thin lines). [How to make site maps](references/site-maps.md) covers the GeoJSON, the options and what to check before you send one. Outlines and contours are approximate and never a survey.
+
+## What's new in 1.1.0
+
+- **Three site sheets from one run.** `site --views all` writes the aerial, topo and aerial-with-contours sheets on one frame, named after the `-o` file. A single sheet works as before.
+- **A how-to for site maps** in [references/site-maps.md](references/site-maps.md), and a sample file of invented lots.
+
 ## What's new in 1.0.0
 
 1.0.0 is the first stable release. It adds no new commands; it marks the command line, the recipe folders and the proof bars as settled, so maps you make now keep regenerating the same way.
@@ -68,7 +89,7 @@ Full history: [CHANGELOG.md](CHANGELOG.md) and the [GitHub releases](https://git
 <details>
 <summary>The full feature list, with the version that added each</summary>
 
-- **Site maps** (0.44.0): `site` outlines parcels or any GeoJSON polygons over an aerial photo (Esri or USGS) or a topo sheet with contours, foot labels and an elevation key.
+- **Site maps** (0.44.0): `site` outlines parcels or any GeoJSON polygons over an aerial photo (Esri or USGS) or a topo sheet with contours, foot labels and an elevation key. Since 1.1.0 `--views all` writes the aerial, topo and aerial-with-contours sheets on one frame from one run.
 - **Inspect** a map file: GeoJSON, GPX, KML and KMZ, shapefiles, dBASE, PNG heightmaps with world files, GeoPackage and MBTiles. Feature counts, extent, properties and the CRS when the file states one.
 - **Convert** between GeoJSON, GPX and KML, and read shapefiles into GeoJSON. Ring order is fixed on the way (shapefiles clockwise, GeoJSON counter-clockwise).
 - **Measure** geodesic distance and bearing on the WGS84, GRS80 or Clarke 1866 ellipsoid, polygon area on the ellipsoid, and map scale conversions.
