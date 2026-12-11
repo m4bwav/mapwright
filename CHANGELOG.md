@@ -4,6 +4,10 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-11 · 2026-12-11 · fantasy fields keep clear of roads and rivers
+- because: harvest gap left by furrowed-fields (#123): fields were placed without looking at roads, so some crossed them.
+- files: scripts/mpw_render.py, tests/test_mpw.py
+A field is now kept only when no road or river line passes within its corner reach plus 1.5 px. A blocked field tries up to 4 spots on its ring. Fields crossing a road or river at 3000 cells, before and after: seed 31 8 of 29 to 0 of 43, seed 7 33 of 108 to 0 of 125, held-out seed 44 9 of 53 to 0 of 86.
 ### C-20261211-10 · 2026-12-11 · fantasy trees stay on their forest ground
 - because: harvest gap left by tree-species (#120): tree glyphs jitter up to 0.6 cell spacing off their source cell, so some landed on hills or in water.
 - files: scripts/mpw_render.py, tests/test_mpw.py

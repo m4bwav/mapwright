@@ -1069,6 +1069,28 @@ class TestRender(unittest.TestCase):
         sym = self.R.render_svg(self.world, "fantasy")[1]["symbols"]
         self.assertGreater(sym["strays"], 0)
         self.assertGreater(sym["trees"], 0)
+    def test_fields_keep_clear_of_roads(self):
+        import re
+        self.assertAlmostEqual(self.R.seg_dist(5.0, 3.0, (0.0, 0.0), (10.0, 0.0)), 3.0)
+        self.assertAlmostEqual(self.R.seg_dist(13.0, 4.0, (0.0, 0.0), (10.0, 0.0)), 5.0)
+        g = self.R.line_grid([[(0.0, 0.0), (40.0, 0.0)]], 8.0)
+        self.assertTrue(self.R.near_line(g, 8.0, 20.0, 2.0, 3.0))
+        self.assertFalse(self.R.near_line(g, 8.0, 20.0, 9.0, 3.0))
+        svg = self.R.render_svg(self.world, "fantasy")[0]
+        roads = re.search(r'<g class="roads"[^>]*>(.*?)</g>', svg, re.S)
+        fields = re.search(r'<g class="fields"[^>]*>(.*?)</g>', svg, re.S)
+        if not (roads and fields):
+            self.skipTest("no roads or fields on this world")
+        num = r"-?[0-9]+(?:[.][0-9]+)?"
+        segs = []
+        for d in re.findall(r'd="([^"]+)"', roads.group(1)):
+            v = list(map(float, re.findall(num, d)))
+            p = list(zip(v[::2], v[1::2]))
+            segs += list(zip(p, p[1:]))
+        for d in re.findall(r'stroke-width="0.55" d="([^"]+)"', fields.group(1)):
+            v = list(map(float, re.findall(num, d)))
+            for x, y in zip(v[::2], v[1::2]):
+                self.assertTrue(all(self.R.seg_dist(x, y, a, b) > 0.5 for a, b in segs))
 
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
