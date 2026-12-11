@@ -4,6 +4,10 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-12 · 2026-12-11 · fantasy roads leave towns between poplar avenues
+- because: harvest gap left by tree-species (#120): the lord-of-the-maps idea of context trees included poplars lining roads, which was not built. Idea only, written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py
+Roads leaving a town or city get a narrow poplar on each side every 5.5 px for 34 px (before symbol scale). A poplar is kept only on open land below the hill line, clear of the dot, fields, rivers and other poplars. Counts at 3000 cells: seed 31 171, seed 7 518. Other styles draw none.
 ### C-20261211-11 · 2026-12-11 · fantasy fields keep clear of roads and rivers
 - because: harvest gap left by furrowed-fields (#123): fields were placed without looking at roads, so some crossed them.
 - files: scripts/mpw_render.py, tests/test_mpw.py
