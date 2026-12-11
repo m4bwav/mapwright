@@ -1011,6 +1011,19 @@ class TestRender(unittest.TestCase):
         self.assertIn("0.50", ops)
         self.assertIn("0.13", ops)
 
+    def test_trees_pick_species_by_context(self):
+        self.assertEqual(self.R.tree_species(0.9, 1.0, True), "pine")
+        self.assertEqual(self.R.tree_species(0.3, 1.0, True), "willow")
+        self.assertEqual(self.R.tree_species(0.3, 1.0, False), "broadleaf")
+        g = {(1, 1): [(15.0, 15.0)]}
+        self.assertTrue(self.R.near_river(g, 18.0, 15.0, 10.0, 5.0))
+        self.assertFalse(self.R.near_river(g, 40.0, 15.0, 10.0, 5.0))
+        svg, info = self.R.render_svg(self.world, "fantasy")
+        sym = info["symbols"]
+        self.assertEqual(sym["pine"] + sym["willow"] + sym["broadleaf"], sym["trees"])
+        self.assertEqual(svg.count('class="pine"'), sym["pine"])
+        self.assertEqual(svg.count('class="willow"'), sym["willow"])
+
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
         self.assertEqual(self.R.symbol_scale(100.0), 2.4)
