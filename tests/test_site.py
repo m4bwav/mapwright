@@ -71,6 +71,15 @@ class SiteTests(unittest.TestCase):
         self.assertIn("Elevation, ft", svg)
         self.assertLess(info["elev_min_ft"], info["elev_max_ft"])
 
+    def test_outlines_credit(self):
+        feats = ST.read_geojson(self.gj)
+        _, info = ST.site_svg(feats, base="topo", width=300, cache=self.tmp, fetch=terrarium_tile)
+        self.assertIn("Outlines: county parcel GIS; not a survey.", info["credit"])
+        got = ST.site_views(feats, ["topo"], width=300, cache=self.tmp, fetch=terrarium_tile,
+                            outlines="invented lots")
+        self.assertIn("Outlines: invented lots; not a survey.", got[0][2]["credit"])
+        self.assertNotIn("county parcel", got[0][1])
+
     def test_views_share_one_frame(self):
         feats = ST.read_geojson(self.gj)
         got = ST.site_views(feats, width=600, title="T", subtitle="12 ac", cache=self.tmp,

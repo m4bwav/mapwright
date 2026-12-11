@@ -53,7 +53,7 @@ One sheet at a time works as before: `MPW site --geojson lots.geojson -o lots.pn
 - **Credits.** Every sheet prints its sources along the bottom edge. Keep them on the page.
 - **Imagery terms.** The default photo is Esri World Imagery, sharp down to lot scale. Read Esri's terms before a commercial print run. `--imagery usgs` uses public-domain USGS imagery, which stops at zoom 16 (about 2 m per pixel) and looks soft on a small lot; the command says so when it happens.
 - **Elevation.** Contours come from Terrain Tiles at zoom 15 (USGS 3DEP in the United States). They show the lie of the land. They are approximate and never a survey; a design needs a surveyor's topo.
-- **Outlines.** A parcel layer is a tax map, not a boundary survey. The sheet says "not a survey" in its credit line; do not crop that off.
+- **Outlines.** A parcel layer is a tax map, not a boundary survey. The sheet says "not a survey" in its credit line; do not crop that off. `--outlines "city GIS, 2026"` names the source of your outlines in that line; the default is "county parcel GIS".
 - **Acres.** `--json` lists the acres inside each outline. Compare them with the record before you print a number.
 - **Outside the United States** the aerial default still works; elevation detail depends on what Terrain Tiles holds for the place.
 

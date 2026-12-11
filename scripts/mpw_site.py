@@ -299,7 +299,8 @@ def topo_raster(rows, m_per_px, lo, hi):
 # ---------- the map ----------
 
 def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=None, imagery="esri",
-             contours=None, interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None):
+             contours=None, interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None,
+             outlines=None):
     """Return (svg, info). base is 'aerial' or 'topo'; contours defaults on for topo, off for aerial."""
     if base not in ("aerial", "topo"):
         raise ValueError("--base wants aerial or topo")
@@ -491,7 +492,7 @@ def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=N
                  '<text x="%.1f" y="%.1f" text-anchor="end">%d</text></g>'
                  % (SANS, 11 * sc, ink, kx, ky - 8 * sc, info.get("contour_ft", "-"), kx, ky + kh + 14 * sc,
                     lo * FT, kx + kw, ky + kh + 14 * sc, hi * FT))
-    credit = ". ".join(credits) + ". Outlines: county parcel GIS; not a survey."
+    credit = ". ".join(credits) + ". Outlines: %s; not a survey." % (outlines or "county parcel GIS")
     o.append('<text x="%.1f" y="%.1f" font-family="%s" font-size="%.1f" fill="#ffffff" stroke="#000" '
              'stroke-width="%.1f" stroke-opacity="0.7" paint-order="stroke">%s</text>'
              % (12 * sc, H - 10 * sc, SANS, 10 * sc, 2.5 * sc, escape(credit)))
@@ -534,7 +535,7 @@ def view_path(out, tag):
 
 
 def site_views(feats, views=None, bbox=None, width=1600, title=None, subtitle=None, imagery="esri",
-               interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None):
+               interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None, outlines=None):
     """Draw several views of one site on one frame. Return [(tag, svg, info), ...].
 
     Every view shares the bounding box, so the sheets overlay each other exactly. With a title,
@@ -552,7 +553,7 @@ def site_views(feats, views=None, bbox=None, width=1600, title=None, subtitle=No
         if title:
             sub = (subtitle + "  |  " if subtitle else "") + words
         svg, info = site_svg(feats, box, base, width, title, sub, imagery, contours, interval_ft,
-                             cache, fetch, img_fetch)
+                             cache, fetch, img_fetch, outlines)
         info["view"] = tag
         out.append((tag, svg, info))
     return out

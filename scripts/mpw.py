@@ -1967,13 +1967,13 @@ def cmd_site(a):
         if tags:
             done = []
             for tag, svg, info in ST.site_views(feats, tags, bbox, a.width, a.title, a.subtitle, a.imagery,
-                                                a.interval, a.cache):
+                                                a.interval, a.cache, outlines=a.outlines):
                 info["out"] = ST.view_path(a.out, tag)
                 _render().write_out(svg, info["out"])
                 done.append(info)
         else:
             svg, info = ST.site_svg(feats, bbox, a.base or "aerial", a.width, a.title, a.subtitle, a.imagery,
-                                    a.contours, a.interval, a.cache)
+                                    a.contours, a.interval, a.cache, outlines=a.outlines)
             _render().write_out(svg, a.out)
     except (ValueError, RuntimeError, OSError, KeyError) as e:
         die(str(e))
@@ -2750,6 +2750,7 @@ def build_parser():
     s.add_argument("--contours", action=argparse.BooleanOptionalAction, default=None,
                    help="contour lines (default on for topo, off for aerial)")
     s.add_argument("--interval", type=float, help="contour interval in feet (default picked from the relief)")
+    s.add_argument("--outlines", help='where the outlines came from, for the credit line (default "county parcel GIS")')
     s.add_argument("--bbox", help="W,S,E,N (default: the polygons plus a margin)")
     s.add_argument("--title")
     s.add_argument("--subtitle")
