@@ -1023,6 +1023,23 @@ class TestRender(unittest.TestCase):
         self.assertEqual(sym["pine"] + sym["willow"] + sym["broadleaf"], sym["trees"])
         self.assertEqual(svg.count('class="pine"'), sym["pine"])
         self.assertEqual(svg.count('class="willow"'), sym["willow"])
+    def test_region_names_arc_and_tilt_within_limits(self):
+        R = self.R
+        dys, rots, sag = R.arc_offsets("BELISA", 20, 40.0, 4.0)
+        self.assertAlmostEqual(rots[0], -rots[-1], places=6)  # symmetric bow
+        self.assertLess(max(abs(v) for v in rots), 20.0 + 1e-9)
+        self.assertLessEqual(max(dys), sag + 1e-9)
+        self.assertEqual(R.arc_sweep("A VERY LONG REGION NAME INDEED", 20, 4.0), R.ARC_MAX)
+        self.assertEqual(R.arc_offsets("X", 20, 0.0)[2], 0.0)
+        _, info = R.render_svg(self.world, "fantasy")
+        regions = [lb for lb in info["labels"] if lb["kind"] in ("land", "range")]
+        self.assertTrue(regions)
+        for lb in regions:
+            self.assertGreater(lb["arc"], 0)
+            self.assertLessEqual(lb["arc"], R.ARC_MAX)
+            self.assertLessEqual(abs(lb["angle"]), R.TILT_MAX)
+        _, plain = R.render_svg(self.world, "ink-and-parchment")
+        self.assertTrue(all(not lb.get("arc") for lb in plain["labels"]))
 
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)

@@ -5,6 +5,7 @@ deliberately wide width table (or a TTF's hmtx table with --font). Same recipe a
 style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
 Context tree species (tree_species, near_river): harvest tree-species, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
+Arced region names (arc_sweep, arc_offsets, ARC_TILTS): harvest arced-names, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Hand tremor (tremor_def): harvest tremor-filter, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Red title initial (INITIAL_K, INITIAL_RED): harvest red-initial, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Peak shapes and solid east faces (peak_shape, peak_sides): harvest east-face-peaks, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
@@ -486,7 +487,36 @@ def _river_spots(pts, need, maxdev=3.5):
     return [(pts[i], pts[j]) for _, i, j in out]
 
 
-def _inked_attrs(seed, text, size):
+ARC_MAX, TILT_MAX = 60.0, 45.0  # region names: arc sweep and tilt limits in degrees
+ARC_TILTS = (0.0, -15.0, 15.0, -30.0, 30.0, -45.0, 45.0)
+
+
+def arc_sweep(text, size, ls=0.0, mono=False, metrics=None):
+    """Arc sweep in degrees for a spaced region name: grows with its length, never past ARC_MAX."""
+    w = text_width(text, size, ls, mono, metrics)
+    return min(ARC_MAX, 3.0 * w / size)
+
+
+def arc_offsets(text, size, sweep, ls=0.0, mono=False, metrics=None):
+    """Per-letter (y drop, rotation) that bend a middle-anchored line onto a circular arc of `sweep` degrees.
+
+    The middle stays on the baseline, the ends drop, so the name bows up like a ridge. Returns (dys, rots, sag):
+    absolute drops in px, rotations in degrees, and the sagitta (largest drop)."""
+    w = text_width(text, size, ls, mono, metrics)
+    if sweep <= 0 or w <= 0 or not text:
+        return [0.0] * len(text), [0.0] * len(text), 0.0
+    R = w / math.radians(sweep)
+    dys, rots, u = [], [], -w / 2.0
+    for ch in text:
+        cw = text_width(ch, size, 0.0, mono, metrics)
+        th = (u + cw / 2.0) / R
+        dys.append(R * (1.0 - math.cos(th)))
+        rots.append(math.degrees(th))
+        u += cw + ls
+    return dys, rots, R * (1.0 - math.cos(math.radians(sweep) / 2.0))
+
+
+def _inked_attrs(seed, text, size, arc=None):
     """Hand-inked lettering for the fantasy style: each letter sits a little off the baseline and leans a little.
     Technique from 'Making a fantasy map like a 16th-century atlas' (Sprite Fusion blog, 2026), written fresh.
     Seeded by map seed and text, so the same map gives the same SVG. Shifts stay inside the label halo pad:
@@ -496,12 +526,14 @@ def _inked_attrs(seed, text, size):
     h = int(hashlib.sha1(("%d|%s" % (seed, text)).encode("utf-8")).hexdigest()[:12], 16)
     rng = random.Random(h)
     amp = 0.04 * size
-    pos, dys, rots = 0.0, [], []
-    for _ in text:
+    ady, arot = arc if arc else ([0.0] * len(text), [0.0] * len(text))
+    pos, prev, dys, rots = 0.0, 0.0, [], []
+    for j, _ in enumerate(text):
         nxt = max(-amp, min(amp, pos + rng.uniform(-0.6, 0.6) * amp))
-        dys.append("%.2f" % (nxt - pos))
-        pos = nxt
-        rots.append("%.1f" % rng.uniform(-3.0, 3.0))
+        y = nxt + ady[j]
+        dys.append("%.2f" % (y - prev))
+        pos, prev = nxt, y
+        rots.append("%.1f" % (rng.uniform(-3.0, 3.0) + arot[j]))
     return ['dy="%s"' % " ".join(dys), 'rotate="%s"' % " ".join(rots)]
 
 
@@ -545,10 +577,15 @@ def place_labels(features, frame, st, reserved=(), metrics=None):
                 return False
         return True
 
+    arced = bool(st.get("fantasy"))
     for _, _, name, kind, p, r in cands:
         size, ls, upper, italic, _ = LABEL_SPEC[kind]
         text = name.upper() if upper else name
         opts = []
+        sweep = sag = 0.0
+        if arced and kind in ("land", "range"):
+            sweep = arc_sweep(text, size, ls, mono, metrics)
+            sag = arc_offsets(text, size, sweep, ls, mono, metrics)[2]
         if kind in DOT:
             g = r + 2.5
             cy = size * (ASC - DESC) / 2
@@ -577,13 +614,15 @@ def place_labels(features, frame, st, reserved=(), metrics=None):
                              for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1),
                                             (0, -2), (0, 2))]
             opts = [(o[0], o[1], "middle", 0) for o in opts]
+            if sweep:  # arced names try tilts at the anchor point first, the straight shifts after
+                opts = [(opts[0][0], opts[0][1], "middle", t) for t in ARC_TILTS] + opts[1:]
         for x, y, anchor, ang in opts:
             x, y = round(x, 1), round(y, 1)
-            box = text_box(x, y, size, text, anchor, ang, ls, pad, mono, metrics)
+            box = text_box(x, y, size, text, anchor, ang, ls, pad + sag, mono, metrics)
             if free(box):
                 obstacles.append(box)
                 placed.append(dict(text=text, x=x, y=y, size=size, anchor=anchor, angle=ang, ls=ls, italic=italic,
-                                   box=box, kind=kind))
+                                   box=box, kind=kind, arc=round(sweep, 1)))
                 break
         else:
             dropped.append(dict(text=text, kind=kind))
@@ -1295,7 +1334,11 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
         if lb["angle"]:
             attrs.append('transform="rotate(%g %.1f %.1f)"' % (lb["angle"], lb["x"], lb["y"]))
         if fan:
-            attrs.extend(_inked_attrs(rc["seed"], lb["text"], lb["size"]))
+            arc = None
+            if lb.get("arc"):
+                a = arc_offsets(lb["text"], lb["size"], lb["arc"], lb["ls"], st.get("mono"), metrics)
+                arc = a[:2]
+            attrs.extend(_inked_attrs(rc["seed"], lb["text"], lb["size"], arc))
         o.append("<text %s>%s</text>" % (" ".join(attrs), escape(lb["text"])))
     o.append("</g>")
     if fan:

@@ -8,6 +8,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): pines toward the peaks, willows on river banks. Written fresh.
 - files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
 Forest trees above 0.8 of the hill line draw as pines; trees within 1.2 cell spacings of a drawn river line draw as willows (forest on river cells is no longer skipped); the rest stay broadleaf. `info["symbols"]` counts each. Held-out seed 4242: 12 pines, 44 willows, 810 broadleaf. Poplar avenues along roads are not built: roads are drawn after the symbols and have no tree slots yet.
+### C-20261211-7 · 2026-12-11 · fantasy region names bow on an arc
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): atlas region names are spaced capitals set on a gentle arc, tilted when needed. Written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
+In fantasy styles, land and range names bend onto a circular arc (sweep 3 degrees per em of width, at most 60) through the per-letter dy and rotate the inked lettering already writes, and may tilt by 15, 30 or 45 degrees before the placer tries other spots. Their collision box grows by the arc's sagitta. Held-out seed 4242: 52 labels placed against 53 before. Fitting the arc to a river or ridge and choosing the tilt by fewest crossings are not built.
 
 ### C-20261211-5 · 2026-12-11 · fantasy peaks: five outlines and solid east faces
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): atlas mountains vary their outline and darken the east face of the highest summits. Written fresh.
