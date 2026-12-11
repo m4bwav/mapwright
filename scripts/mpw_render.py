@@ -6,6 +6,7 @@ style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
 Stray trees (stray_tree): harvest tree-jitter gap, written fresh.
 Fields clear of roads (near_line): harvest fields-roads gap, written fresh.
+Poplar avenues (poplar_avenues): harvest tree-species gap, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Furrowed fields (farm_fields): harvest furrowed-fields, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Context tree species (tree_species, near_river): harvest tree-species, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Arced region names (arc_sweep, arc_offsets, ARC_TILTS): harvest arced-names, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
@@ -904,7 +905,7 @@ def near_line(g, cell, x, y, r):
                for a, b in g.get((i, j), ()))
 
 
-def farm_fields(rc, m, frame, st, sets, lines=()):
+def farm_fields(rc, m, frame, st, sets, lines=(), kept_out=None):
     """Furrowed fields on open lowland around settlements, each ploughed in its own direction.
 
     Returns (svg lines, count). A field is a small seeded parallelogram with 3 to 5 furrows; it is kept only
@@ -962,7 +963,76 @@ def farm_fields(rc, m, frame, st, sets, lines=()):
                 fur.append("M%.1f %.1fL%.1f %.1f" % (ax, ay, bx, by))
             o.append('<path stroke-width="0.35" d="%s"/>' % "".join(fur))
     o.append("</g>")
+    if kept_out is not None:
+        kept_out.extend(kept)
     return (o if kept else []), len(kept)
+
+
+POPLAR_REACH, POPLAR_STEP, POPLAR_OFF = 34.0, 5.5, 2.6  # px before symbol scale: avenue length, spacing, offset
+
+
+def poplar_avenues(rc, m, frame, st, sets, road_px, fields=(), lines=()):
+    """Rows of tall narrow poplars on both sides of each road as it leaves a settlement.
+
+    Returns (svg lines, count). A poplar sits POPLAR_OFF off the road, every POPLAR_STEP along it, up to
+    POPLAR_REACH from the settlement; it is kept only on open land below the hill line, clear of the
+    settlement dot, of fields, of other drawn lines and of other poplars."""
+    x0, y0, s, Hs = frame
+    X, Y, H, oc, lk = m["x"], m["y"], m["h"], m["ocean"], m["lake"]
+    k = symbol_scale(s)
+    sp = float(m.get("sp") or 5.0) * s
+    land = sorted(h for h, o_, l in zip(H, oc, lk) if not o_ and l < 0)
+    if not land or not sets or not road_px:
+        return [], 0
+    t_h = max(land[int(len(land) * 0.72)], 350.0 / G.ELEV_LAND)
+    cell_at = cell_finder(X, Y, x0, y0, s, sp)
+    lcell = max(8.0, sp)
+    lg = line_grid(list(road_px) + list(lines), lcell)
+    towns = [(_to_px(f["geometry"]["coordinates"], x0, y0, s), DOT[f["properties"]["rank"]]) for f in sets
+             if f["properties"]["rank"] in ("city", "town")]
+    reach, step, off = POPLAR_REACH * k, POPLAR_STEP * k, POPLAR_OFF * k
+    trees = []
+    for (cx, cy), r in towns:
+        for line in road_px:
+            for a, b in zip(line, line[1:]):
+                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                if L < 1e-6:
+                    continue
+                ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                for q in range(int(L // step) + 1):
+                    px_, py_ = a[0] + ux * q * step, a[1] + uy * q * step
+                    d = math.hypot(px_ - cx, py_ - cy)
+                    if not (r + 5.0 < d < reach):
+                        continue
+                    for side in (-1, 1):
+                        tx, ty = px_ - uy * off * side, py_ + ux * off * side
+                        trees.append((tx, ty))
+    kept = []
+    for tx, ty in trees:
+        if not (MARGIN < tx < W - MARGIN and MARGIN + 6 < ty < Hs - MARGIN):
+            continue
+        if any((tx - a) ** 2 + (ty - b) ** 2 < (rr + 2.0) ** 2 for (a, b), rr in ((t[0], t[1] + 3.0) for t in towns)):
+            continue
+        i = cell_at(tx, ty)
+        if stray_tree(i, oc, lk, H, t_h):
+            continue
+        if any((tx - a) ** 2 + (ty - b) ** 2 < (hw * 1.32 + 1.0) ** 2 for a, b, hw in fields):
+            continue
+        if near_line(lg, lcell, tx, ty, off * 0.7):
+            continue
+        if any((tx - a) ** 2 + (ty - b) ** 2 < (step * 0.7) ** 2 for a, b in kept):
+            continue
+        kept.append((tx, ty))
+    if not kept:
+        return [], 0
+    ink, paper = st["ink"], st["landc"]
+    w, h = 0.9 * k, 4.2 * k
+    o = ['<g class="poplars" fill="%s" stroke="%s" stroke-width="0.5">' % (paper, ink)]
+    for tx, ty in sorted(kept, key=lambda c: (c[1], c[0])):
+        o.append('<path class="poplar" d="M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1fZ"/>'
+                 % (tx, ty, tx - w * 1.6, ty - h * 0.45, tx, ty - h, tx + w * 1.6, ty - h * 0.45, tx, ty))
+    o.append("</g>")
+    return o, len(kept)
 
 
 def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
@@ -1378,10 +1448,14 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
         rl = [[_to_px(c, x0, y0, s) for c in f["geometry"]["coordinates"]]
               for f in feats if f["properties"]["kind"] == "river"]
         road_px = [[_to_px(c, x0, y0, s) for c in f["geometry"]["coordinates"]] for f in roads]
-        fl, n_fields = farm_fields(rc, m, frame, st, sets, lines=road_px + rl)
+        kept_fields = []
+        fl, n_fields = farm_fields(rc, m, frame, st, sets, lines=road_px + rl, kept_out=kept_fields)
         o += fl  # under the relief symbols, so trees and peaks cover a field edge, never the reverse
+        pl, n_pop = poplar_avenues(rc, m, frame, st, sets, road_px, fields=kept_fields, lines=rl)
+        o += pl
         sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid, river_lines=rl)
         sym_counts["fields"] = n_fields
+        sym_counts["poplars"] = n_pop
         o += sym
     n_ground = len(o)
     tremor = ""

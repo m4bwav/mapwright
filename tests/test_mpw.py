@@ -1092,6 +1092,27 @@ class TestRender(unittest.TestCase):
             for x, y in zip(v[::2], v[1::2]):
                 self.assertTrue(all(self.R.seg_dist(x, y, a, b) > 0.5 for a, b in segs))
 
+    def test_poplars_line_roads_near_towns(self):
+        import re
+        svg, info = self.R.render_svg(self.world, "fantasy")
+        n = info["symbols"]["poplars"]
+        self.assertEqual(svg.count('class="poplar"'), n)
+        if not n:
+            self.skipTest("no roads by a town on this world")
+        num = r"-?[0-9]+(?:[.][0-9]+)?"
+        roads = re.search(r'<g class="roads"[^>]*>(.*?)</g>', svg, re.S).group(1)
+        segs = []
+        for d in re.findall(r'd="([^"]+)"', roads):
+            v = list(map(float, re.findall(num, d)))
+            p = list(zip(v[::2], v[1::2]))
+            segs += list(zip(p, p[1:]))
+        for x, y in re.findall(r'class="poplar" d="M(%s) (%s)' % (num, num), svg):
+            d = min(self.R.seg_dist(float(x), float(y), a, b) for a, b in segs)
+            self.assertGreater(d, 0.5)
+            self.assertLess(d, 6.0)
+        none_svg, none_info = self.R.render_svg(self.world, "ink-and-parchment")
+        self.assertNotIn('class="poplar"', none_svg)
+
     def test_symbol_scale_and_variable_gap(self):
         self.assertEqual(self.R.symbol_scale(1.0), 1.0)
         self.assertEqual(self.R.symbol_scale(100.0), 2.4)
