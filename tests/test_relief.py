@@ -234,7 +234,7 @@ class TestEngrave(unittest.TestCase):
         self.assertGreater(c["cross"], 0)
         S = RL.land_slopes(RL.box_blur(Z, 1), 30.0, 1.0)
         vals = sorted(v for r in S for v in r if v is not None)
-        t1 = vals[int(len(vals) * RL.ENGRAVE_ONE)]
+        t1 = max(RL.ENGRAVE_FLOOR[0], vals[int(len(vals) * RL.ENGRAVE_ONE)])
         for j in range(n):
             for i in range(n):
                 changed = out[j][3 * i:3 * i + 3] != rows[j][3 * i:3 * i + 3]
@@ -242,6 +242,9 @@ class TestEngrave(unittest.TestCase):
                     self.assertGreaterEqual(S[j][i], t1)
                     self.assertTrue((i + j) % RL.ENGRAVE_PERIOD == 0 or (i - j) % RL.ENGRAVE_PERIOD == 0)
         flat = [[100.0] * 10 for _ in range(10)]
+        self.assertEqual(RL.engrave_rows([bytes(30)] * 10, flat, 30.0, 1.0, (0, 0, 0))[1], dict(one=0, cross=0))
+        ramp = [[60.0 * i for i in range(20)] for _ in range(20)]
+        self.assertEqual(RL.engrave_rows([bytes(60)] * 20, ramp, 30.0, 1.0, (0, 0, 0))[1]["cross"], 0)
         self.assertEqual(RL.engrave_rows([bytes(30)] * 10, [[-5.0] * 10] * 10, 30.0, 1.0, (0, 0, 0))[1],
                          dict(one=0, cross=0))
         self.assertIsNotNone(flat)

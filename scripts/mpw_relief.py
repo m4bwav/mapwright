@@ -381,6 +381,7 @@ def _stats(vals):
 # steepest 8%, laid over the shaded wash (harvest engraved-relief, idea from
 # https://github.com/alanvillalobos/lord-of-the-maps, written fresh).
 ENGRAVE_PERIOD, ENGRAVE_ONE, ENGRAVE_CROSS, ENGRAVE_INK = 6, 0.75, 0.92, 0.55
+ENGRAVE_FLOOR = (0.20, 0.45)  # slope tangents below these never hatch / cross, so plains stay bare
 
 
 def land_slopes(Z, metres_per_px, ex, sea_level=0.0):
@@ -407,14 +408,17 @@ def engrave_rows(rows, Z, metres_per_px, ex, ink, sea_level=0.0, lakes=None):
     top 8%. Returns (rows, counts) with counts of single and crossed pixels on the lines."""
     if hasattr(Z, "tolist"):
         Z = Z.tolist()
-    Zs = box_blur(Z, max(1, len(Z[0]) // 300))  # smooth first, so hatch patches have clean edges
+    Zc = [[max(v, sea_level) for v in row] for row in Z]  # sea depth would make every shore look steep
+    Zs = box_blur(Zc, max(1, len(Z[0]) // 300))  # smooth first, so hatch patches have clean edges
     S = land_slopes(Zs, metres_per_px, ex, sea_level)
     S = [[None if Z[j][i] <= sea_level else v for i, v in enumerate(row)] for j, row in enumerate(S)]
     vals = sorted(v for row in S for v in row if v is not None)
     if not vals:
         return rows, dict(one=0, cross=0)
-    t1 = vals[min(len(vals) - 1, int(len(vals) * ENGRAVE_ONE))]
-    t2 = vals[min(len(vals) - 1, int(len(vals) * ENGRAVE_CROSS))]
+    t1 = max(ENGRAVE_FLOOR[0], vals[min(len(vals) - 1, int(len(vals) * ENGRAVE_ONE))])
+    t2 = max(ENGRAVE_FLOOR[1], vals[min(len(vals) - 1, int(len(vals) * ENGRAVE_CROSS))])
+    if t2 <= t1:  # one slope everywhere: hatch, never cross all of it
+        t2 = float("inf")
     P, k = ENGRAVE_PERIOD, ENGRAVE_INK
     counts = dict(one=0, cross=0)
     out = []
@@ -424,7 +428,7 @@ def engrave_rows(rows, Z, metres_per_px, ex, ink, sea_level=0.0, lakes=None):
             if v is None or v < t1 or (lakes is not None and lakes[j][i]):
                 continue
             on = (i + j) % P == 0
-            if v >= t2:
+            if v > t2:
                 on = on or (i - j) % P == 0
                 counts["cross"] += on
             else:
