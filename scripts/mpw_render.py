@@ -803,7 +803,7 @@ def tree_species(h, t_hill, by_river):
     return "willow" if by_river else "broadleaf"
 
 
-def relief_symbols(rc, m, frame, st, avoid=()):
+def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
     """Pictorial peaks, foothills, hill arcs and forest clumps for the fantasy style, drawn back to front.
 
     Returns (svg lines, counts). Peaks go on the highest land and grow with height and map scale; foothills
@@ -825,11 +825,13 @@ def relief_symbols(rc, m, frame, st, avoid=()):
     t_top = land[int(len(land) * 0.985)]
     forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
     pk, hl, tr = [], [], []
-    rgrid = {}  # river cells by coarse px grid, for willows on banks
-    for i in range(len(X)):
-        if riv[i] and not oc[i]:
-            rgrid.setdefault((int((X[i] - x0) * s // sp), int((Y[i] - y0) * s // sp)), []).append(
-                ((X[i] - x0) * s, (Y[i] - y0) * s))
+    rgrid = {}  # points along the drawn rivers by coarse px grid, for willows on banks
+    for line in river_lines:
+        for a, b in zip(line, line[1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / max(1.0, sp * 0.4)))
+            for q in range(n + 1):
+                px_, py_ = a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n
+                rgrid.setdefault((int(px_ // sp), int(py_ // sp)), []).append((px_, py_))
     for i in range(len(X)):
         if oc[i] or lk[i] >= 0:
             continue
@@ -1206,7 +1208,9 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     if fan:
         o += ripple_svg(keep["Z"], frame, st, "".join(cd))
         avoid = [_to_px(f["geometry"]["coordinates"], x0, y0, s) + (DOT[f["properties"]["rank"]] + 6,) for f in sets]
-        sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid)
+        rl = [[_to_px(c, x0, y0, s) for c in f["geometry"]["coordinates"]]
+              for f in feats if f["properties"]["kind"] == "river"]
+        sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid, river_lines=rl)
         o += sym
     n_ground = len(o)
     tremor = ""
