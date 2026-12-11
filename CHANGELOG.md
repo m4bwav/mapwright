@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261211-5 · 2026-12-11 · fantasy peaks: five outlines and solid east faces
+- because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): atlas mountains vary their outline and darken the east face of the highest summits. Written fresh.
+- files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md
+Main peaks pick one of five seeded outlines (pointed, notched, twin, rounded, spire); foothills stay pointed. Peaks in the top 1.5% of land height get a solid east face (opacity 0.5 instead of 0.13); the hatching is unchanged.
+
 ### C-20261211-4 · 2026-12-11 · fantasy water and roads get a hand tremor
 - because: technique harvest leftover from blog 2026-12 (lord-of-the-maps, idea only): an SVG displacement filter makes ruler-straight strokes look freehand. Written fresh.
 - files: scripts/mpw_render.py, tests/test_mpw.py, skills/mapwright/SKILL.md

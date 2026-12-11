@@ -6,6 +6,7 @@ style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
 Hand tremor (tremor_def): harvest tremor-filter, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Red title initial (INITIAL_K, INITIAL_RED): harvest red-initial, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
+Peak shapes and solid east faces (peak_shape, peak_sides): harvest east-face-peaks, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Limned colour (style limned, coast_distance): harvest limned-colour, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 """
 import base64
@@ -757,6 +758,34 @@ def _pick(cands, size_of, k=0.62):
     return kept
 
 
+PEAK_SHAPES = ("pointed", "notched", "twin", "rounded", "spire")
+
+
+def peak_shape(seed, i):
+    """Seeded pick among the five peak outlines for a main peak (foothills stay pointed)."""
+    return int(G.u01(seed, 938, i) * len(PEAK_SHAPES)) % len(PEAK_SHAPES)
+
+
+def peak_sides(shape, lx, rx, y, tx, top, hw):
+    """Open outline of a peak from its left foot over the summit to its right foot."""
+    ht = y - top
+    if shape == 1:  # notched: a step on the west slope
+        nx, ny = lx + (tx - lx) * 0.55, top + ht * 0.42
+        return "M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fQ%.1f %.1f %.1f %.1f" % (
+            lx, y, nx, ny, nx + hw * 0.12, ny + ht * 0.08, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y)
+    if shape == 2:  # twin: a lower second summit to the east
+        sx, sy = tx + (rx - tx) * 0.5, top + ht * 0.28
+        vx, vy = tx + (rx - tx) * 0.25, top + ht * 0.38
+        return "M%.1f %.1fQ%.1f %.1f %.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1f" % (
+            lx, y, (lx + tx) / 2 + hw * 0.08, (y + top) / 2, tx, top, vx, vy, sx, sy, rx, y)
+    if shape == 3:  # rounded: a dome summit
+        return "M%.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1f" % (
+            lx, y, lx + hw * 0.45, top + ht * 0.45, tx - hw * 0.22, top + ht * 0.02, tx, top,
+            tx + hw * 0.22, top + ht * 0.02, rx - hw * 0.45, top + ht * 0.45, rx, y)
+    return "M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1f" % (
+        lx, y, (lx + tx) / 2 + hw * 0.08, (y + top) / 2, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y)
+
+
 def relief_symbols(rc, m, frame, st, avoid=()):
     """Pictorial peaks, foothills, hill arcs and forest clumps for the fantasy style, drawn back to front.
 
@@ -846,11 +875,17 @@ def relief_symbols(rc, m, frame, st, avoid=()):
         tx = x + (G.u01(seed, 937, i) - 0.5) * hw * 0.6
         top = y - ht
         lx, rx = x - hw, x + hw
-        sides = "M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1f" % (
-            lx, y, (lx + tx) / 2 + hw * 0.08, (y + top) / 2, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y)
+        shape = 0 if ft else peak_shape(seed, i)
+        if shape == 4:  # spire: taller and narrower at the top
+            top = y - ht * 1.2
+            ht = y - top
+        sides = peak_sides(shape, lx, rx, y, tx, top, hw)
         o.append('<path fill="%s" stroke="none" d="%sZ"/>' % (paper, sides))
-        o.append('<path fill="%s" fill-opacity="0.13" stroke="none" d="M%.1f %.1fQ%.1f %.1f %.1f %.1fL%.1f %.1fZ"/>'
-                 % (ink, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y, x + hw * 0.1, y))
+        solid = not ft and h >= t_top  # the highest summits get a solid east face
+        o.append('<path class="east-face" fill="%s" fill-opacity="%.2f" stroke="none" '
+                 'd="M%.1f %.1fQ%.1f %.1f %.1f %.1fL%.1f %.1fZ"/>'
+                 % (ink, 0.5 if solid else 0.13, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y,
+                    x + hw * 0.1, y))
         n = 3 if ft else 4 + int(hw / (4.0 * k))
         hatch = []
         for q in range(n):
