@@ -6,7 +6,7 @@ style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
 Stray trees (stray_tree): harvest tree-jitter gap, written fresh.
 Fields clear of roads (near_line): harvest fields-roads gap, written fresh.
-Poplar avenues (poplar_avenues): harvest tree-species gap, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
+Poplar avenues (poplar_avenues): harvest poplar-avenues, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Furrowed fields (farm_fields): harvest furrowed-fields, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Context tree species (tree_species, near_river): harvest tree-species, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Arced region names (arc_sweep, arc_offsets, ARC_TILTS): harvest arced-names, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
