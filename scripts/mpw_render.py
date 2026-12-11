@@ -4,6 +4,7 @@ Standard library only. Labels are placed with collision avoidance using a shippe
 deliberately wide width table (or a TTF's hmtx table with --font). Same recipe and
 style give byte-identical SVG.
 Fantasy hand-inked lettering (_inked_attrs): harvest spritefusion-atlas, technique from https://www.spritefusion.com/blog/making-a-fantasy-map-like-a-16th-century-atlas, written fresh.
+Context tree species (tree_species, near_river): harvest tree-species, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Hand tremor (tremor_def): harvest tremor-filter, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Red title initial (INITIAL_K, INITIAL_RED): harvest red-initial, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
 Peak shapes and solid east faces (peak_shape, peak_sides): harvest east-face-peaks, idea from https://github.com/alanvillalobos/lord-of-the-maps, written fresh.
@@ -786,7 +787,23 @@ def peak_sides(shape, lx, rx, y, tx, top, hw):
         lx, y, (lx + tx) / 2 + hw * 0.08, (y + top) / 2, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y)
 
 
-def relief_symbols(rc, m, frame, st, avoid=()):
+WILLOW_BANK, PINE_FRAC = 1.2, 0.8  # willow within 1.2 cell spacings of a river; pine above 0.8 of the hill line
+
+
+def near_river(rgrid, x, y, sp, dist):
+    gx, gy = int(x // sp), int(y // sp)
+    return any((qx - x) ** 2 + (qy - y) ** 2 <= dist * dist
+               for i in (gx - 1, gx, gx + 1) for j in (gy - 1, gy, gy + 1) for qx, qy in rgrid.get((i, j), ()))
+
+
+def tree_species(h, t_hill, by_river):
+    """Context species: pines toward the peaks, willows on river banks, broadleaf elsewhere."""
+    if h >= t_hill * PINE_FRAC:
+        return "pine"
+    return "willow" if by_river else "broadleaf"
+
+
+def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
     """Pictorial peaks, foothills, hill arcs and forest clumps for the fantasy style, drawn back to front.
 
     Returns (svg lines, counts). Peaks go on the highest land and grow with height and map scale; foothills
@@ -808,6 +825,13 @@ def relief_symbols(rc, m, frame, st, avoid=()):
     t_top = land[int(len(land) * 0.985)]
     forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
     pk, hl, tr = [], [], []
+    rgrid = {}  # points along the drawn rivers by coarse px grid, for willows on banks
+    for line in river_lines:
+        for a, b in zip(line, line[1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / max(1.0, sp * 0.4)))
+            for q in range(n + 1):
+                px_, py_ = a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n
+                rgrid.setdefault((int(px_ // sp), int(py_ // sp)), []).append((px_, py_))
     for i in range(len(X)):
         if oc[i] or lk[i] >= 0:
             continue
@@ -824,7 +848,7 @@ def relief_symbols(rc, m, frame, st, avoid=()):
             pk.append((x, y, hw, i, h))
         elif h >= t_h:
             hl.append((x, y, k * (3.5 + 2.5 * G.u01(seed, 934, i)), i, h))
-        elif bi[i] in forest and not riv[i]:
+        elif bi[i] in forest:
             for j in range(3):
                 tx = cx + (G.u01(seed, 940 + j, i) - 0.5) * sp * 1.2
                 ty = cy + (G.u01(seed, 950 + j, i) - 0.5) * sp * 1.2
@@ -898,8 +922,21 @@ def relief_symbols(rc, m, frame, st, avoid=()):
                 hatch.append("M%.1f %.1fL%.1f %.1f" % (hx + 0.8, hy + 0.6, hx + hw * 0.12, hy + ht * 0.18))
         o.append('<path stroke-width="%.2f" d="%s"/>' % (0.45 * k ** 0.4, "".join(hatch)))
         o.append('<path stroke-width="%.2f" d="%s"/>' % ((0.8 if ft else 1.05) * k ** 0.5, sides))
+    counts_sp = dict(pine=0, willow=0, broadleaf=0)
     for x, y, r, i, h in sorted(trees, key=lambda c: (c[1], c[3])):
         cy = y - 0.9 * k - r
+        kind = tree_species(h, t_h, near_river(rgrid, x, y, sp, WILLOW_BANK * sp))
+        counts_sp[kind] += 1
+        if kind == "pine":  # narrow cone on a short trunk, toward the peaks
+            o.append('<path class="pine" fill="%s" stroke-width="0.6" d="M%.1f %.1fv%.1fM%.1f %.1fL%.1f %.1fL%.1f %.1fZ"/>'
+                     % (paper, x, y, -1.0 * k, x - r * 0.7, y - 0.9 * k, x, y - 0.9 * k - r * 2.6, x + r * 0.7, y - 0.9 * k))
+            continue
+        if kind == "willow":  # drooping crown with hanging strands, on river banks
+            o.append('<path class="willow" fill="%s" stroke-width="0.6" d="M%.1f %.1fQ%.1f %.1f %.1f %.1fZ"/>'
+                     '<path stroke-width="0.45" d="M%.1f %.1fv%.1fM%.1f %.1fv%.1fM%.1f %.1fv%.1f"/>'
+                     % (paper, x - r * 1.1, cy + r * 0.6, x, cy - r * 1.6, x + r * 1.1, cy + r * 0.6,
+                        x - r * 0.6, cy + r * 0.2, r * 0.9, x, cy, r * 1.1, x + r * 0.6, cy + r * 0.2, r * 0.9))
+            continue
         if G.u01(seed, 945, i) < 0.55:  # lollipop
             o.append('<path stroke-width="0.6" d="M%.1f %.1fv%.1f"/><circle cx="%.1f" cy="%.1f" r="%.2f" fill="%s" '
                      'stroke-width="0.6"/>' % (x, y, -1.1 * k, x, cy, r, paper))
@@ -911,7 +948,9 @@ def relief_symbols(rc, m, frame, st, avoid=()):
         o.append('<path stroke-width="0.45" d="M%.1f %.1fa%.2f %.2f 0 0 0 %.2f %.2f"/>'
                  % (x + r * 0.2, cy + r * 0.75, r * 0.8, r * 0.8, r * 0.6, -r * 0.9))
     o.append("</g>")
-    return o, dict(peaks=len(peaks), hills=len(arcs), trees=len(trees))
+    out = dict(peaks=len(peaks), hills=len(arcs), trees=len(trees))
+    out.update(counts_sp)
+    return o, out
 
 
 def ripple_svg(Z, frame, st, coast_d, rings=(3.0, 6.5, 10.5, 15.0)):
@@ -1169,7 +1208,9 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     if fan:
         o += ripple_svg(keep["Z"], frame, st, "".join(cd))
         avoid = [_to_px(f["geometry"]["coordinates"], x0, y0, s) + (DOT[f["properties"]["rank"]] + 6,) for f in sets]
-        sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid)
+        rl = [[_to_px(c, x0, y0, s) for c in f["geometry"]["coordinates"]]
+              for f in feats if f["properties"]["kind"] == "river"]
+        sym, sym_counts = relief_symbols(rc, m, frame, st, avoid=avoid, river_lines=rl)
         o += sym
     n_ground = len(o)
     tremor = ""
