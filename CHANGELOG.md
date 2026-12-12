@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261212-1 · 2026-12-12 · fantasy-maps tools table gains Urbograph
+- because: technique harvest rd-urbograph (r/cartography 1xytj8d): a free generator for 17th-18th century town plans that the tools table did not list. Closed tool, so a pointer only.
+- files: references/fantasy-maps.md
+One row in section 4: what it makes, its export, and its terms as its author states them.
+
 ### C-20261211-13 · 2026-12-11 · 1.2.1: site lots with their own colour keep it on every edge
 - because: on the wiki's assemblage picture, where two coloured lots shared an edge only the lot drawn last showed its colour (Mark picked the fix on an askwright page).
 - files: scripts/mpw_site.py, tests/test_site.py, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md
