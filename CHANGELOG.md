@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261213-3 · 2026-12-13 · 1.4.0: release of C-20261213-2, README and gallery
+- because: Mark asked to ship the metro labels, gen metroidvania, seasonal rain with `render --style koppen`, the sector star fix and sky labels, and to bring README and wiki up to date with 1.3.0 and 1.4.0.
+- files: plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md, README.md, TESTS.md, CHANGELOG.md
+Version 1.4.0. README gains a game-maps and Koppen row in the gallery strip (seven maps), a game-map line in the table, and what's new for 1.3.0 and 1.4.0. TESTS.md recounts the model 2 Koppen totals with the 1.4.0 rain split.
+
 ### C-20261213-2 · 2026-12-13 · metro labels, metroidvania, sector stars, seasonal rain, sky labels
 - because: the open items of 1.3.0 and of HANDOFF: metro labels overlapped near interchanges; metro, maze and realms sources were from memory; Metroidvania maps were a listed candidate; gen system ignored the sector's star (M8 V for G8 V); climate model 2 could not make s, w, Am or Aw; sky-sample placed 15 of 16 labels.
 - files: scripts/mpw_more.py, scripts/mpw_space.py, scripts/mpw_gen.py, scripts/mpw_render.py, scripts/mpw_sky.py, scripts/mpw.py, tests/test_more.py, tests/test_space.py, tests/test_climate.py, tests/test_sky.py, references/more-map-types.md, references/cli-generate.md, references/cli-render.md, skills/mapwright/SKILL.md

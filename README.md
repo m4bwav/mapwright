@@ -12,7 +12,7 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places (top), invented worlds (middle) and site maps of invented lots (bottom), each made by one `mpw.py` command. All 40 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate (bottom two rows), each made by one `mpw.py` command. All 47 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-alps.jpg" width="24%" alt="Western Alps relief"></a>
@@ -32,12 +32,24 @@ Real places (top), invented worlds (middle) and site maps of invented lots (bott
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/site-aerial-contours.jpg" width="24%" alt="aerial site map with contours"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/site-assemblage.jpg" width="24%" alt="assemblage of lots, a colour each"></a>
 </p>
+<p>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/game-metroidvania.png" width="24%" alt="Metroidvania world map with ability gates"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/game-metro.png" width="24%" alt="metro diagram with placed station labels"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/fic-koppen.jpg" width="24%" alt="invented world coloured by Koppen climate"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/game-realms.png" width="24%" alt="political realms on an invented world"></a>
+</p>
+<p>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/game-nodemap.png" width="24%" alt="roguelike run node map"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/game-skirmish.png" width="24%" alt="fair two-player skirmish map"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/game-maze.png" width="24%" alt="maze with its solution"></a>
+</p>
 
 ## What you can make
 
 | You want | Ask for, or run | Out comes |
 |---|---|---|
-| An invented world | `gen world`, then `zoom` into a region | Coasts, rivers, climate, towns, roads and names, drawn in atlas, fantasy, parchment and other looks |
+| An invented world | `gen world`, then `zoom` into a region | Coasts, rivers, climate, towns, roads and names, drawn in atlas, fantasy, parchment, Koppen climate and other looks |
+| A game map | `gen metroidvania`, `gen nodemap`, `gen roomgrid`, `gen platformer`, `gen wfc`, `gen skirmish`, `gen metro`, `gen maze`, `gen realms` | Ability-gated world maps, run maps, floors, levels, tile maps, fair arenas, metro diagrams, mazes, kingdoms |
 | A tabletop map | `gen dungeon`, `gen city`, `gen battle`, `gen hexcrawl` | Gridded maps for Foundry and other virtual tabletops, or Tiled, plus a player copy |
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
@@ -75,6 +87,18 @@ python scripts/mpw.py site --geojson scripts/data/site-sample.geojson -o pack/lo
 
 The sample file holds invented lots, not real property lines. The same command also makes assemblage maps (a colour per lot) and neighbourhood maps (a wider frame with the neighbours in thin lines). [How to make site maps](references/site-maps.md) covers the GeoJSON, the options and what to check before you send one. Outlines and contours are approximate and never a survey.
 
+## What's new in 1.4.0
+
+- **Metroidvania world maps.** `gen metroidvania` lays areas behind ability gates (dash, double jump, swim, grapple, bomb, key) and proves the map completable, free of softlocks, and that every gate is needed.
+- **Metro labels.** `gen metro` places station labels so none overlap or leave the canvas, and checks it in a bar.
+- **Seasonal rain and a Koppen look.** Climate model 2 splits each year's rain by month, so worlds now get monsoon, savanna, Mediterranean and dry-winter climates; `render --style koppen` colours land by class.
+- **Sector stars kept.** `gen system --sector-seed S --hex H` keeps the star the sector rolled (class, subtype, luminosity); `--sector-size` and `--sector-density` match a non-default sector.
+- **Sky labels.** `sky` tries 16 spots per label, so the sample places all 16.
+
+## What's new in 1.3.0
+
+- **Eight more map types:** `gen nodemap` (roguelike run maps), `gen roomgrid` (room-grid floors), `gen platformer` (side-view levels), `gen wfc` (wave function collapse tiles), `gen skirmish` (fair arenas), `gen metro` (metro diagrams), `gen maze`, and `gen realms` (kingdoms on a world). Each has proof bars and byte-identical regeneration. See [Generate game maps](https://github.com/m4bwav/mapwright/wiki/Generate-Game-Maps).
+
 ## What's new in 1.1.0
 
 - **Three site sheets from one run.** `site --views all` writes the aerial, topo and aerial-with-contours sheets on one frame, named after the `-o` file. A single sheet works as before.
@@ -95,6 +119,8 @@ Full history: [CHANGELOG.md](CHANGELOG.md) and the [GitHub releases](https://git
 <details>
 <summary>The full feature list, with the version that added each</summary>
 
+- **Game maps** (1.3.0, 1.4.0): `gen nodemap`, `roomgrid`, `platformer`, `wfc`, `skirmish`, `metro` (station labels placed without overlap since 1.4.0), `maze`, `realms` and `gen metroidvania` (areas behind ability gates, proven completable with no softlock). `render DIR` turns any of them into PNG or PDF.
+- **Seasonal climate** (1.4.0): climate model 2 splits rain by month, so Koppen gives Am, Aw, Cs, Cw and Dw; `render --style koppen` draws it.
 - **Site maps** (0.44.0): `site` outlines parcels or any GeoJSON polygons over an aerial photo (Esri or USGS) or a topo sheet with contours, foot labels and an elevation key. Since 1.1.0 `--views all` writes the aerial, topo and aerial-with-contours sheets on one frame from one run.
 - **Inspect** a map file: GeoJSON, GPX, KML and KMZ, shapefiles, dBASE, PNG heightmaps with world files, GeoPackage and MBTiles. Feature counts, extent, properties and the CRS when the file states one.
 - **Convert** between GeoJSON, GPX and KML, and read shapefiles into GeoJSON. Ring order is fixed on the way (shapefiles clockwise, GeoJSON counter-clockwise).
