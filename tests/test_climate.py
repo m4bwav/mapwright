@@ -1,6 +1,7 @@
 """Climate model 2 (book track s45: Geosystems, Planet Construction Kit): currents, marine west coasts,
 continentality, snowline, upwind edge, cell edges, Koppen. T-20261116-25..27."""
 import json
+import math
 import os
 import sys
 import tempfile
@@ -140,6 +141,51 @@ class Koppen(unittest.TestCase):
             self.assertEqual(sum(kc.values()), land)
             bars = g.climate_bars(rc, m)
             self.assertEqual([b for b in bars if b[1] is False], [])
+
+
+class SeasonalRain(unittest.TestCase):
+    def test_weights_mean_one_and_follow_the_sun(self):
+        for lat in (-40, -12, 0, 12, 35, 60):
+            w = g.rain_weights(lat, 1.0, 0.0)
+            self.assertAlmostEqual(sum(w), 12.0)
+        n, s_ = g.rain_weights(12, 0, 0), g.rain_weights(-12, 0, 0)
+        self.assertGreater(n[6], 5 * n[0])          # 12 N: wet July, dry January
+        self.assertGreater(s_[0], 5 * s_[6])        # 12 S: the reverse
+        med = g.rain_weights(37, 1.0, 0.0)
+        self.assertLess(med[6], med[0] / 3)          # west coast at 37 N: dry summer
+
+    def test_station_classes(self):
+        # (mean C, annual range C, rain cm, lat, west, east) -> class
+        cases = [((26, 3, 90, 12, 0, 0), "Aw"), ((26, 3, 250, 10, 0, 0), "Am"), ((26, 2, 300, 1, 0, 0), "Af"),
+                 ((16, 12, 60, 37, 1, 0), "Cs"), ((-1, 30, 70, 38, 0, 1), "Dw")]
+        for (t, rng, p, lat, w, e), want in cases:
+            k = g.koppen(*g.monthly(t, rng, p, lat, w, e), lat=lat)
+            self.assertTrue(k.startswith(want), (want, k))
+        self.assertTrue(g.koppen(*g.monthly(26, 3, 90, 12), lat=12) in ("Af", "Am"))  # no west/east: even split
+
+    def test_world_makes_dry_season_classes_at_plausible_latitudes(self):
+        with tempfile.TemporaryDirectory() as d:
+            g.gen_world(7, 3000, d, raster_px=128)
+            rc = json.load(open(os.path.join(d, "recipe.json")))
+            m = json.load(open(os.path.join(d, "mesh.json")))
+            lt, lb = rc["params"]["lat_top"], rc["params"]["lat_bottom"]
+            dw, de = g.coast_distances(m, g.climate_km_per_unit(lt, lb))
+            lats = {}
+            for c in range(len(m["x"])):
+                if m["ocean"][c] or m["lake"][c] >= 0:
+                    continue
+                lat = g.lat_of(m["y"][c], lt, lb)
+                k = g.koppen(*g.monthly(m["temp"][c], m["trange"][c], m["prec"][c], lat,
+                                        math.exp(-dw[c] / g.MARINE_KM), math.exp(-de[c] / g.MARINE_KM)), lat=lat)
+                lats.setdefault(k, []).append(abs(lat))
+            for k in ("Am", "Aw"):
+                self.assertGreater(len(lats.get(k, [])), 5, k)
+                self.assertLess(max(lats[k]), 25, k)       # tropical dry-season classes stay in the tropics
+            w = [x for k, v in lats.items() if len(k) == 3 and k[1] == "w" for x in v]
+            self.assertGreater(len(w), 5)
+            kc, bad = g.koppen_counts(rc, m)
+            self.assertEqual(bad, 0)
+            self.assertGreater(kc.get("Am", 0) + kc.get("Aw", 0), 5)
 
 
 class ModelOne(unittest.TestCase):

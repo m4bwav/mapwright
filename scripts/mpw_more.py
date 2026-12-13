@@ -1,5 +1,6 @@
-"""Eight more generated map types: run node maps, room-grid floors, side-view platformer levels, tile maps by
-wave function collapse, fair skirmish maps, octilinear metro diagrams, mazes and political realms on a world.
+"""More generated map types: run node maps, room-grid floors, side-view platformer levels, tile maps by
+wave function collapse, fair skirmish maps, octilinear metro diagrams, mazes, political realms on a world and
+metroidvania world maps with ability gates.
 
 Stdlib only. Each generator writes a recipe folder (recipe.json, a data file, map.svg) that `check` reads back.
 Every kind's bars end with byte-identical regeneration from recipe.json. Research and sources:
@@ -15,9 +16,10 @@ import tempfile
 import time
 from collections import deque
 
-KINDS = ("nodemap", "roomgrid", "platformer", "wfc", "skirmish", "metro", "maze", "realms")
+KINDS = ("nodemap", "roomgrid", "platformer", "wfc", "skirmish", "metro", "maze", "realms", "metroidvania")
 DATA = dict(nodemap="nodemap.json", roomgrid="roomgrid.json", platformer="level.json", wfc="tiles.json",
-            skirmish="skirmish.json", metro="metro.json", maze="maze.json", realms="realms.json")
+            skirmish="skirmish.json", metro="metro.json", maze="maze.json", realms="realms.json",
+            metroidvania="metroidvania.json")
 
 
 # ---------------------------------------------------------------- shared
@@ -968,14 +970,93 @@ def gen_metro(seed, out, lines=5, grid=40, name_style=None, version="0"):
                 stations=[dict(id=i, x=p[0], y=p[1], name=names[i], lines=sorted(node_lines[p]),
                                interchange=p in inter) for i, p in enumerate(st)],
                 rerolls=rerolls)
+    data["labels"] = _metro_labels(data)
     params = dict(lines=lines, grid=grid, name_style=name_style)
     _write(out, {"recipe.json": _js(_recipe("metro", seed, params, version)), "metro.json": _js(data),
                  "map.svg": _metro_svg(data)})
     return _done(dict(out=out, lines=lines, stations=len(st), interchanges=len(inter), rerolls=rerolls), t0)
 
 
+MS, MPAD = 18, 30  # metro px per grid step and margin
+
+
+def _label_box(x, y, w, h, k, r):
+    """Box (x0, y0, x1, y1) for a label of w x h at candidate k of 8 around (x, y), r px out."""
+    dx, dy = DIRS8[k]
+    cx = x + dx * (r + w / 2.0)
+    cy = y + dy * (r + h / 2.0)
+    return (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0)
+
+
+def _box_hit(a, b, gap=1.0):
+    return a[0] < b[2] + gap and b[0] < a[2] + gap and a[1] < b[3] + gap and b[1] < a[3] + gap
+
+
+def _seg_hits_box(p, q, b, pad=3.0):
+    """Does segment p-q (a metro track, 6 px wide) touch box b grown by pad? Sampled every 2 px."""
+    n = max(1, int(math.hypot(q[0] - p[0], q[1] - p[1]) / 2))
+    for i in range(n + 1):
+        x = p[0] + (q[0] - p[0]) * i / n
+        y = p[1] + (q[1] - p[1]) * i / n
+        if b[0] - pad <= x <= b[2] + pad and b[1] - pad <= y <= b[3] + pad:
+            return True
+    return False
+
+
+def _metro_labels(d):
+    """Greedy label placement: 8 candidate spots around each station at growing distances and three font
+    sizes. A spot must stay on the canvas and clear every placed label and every station dot; among those the
+    one crossing fewest track segments wins, ties to nearer and then to the preferred side. Busiest stations
+    first. Text width is estimated at 0.6 em per character."""
+    G = d["grid"]
+    W = G * MS + 2 * MPAD
+    P = lambda p: (MPAD + p[0] * MS, MPAD + p[1] * MS)  # noqa: E731
+    segs = []
+    for ln in d["lines"]:
+        pts = [P(p) for p in ln["nodes"]]
+        segs += [(p, q, min(p[0], q[0]) - 3, min(p[1], q[1]) - 3, max(p[0], q[0]) + 3, max(p[1], q[1]) + 3)
+                 for p, q in zip(pts, pts[1:])]
+    dot_boxes = []
+    for st in d["stations"]:
+        x, y = P((st["x"], st["y"]))
+        r = 7 if st["interchange"] else 4
+        dot_boxes.append((x - r, y - r, x + r, y + r))
+    order = sorted(d["stations"], key=lambda s: (-len(s["lines"]), -sum(
+        1 for t in d["stations"] if abs(t["x"] - s["x"]) + abs(t["y"] - s["y"]) <= 4), s["id"]))
+    pref = (0, 7, 1, 4, 5, 3, 6, 2)  # E, NE, SE, W, NW, SW, N, S
+    placed, out = [], {}
+    for s in order:
+        x, y = P((s["x"], s["y"]))
+        best = None
+        for fs in (10, 8, 7, 6):
+            w, h = 0.6 * fs * len(s["name"]) + 2, fs + 2
+            for r in (6, 10, 16, 24, 34, 48):
+                for rank, k in enumerate(pref):
+                    b = _label_box(x, y, w, h, k, r)
+                    if b[0] < 1 or b[1] < 1 or b[2] > W - 1 or b[3] > W - 1:
+                        continue
+                    if any(_box_hit(b, o) for o in placed) or any(_box_hit(b, o, 0) for o in dot_boxes):
+                        continue
+                    cost = sum(1 for p, q, *sb in segs if _box_hit(b, sb, 0) and _seg_hits_box(p, q, b))
+                    key = (cost, r, rank)
+                    if best is None or key < best[0]:
+                        best = (key, b, fs)
+                if best is not None and best[0][0] == 0:
+                    break
+            if best is not None and best[0][0] == 0:
+                break
+        if best is None:  # nowhere free: leave it unnamed rather than overlap (the bar fails on these)
+            out[s["id"]] = None
+            continue
+        _, b, fs = best
+        placed.append(b)
+        out[s["id"]] = dict(x0=round(b[0], 1), y0=round(b[1], 1), x1=round(b[2], 1), y1=round(b[3], 1),
+                            size=fs, track_hits=best[0][0])
+    return [out[s["id"]] for s in d["stations"]]
+
+
 def _metro_svg(d):
-    s, pad = 18, 30
+    s, pad = MS, MPAD
     G = d["grid"]
     w = h = G * s + 2 * pad
     P = lambda p: (pad + p[0] * s, pad + p[1] * s)  # noqa: E731
@@ -984,6 +1065,7 @@ def _metro_svg(d):
         pts = " ".join("%d,%d" % P(p) for p in ln["nodes"])
         body.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="6" stroke-linejoin="round" '
                     'stroke-linecap="round"/>' % (pts, ln["colour"]))
+    labels = d.get("labels") or [None] * len(d["stations"])
     for stn in d["stations"]:
         x, y = P((stn["x"], stn["y"]))
         if stn["interchange"]:
@@ -991,8 +1073,12 @@ def _metro_svg(d):
         else:
             body.append('<circle cx="%d" cy="%d" r="4" fill="#fff" stroke="%s" stroke-width="2"/>'
                         % (x, y, d["lines"][stn["lines"][0]]["colour"]))
-        body.append('<text x="%d" y="%d" font-size="10" font-family="sans-serif" fill="#222">%s</text>'
-                    % (x + 8, y - 6, stn["name"]))
+    for stn, lb in zip(d["stations"], labels):
+        if lb is None:
+            continue
+        body.append('<text x="%.1f" y="%.1f" font-size="%d" font-family="sans-serif" fill="#222" '
+                    'stroke="#fbf8f0" stroke-width="2.5" paint-order="stroke">%s</text>'
+                    % (lb["x0"] + 1, lb["y1"] - 1 - 0.2 * lb["size"], lb["size"], stn["name"]))
     return _svg(w, h, "\n".join(body), "metro diagram")
 
 
@@ -1033,7 +1119,17 @@ def _metro_bars(d):
             adj[a] |= nl[p] - {a}
     conn = len(_bfs(0, lambda i: adj[i])) == len(d["lines"])
     ends = all(tuple(ln["nodes"][0]) in stations and tuple(ln["nodes"][-1]) in stations for ln in d["lines"])
-    return [("every segment octilinear (multiples of 45 degrees)", octo == 0, "%d off-angle" % octo),
+    lab = d.get("labels") or []
+    boxes = [(b["x0"], b["y0"], b["x1"], b["y1"]) for b in lab if b]
+    W = d["grid"] * MS + 2 * MPAD
+    lover = sum(1 for i in range(len(boxes)) for j in range(i) if _box_hit(boxes[i], boxes[j], 0))
+    lout = sum(1 for b in boxes if b[0] < 0 or b[1] < 0 or b[2] > W or b[3] > W)
+    lmiss = len(d["stations"]) - len(boxes)
+    return [("labels: none overlap, none cut by the edge, every station named",
+             bool(lab) and lover == 0 and lout == 0 and lmiss == 0,
+             "%d overlaps, %d off canvas, %d unplaced, %d touch track"
+             % (lover, lout, lmiss, sum(1 for b in lab if b and b["track_hits"] > 0))),
+            ("every segment octilinear (multiples of 45 degrees)", octo == 0, "%d off-angle" % octo),
             ("no bend sharper than 45 degrees", bends == 0, "%d sharp bends" % bends),
             ("lines cross only at stations and never share track", cross == 0 and share == 0,
              "%d off-node crossings, %d shared" % (cross, share)),
@@ -1307,12 +1403,255 @@ def _realms_bars(d, folder):
              "%d unclaimed reachable, %d sea, %d land on other islands" % (miss, sea, d["unclaimed_land"]))]
 
 
+# ---------------------------------------------------------------- 9. metroidvania world map with ability gates
+
+ABILITIES = (("dash", "D", "dash gap", "#1f6fb8"), ("double-jump", "J", "high ledge", "#2b9a48"),
+             ("swim", "W", "flooded passage", "#00a3a3"), ("grapple", "G", "wide chasm", "#8e44ad"),
+             ("bomb", "B", "cracked wall", "#d4322c"), ("key", "K", "locked door", "#c9971c"))
+ZONE_COL = ("#e8e2cf", "#d6e4f0", "#dcecd6", "#d4eeee", "#e6dcef", "#f3d9d6", "#f4e8c8")
+D4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+
+def gen_metroidvania(seed, out, cols=10, rows=7, abilities=4, loops=0.4, version="0"):
+    """Lock and key by staged growth: zone 0 grows from the start, ability k sits deep in zone k, and every door
+    into zone k+1 needs ability k (or an earlier one). Extra doors add loops, shortcuts and one-way drops."""
+    t0 = time.time()
+    if not (6 <= cols <= 24 and 4 <= rows <= 16 and 2 <= abilities <= len(ABILITIES) and 0 <= loops <= 1):
+        raise ValueError("metroidvania needs --cols 6-24, --rows 4-16, --abilities 2-6, --loops 0-1")
+    rnd = random.Random(seed)
+    A = abilities
+    restarts = 0
+    while True:
+        kinds = [a[0] for a in ABILITIES]
+        rnd.shuffle(kinds)
+        kinds = kinds[:A]
+        n = max(A + 1, int(cols * rows * 0.62))
+        per = [n // (A + 1) + (1 if z < n % (A + 1) else 0) for z in range(A + 1)]
+        start = (0, rnd.randrange(rows))
+        zone = {start: 0}
+        doors = {}          # frozenset((a, b)) -> dict(gate=None|int, oneway=None|(from, to))
+        items = {}          # ability index -> room
+        ok = True
+        for z in range(A + 1):
+            if z > 0:
+                # one gated door from any earlier room into a free cell starts zone z
+                front = [(c, (c[0] + dx, c[1] + dy)) for c in sorted(zone) for dx, dy in D4
+                         if 0 <= c[0] + dx < cols and 0 <= c[1] + dy < rows and (c[0] + dx, c[1] + dy) not in zone]
+                # prefer leaving from the zone just finished, so the world reads as a chain of areas
+                near = [f for f in front if zone[f[0]] == z - 1] or front
+                if not near:
+                    ok = False
+                    break
+                a, b = rnd.choice(near)
+                zone[b] = z
+                doors[frozenset((a, b))] = dict(gate=z - 1, oneway=None)
+            mine = [c for c in zone if zone[c] == z]
+            while len(mine) < per[z]:
+                front = [(c, (c[0] + dx, c[1] + dy)) for c in mine for dx, dy in D4
+                         if 0 <= c[0] + dx < cols and 0 <= c[1] + dy < rows and (c[0] + dx, c[1] + dy) not in zone]
+                if not front:
+                    break
+                a, b = rnd.choice(front)
+                zone[b] = z
+                doors[frozenset((a, b))] = dict(gate=None, oneway=None)
+                mine.append(b)
+            if len(mine) < 2:
+                ok = False
+                break
+            if z < A:
+                entry = start if z == 0 else mine[0]
+                inner = lambda c: [m for m in _mv_nb(c, doors) if zone.get(m) == z]  # noqa: E731
+                dist = _bfs(entry, inner)
+                far = max(dist.values())
+                cand = sorted(c for c, v in dist.items() if v >= max(1, far - 1) and c != start)
+                items[z] = rnd.choice(cand)
+        if not ok:
+            restarts += 1
+            if restarts > 200:
+                raise ValueError("metroidvania: could not grow the zones; try a bigger --cols/--rows")
+            continue
+        break
+    last = [c for c in zone if zone[c] == A]
+    entry = [c for c in last if any(zone.get(m, -1) < A for m in _mv_nb(c, doors))][0]
+    dist = _bfs(entry, lambda c: [m for m in _mv_nb(c, doors) if zone.get(m) == A])
+    boss = max(sorted(dist), key=lambda c: dist[c])
+    # loops: extra doors between neighbouring rooms. Into a later zone: gated by that zone's ability (or an
+    # earlier one). Same zone: open, a shortcut gated by an earlier ability, or a one-way drop.
+    for c in sorted(zone):
+        for dx, dy in ((1, 0), (0, 1)):
+            m = (c[0] + dx, c[1] + dy)
+            key = frozenset((c, m))
+            if m not in zone or key in doors or rnd.random() >= loops:
+                continue
+            za, zb = zone[c], zone[m]
+            if boss in (c, m):
+                continue
+            if za != zb:
+                hi = max(za, zb)
+                doors[key] = dict(gate=hi - 1, oneway=None)  # an earlier gate would make ability hi-1 optional
+            else:
+                r = rnd.random()
+                if za > 0 and r < 0.35:
+                    doors[key] = dict(gate=rnd.randrange(za), oneway=None)
+                elif r < 0.6:
+                    a, b = (c, m) if rnd.random() < 0.5 else (m, c)
+                    doors[key] = dict(gate=None, oneway=[list(a), list(b)])
+                else:
+                    doors[key] = dict(gate=None, oneway=None)
+    names = _names(seed, A + 1)
+    data = dict(cols=cols, rows=rows, start=list(start), boss=list(boss),
+                abilities=[dict(id=i, kind=k, letter=[x for x in ABILITIES if x[0] == k][0][1],
+                                gate=[x for x in ABILITIES if x[0] == k][0][2], room=list(items[i]), zone=i)
+                           for i, k in enumerate(kinds)],
+                zones=[dict(id=z, name=names[z], rooms=sum(1 for c in zone if zone[c] == z)) for z in range(A + 1)],
+                rooms=[dict(x=c[0], y=c[1], zone=zone[c]) for c in sorted(zone)],
+                doors=sorted([dict(a=list(min(k)), b=list(max(k)), gate=v["gate"], oneway=v["oneway"])
+                              for k, v in doors.items()], key=lambda d: (d["a"], d["b"])),
+                restarts=restarts)
+    data["walk"] = _mv_walk(data)["order"]
+    params = dict(cols=cols, rows=rows, abilities=abilities, loops=loops)
+    _write(out, {"recipe.json": _js(_recipe("metroidvania", seed, params, version)),
+                 "metroidvania.json": _js(data), "map.svg": _mv_svg(data)})
+    return _done(dict(out=out, rooms=len(zone), doors=len(doors), gated=sum(1 for v in doors.values()
+                 if v["gate"] is not None), oneway=sum(1 for v in doors.values() if v["oneway"]),
+                 restarts=restarts), t0)
+
+
+def _mv_nb(c, doors):
+    return [tuple(x for x in k if x != c)[0] for k in doors if c in k]
+
+
+def _mv_graph(d):
+    """Directed edges: room -> [(room, gate)] honouring one-way drops."""
+    g = {}
+    for dr in d["doors"]:
+        a, b = tuple(dr["a"]), tuple(dr["b"])
+        if dr["oneway"]:
+            f, t = tuple(dr["oneway"][0]), tuple(dr["oneway"][1])
+            g.setdefault(f, []).append((t, dr["gate"]))
+        else:
+            g.setdefault(a, []).append((b, dr["gate"]))
+            g.setdefault(b, []).append((a, dr["gate"]))
+    return g
+
+
+def _mv_reach(g, src, have):
+    return _bfs(src, lambda c: [t for t, gate in g.get(c, ()) if gate is None or gate in have])
+
+
+def _mv_walk(d, without=None):
+    """Play the map: walk everywhere the held abilities allow, pick up every reachable ability, repeat.
+    Returns the rooms reached, the abilities held at first arrival in each room and the pickup order."""
+    g = _mv_graph(d)
+    where = {tuple(a["room"]): a["id"] for a in d["abilities"]}
+    have, first, order = set(), {}, []
+    while True:
+        seen = _mv_reach(g, tuple(d["start"]), have)
+        for c in seen:
+            first.setdefault(c, frozenset(have))
+        got = {where[c] for c in seen if c in where} - have - ({without} if without is not None else set())
+        if not got:
+            return dict(seen=seen, first=first, order=order, have=have)
+        for i in sorted(got):
+            order.append(i)
+        have |= got
+
+
+def _mv_svg(d):
+    s, pad = 56, 24
+    W = d["cols"] * s + 2 * pad
+    leg_h = 26 + 18 * (len(d["abilities"]) + 2)
+    H = d["rows"] * s + 2 * pad + leg_h
+    ab = {a["id"]: a for a in d["abilities"]}
+    col = {a[0]: a[3] for a in ABILITIES}
+    body = ['<rect x="%d" y="%d" width="%d" height="%d" fill="#2b2b2b"/>' % (pad, pad, W - 2 * pad, d["rows"] * s)]
+    for r in d["rooms"]:
+        x, y = pad + r["x"] * s, pad + r["y"] * s
+        body.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="#111" stroke-width="2"/>'
+                    % (x + 6, y + 6, s - 12, s - 12, ZONE_COL[r["zone"] % len(ZONE_COL)]))
+    for dr in d["doors"]:
+        (ax, ay), (bx, by) = dr["a"], dr["b"]
+        cx, cy = pad + (ax + bx + 1) * s / 2.0, pad + (ay + by + 1) * s / 2.0
+        horiz = ay == by
+        w, h = (14, 16) if horiz else (16, 14)
+        fill = "#e8e2cf" if dr["gate"] is None else col[ab[dr["gate"]]["kind"]]
+        body.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" stroke="#111" stroke-width="1"/>'
+                    % (cx - w / 2.0, cy - h / 2.0, w, h, fill))
+        if dr["gate"] is not None:
+            body.append('<text x="%.1f" y="%.1f" font-size="10" font-weight="bold" text-anchor="middle" '
+                        'font-family="sans-serif" fill="#fff">%s</text>' % (cx, cy + 3.5, ab[dr["gate"]]["letter"]))
+        if dr["oneway"]:
+            (fx, fy), (tx, ty) = dr["oneway"]
+            vx, vy = tx - fx, ty - fy
+            pts = [(cx + vx * 6, cy + vy * 6), (cx - vx * 3 + vy * 5, cy - vy * 3 + vx * 5),
+                   (cx - vx * 3 - vy * 5, cy - vy * 3 - vx * 5)]
+            body.append('<polygon points="%s" fill="#111"/>' % " ".join("%.1f,%.1f" % p for p in pts))
+    for a in d["abilities"]:
+        x, y = pad + a["room"][0] * s + s / 2.0, pad + a["room"][1] * s + s / 2.0
+        body.append('<circle cx="%.1f" cy="%.1f" r="11" fill="%s" stroke="#111" stroke-width="2"/>'
+                    % (x, y, col[a["kind"]]))
+        body.append('<text x="%.1f" y="%.1f" font-size="12" font-weight="bold" text-anchor="middle" '
+                    'font-family="sans-serif" fill="#fff">%s</text>' % (x, y + 4, a["letter"]))
+    for c, lab, fill in ((d["start"], "S", "#111"), (d["boss"], "X", "#a8322b")):
+        x, y = pad + c[0] * s + s / 2.0, pad + c[1] * s + s / 2.0
+        body.append('<text x="%.1f" y="%.1f" font-size="20" font-weight="bold" text-anchor="middle" '
+                    'font-family="sans-serif" fill="%s">%s</text>' % (x, y + 7, fill, lab))
+    ly = pad + d["rows"] * s + 22
+    body.append('<text x="%d" y="%d" font-size="12" font-weight="bold" font-family="sans-serif">Gates (door letter = '
+                'ability needed; circle = where the ability is found)</text>' % (pad, ly))
+    for i, a in enumerate(d["abilities"]):
+        y = ly + 18 * (i + 1)
+        body.append('<rect x="%d" y="%d" width="14" height="14" fill="%s" stroke="#111"/>'
+                    % (pad, y - 11, col[a["kind"]]))
+        body.append('<text x="%d" y="%d" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif" '
+                    'fill="#fff">%s</text>' % (pad + 7, y, a["letter"]))
+        body.append('<text x="%d" y="%d" font-size="11" font-family="sans-serif">%s: %s, found in %s (%d), opens %s'
+                    '</text>' % (pad + 20, y, a["kind"], a["gate"], d["zones"][a["zone"]]["name"], a["zone"] + 1,
+                                 d["zones"][a["zone"] + 1]["name"] if a["zone"] + 1 < len(d["zones"]) else "-"))
+    y = ly + 18 * (len(d["abilities"]) + 1)
+    body.append('<text x="%d" y="%d" font-size="11" font-family="sans-serif">S start, X boss, triangle: one-way drop, '
+                'pale door: open; room colour = area</text>' % (pad, y))
+    return _svg(W, H, "\n".join(body), "metroidvania world map")
+
+
+def _mv_bars(d):
+    rooms = {(r["x"], r["y"]) for r in d["rooms"]}
+    A = len(d["abilities"])
+    bad_door = sum(1 for dr in d["doors"] if tuple(dr["a"]) not in rooms or tuple(dr["b"]) not in rooms
+                   or abs(dr["a"][0] - dr["b"][0]) + abs(dr["a"][1] - dr["b"][1]) != 1
+                   or (dr["gate"] is not None and not 0 <= dr["gate"] < A))
+    w = _mv_walk(d)
+    reached = set(w["seen"])
+    useless = [d["abilities"][i]["kind"] for i in range(A)
+               if set(_mv_walk(d, without=i)["seen"]) >= rooms]
+    # no softlock: from every room, holding what you held on first arriving, the start is reachable again
+    g = _mv_graph(d)
+    stuck = 0
+    st = tuple(d["start"])
+    for c, have in w["first"].items():
+        if st not in _mv_reach(g, c, have):
+            stuck += 1
+    one_each = sorted(tuple(a["room"]) for a in d["abilities"])
+    return [("doors only between side-neighbour rooms, gates name a real ability", bad_door == 0,
+             "%d doors, %d bad" % (len(d["doors"]), bad_door)),
+            ("completable: playing from the start reaches every room, every ability and the boss",
+             reached == rooms and len(w["have"]) == A and tuple(d["boss"]) in reached,
+             "%d of %d rooms, %d of %d abilities, pickup order %s"
+             % (len(reached & rooms), len(rooms), len(w["have"]), A, w["order"])),
+            ("no softlock: from every room the start is reachable with the abilities held on arrival", stuck == 0,
+             "%d rooms strand the player" % stuck),
+            ("every ability gates something (without it some room is out of reach)", not useless,
+             ", ".join(useless) or "all %d needed" % A),
+            ("one ability per room, none in the start room", len(set(one_each)) == A and st not in one_each,
+             "%d items" % len(one_each))]
+
+
 # ---------------------------------------------------------------- dispatch and check
 
 GEN = dict(nodemap=gen_nodemap, roomgrid=gen_roomgrid, platformer=gen_platformer, wfc=gen_wfc,
-           skirmish=gen_skirmish, metro=gen_metro, maze=gen_maze, realms=gen_realms)
+           skirmish=gen_skirmish, metro=gen_metro, maze=gen_maze, realms=gen_realms, metroidvania=gen_metroidvania)
 BARS = dict(nodemap=_nodemap_bars, roomgrid=_roomgrid_bars, platformer=_platformer_bars, wfc=_wfc_bars,
-            skirmish=_skirmish_bars, metro=_metro_bars, maze=_maze_bars)
+            skirmish=_skirmish_bars, metro=_metro_bars, maze=_maze_bars, metroidvania=_mv_bars)
 
 
 def regenerate(d, out):

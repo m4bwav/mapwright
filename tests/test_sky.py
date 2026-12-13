@@ -108,5 +108,15 @@ class StarChartStyle(unittest.TestCase):
         self.assertEqual(R.style_bars("topographic"), [])
 
 
+
+class SampleLabels(unittest.TestCase):
+    def test_every_sample_star_is_labelled(self):
+        stars = S.read_stars(SAMPLE)
+        for proj in ("stereographic", "sinusoidal"):
+            for orient in ("sky", "globe"):
+                svg, _ = S.render(stars, proj, orient)
+                self.assertEqual(svg.count('font-size="11" text-anchor'), len(stars), (proj, orient))
+                self.assertTrue(all(b[1] for b in S.check(_, svg)), (proj, orient))
+
 if __name__ == "__main__":
     unittest.main()

@@ -335,6 +335,63 @@ def place_seed(world_seed, kind, ident):
     return int.from_bytes(hashlib.blake2b(key, digest_size=8).digest(), "big") >> 1
 
 
+def _sector_worlds(r, cols, rows, density, namer=None):
+    worlds = []
+    for c in range(cols):
+        for rw in range(rows):
+            if r.random() < density:
+                wc = world_code(r)
+                st = _weighted(r, STARS)
+                worlds.append(dict(id=len(worlds), col=c, row=rw, hex="%02d%02d" % (c + 1, rw + 1),
+                                   name=namer.name("world", (c, rw)) if namer else "", uwp=wc["uwp"], hyd=wc["hyd"],
+                                   pop=wc["pop"], pbg=wc["pbg"], star=st, w=wc["worlds"]))
+            else:
+                # keep the draw count fixed per hex so one change never shifts later hexes
+                for _ in range(20):
+                    r.random()
+    return worlds
+
+
+def sector_star(sector_seed, hex_id, size="subsector", density=0.5):
+    """The Stars entry a generated sector gives one hex (None if the hex is empty or off the grid)."""
+    cols, rows = (8, 10) if size == "subsector" else (32, 40)
+    for w in _sector_worlds(P.Rng(sector_seed, 101), cols, rows, density):
+        if w["hex"] == hex_id:
+            return w["star"]
+    return None
+
+
+# Main-sequence masses by spectral type (solar masses), anchors after Pecaut and Mamajek (2013) as tabulated
+# in Mamajek's "A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence"; linear between anchors.
+MS_MASS = (("A0", 2.18), ("A5", 1.86), ("F0", 1.59), ("F5", 1.33), ("G0", 1.06), ("G2", 1.02), ("G5", 0.98),
+           ("G8", 0.94), ("K0", 0.88), ("K5", 0.70), ("M0", 0.57), ("M2", 0.44), ("M5", 0.16), ("M9", 0.08))
+# Giants (luminosity class III): rough mass, luminosity and radius (solar units) by class letter.
+GIANT = {"A": (2.5, 60.0, 3.5), "F": (2.0, 40.0, 4.0), "G": (2.5, 50.0, 10.0), "K": (1.5, 100.0, 25.0),
+         "M": (1.3, 450.0, 50.0)}
+CLS_ORDER = "AFGKM"
+
+
+def parse_spectral(text):
+    """'G8 V' -> ('G', 8, 'V'). The first star of a Stars column; None when it does not parse."""
+    parts = (text or "").split()
+    if not parts or not parts[0][:1] in CLS_ORDER:
+        return None
+    sub = parts[0][1:2]
+    lum = parts[1] if len(parts) > 1 and parts[1] in ("Ia", "Ib", "II", "III", "IV", "V", "VI") else "V"
+    return parts[0][0], int(sub) if sub.isdigit() else 5, lum
+
+
+def ms_mass(cls, sub):
+    x = CLS_ORDER.index(cls) * 10 + sub
+    pts = [(CLS_ORDER.index(k[0]) * 10 + int(k[1]), m) for k, m in MS_MASS]
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x0, m0), (x1, m1) in zip(pts, pts[1:]):
+        if x <= x1:
+            return m0 + (m1 - m0) * (x - x0) / float(x1 - x0)
+    return pts[-1][1]
+
+
 def gen_sector(seed, out, size="subsector", density=0.5, jump=2, real=False, radius_pc=6.0, version="0.6.0",
                name_style=None, systems=False, hazards=0):
     t0 = time.perf_counter()
@@ -364,19 +421,7 @@ def gen_sector(seed, out, size="subsector", density=0.5, jump=2, real=False, rad
             raise ValueError("--size is subsector or sector")
         if not 0.05 <= density <= 1.0:
             raise ValueError("--density must be in 0.05..1")
-        worlds = []
-        for c in range(cols):
-            for rw in range(rows):
-                if r.random() < density:
-                    wc = world_code(r)
-                    st = _weighted(r, STARS)
-                    worlds.append(dict(id=len(worlds), col=c, row=rw, hex="%02d%02d" % (c + 1, rw + 1),
-                                       name=namer.name("world", (c, rw)), uwp=wc["uwp"], hyd=wc["hyd"], pop=wc["pop"],
-                                       pbg=wc["pbg"], star=st, w=wc["worlds"]))
-                else:
-                    # keep the draw count fixed per hex so one change never shifts later hexes
-                    for _ in range(20):
-                        r.random()
+        worlds = _sector_worlds(r, cols, rows, density, namer)
         if len(worlds) < 2:
             raise ValueError("fewer than two worlds; raise --density")
         pts = [hex_center(w["col"], w["row"], 1.0) for w in worlds]
@@ -419,7 +464,7 @@ def gen_sector(seed, out, size="subsector", density=0.5, jump=2, real=False, rad
         # each world's system from its own place seed; gen system --sector-seed S --hex H makes the same files
         for w in worlds:
             gen_system(None, os.path.join(out, "systems", w["hex"]), version=version, name_style=name_style,
-                       sector_seed=seed, hex_id=w["hex"])
+                       sector_seed=seed, hex_id=w["hex"], star_spec=w["star"])
     t = dict(generate=_r(t1 - t0, 3), total=_r(time.perf_counter() - t0, 3))
     return dict(out=out, kind="sector", name=name, worlds=len(worlds), routes=len(routes),
                 long=sum(1 for x in routes if x["kind"] == "long"), times=t)
@@ -606,7 +651,7 @@ def _sector_bars(d):
 
 
 # ================================================================== system
-MS = {"M": (0.35, "#ff9b5e"), "K": (0.75, "#ffc98a"), "G": (1.0, "#fff1c4"), "F": (1.3, "#f6f6ff")}
+MS = {"A": (2.0, "#cad8ff"), "M": (0.35, "#ff9b5e"), "K": (0.75, "#ffc98a"), "G": (1.0, "#fff1c4"), "F": (1.3, "#f6f6ff")}
 ME = 3.003e-6          # Earth mass in solar masses
 RE_AU = 4.2635e-5      # Earth radius in AU
 RSUN_AU = 0.00465047
@@ -672,11 +717,14 @@ def _pin_from_tab(path, hex_id):
     pbg = (w.get("PBG") or "").strip()
     gg = int(pbg[2]) if len(pbg) == 3 and pbg[2].isdigit() else None
     belts = int(pbg[1]) if len(pbg) == 3 and pbg[1].isdigit() else None
-    return dict(star=st if st in MS else None, star_raw=w.get("Stars"), giants=gg, belts=belts, uwp=w.get("UWP"))
+    spec = parse_spectral(w.get("Stars"))
+    return dict(star=st if st in MS else None, star_raw=w.get("Stars"), giants=gg, belts=belts, uwp=w.get("UWP"),
+                spectral=spec)
 
 
 def gen_system(seed, out, star=None, planets=None, version="0.6.0", name_style=None, sector_seed=None,
-               hex_id=None, lock="distance", companion=None, tab=None):
+               hex_id=None, lock="distance", companion=None, tab=None, star_spec=None, sector_size="subsector",
+               sector_density=0.5):
     """companion: None, "random" or (mass_ratio, a_au, e); tab: a T5 tab file whose --hex row pins star and giants."""
     t0 = time.perf_counter()
     if (sector_seed is None) != (hex_id is None):
@@ -694,17 +742,33 @@ def gen_system(seed, out, star=None, planets=None, version="0.6.0", name_style=N
         raise ValueError("give --seed, or --sector-seed with --hex")
     pin = _pin_from_tab(tab, hex_id) if tab is not None else None
     pin_giants = pin["giants"] if pin else None
-    if pin and pin["star"] and not star:
-        star = pin["star"]
+    # the sector's full star (class, subtype, luminosity class): from the tab row, else from the sector's own seed
+    spec = None
+    if not star:
+        if star_spec:
+            spec = parse_spectral(star_spec)
+        elif pin:
+            spec = pin["spectral"]
+        elif hex_id is not None:
+            spec = parse_spectral(sector_star(sector_seed, hex_id, sector_size, sector_density))
+    if spec:
+        star = spec[0]
     r = P.Rng(seed, 202)
     lang = mpw_names.make_language(seed, name_style)
     namer = mpw_names.Namer(lang)
     cls = star or _weighted(r, [("M", 40), ("K", 25), ("G", 20), ("F", 15)])
-    if cls not in MS:
+    if cls not in MS and not spec:
         raise ValueError("--star is one of M, K, G, F")
-    mass = MS[cls][0] * r.uniform(0.9, 1.1)
+    mass = MS.get(cls, (1.0,))[0] * r.uniform(0.9, 1.1)
     lum = mass ** 4 if mass > 0.43 else 0.23 * mass ** 2.3
     srad = mass ** 0.8 * RSUN_AU
+    if spec and spec[2] in ("Ia", "Ib", "II", "III"):
+        mass, lum, rr = GIANT[spec[0]]
+        srad = rr * RSUN_AU
+    elif spec:
+        mass = ms_mass(spec[0], spec[1])
+        lum = mass ** 4 if mass > 0.43 else 0.23 * mass ** 2.3
+        srad = mass ** 0.8 * RSUN_AU
     hz = (0.95 * math.sqrt(lum), 1.67 * math.sqrt(lum))
     snow = 2.7 * math.sqrt(lum)
     n = planets or r.randint(4, 9)
@@ -793,7 +857,9 @@ def gen_system(seed, out, star=None, planets=None, version="0.6.0", name_style=N
     age = _system_age(seed, mass)
     bodies = _orbit_physics(seed, bodies, mass, lum, lock, comp, age)
     belts = system_belts(bodies)
-    sysd = dict(star=dict(name=sname, cls=cls, spectral="%s%d V" % (cls, r.randint(0, 9)), mass_sun=_r(mass, 4),
+    sub_draw = r.randint(0, 9)
+    spectral = "%s%d %s" % (spec[0], spec[1], spec[2]) if spec else "%s%d V" % (cls, sub_draw)
+    sysd = dict(star=dict(name=sname, cls=cls, spectral=spectral, mass_sun=_r(mass, 4),
                           luminosity_sun=_r(lum, 5), radius_au=_r(srad, 7), age_gyr=age),
                 habitable_zone_au=[_r(hz[0], 4), _r(hz[1], 4)], snow_line_au=_r(snow, 4), bodies=bodies,
                 lock_rule=lock,
@@ -806,6 +872,10 @@ def gen_system(seed, out, star=None, planets=None, version="0.6.0", name_style=N
         sysd["pinned"] = dict(hex=hex_id, star=pin["star"], stars_column=pin["star_raw"], gas_giants=pin_giants,
                               belts_not_generated=pin["belts"], uwp=pin["uwp"])
     params = dict(star=star, planets=planets, name_style=name_style)
+    if spec:
+        params["star"], params["star_spec"] = None, spectral
+    if hex_id is not None and (sector_size, sector_density) != ("subsector", 0.5):
+        params["sector_size"], params["sector_density"] = sector_size, sector_density
     if lock != "distance":
         params["lock"] = lock
     if companion is not None:
@@ -1670,10 +1740,10 @@ def regenerate(d, tmp):
         gen_sector(rc["seed"], tmp, p["size"], p["density"], p["jump"], p["real"], p["radius_pc"], v, p["name_style"],
                    hazards=p.get("hazards", 0))
     elif k == "system":
-        pl = rc.get("place") if p.get("tab") else None
+        pl = rc.get("place") if (p.get("tab") or p.get("star_spec")) else None
         gen_system(None if pl else rc["seed"], tmp, p["star"], p["planets"], v, p["name_style"],
                    pl and pl["sector_seed"], pl and pl["hex"], p.get("lock", "distance"), p.get("companion"),
-                   p.get("tab"))
+                   p.get("tab"), p.get("star_spec"), p.get("sector_size", "subsector"), p.get("sector_density", 0.5))
     elif k == "planet":
         gen_planet(rc["seed"], tmp, p["kind"], p["width"], v, p.get("sampling", "sphere"), p.get("clouds", False))
     else:
