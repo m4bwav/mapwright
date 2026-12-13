@@ -30,3 +30,16 @@
 - `MPW check DIR`: 14 land proof bars, then 3 label bars, (downhill rivers, no splits, one outlet per lake, byte-identical regeneration, child coast and rivers within 1 parent spacing, climate sanity, settlements on dry land, settlements of a landmass joined by roads, no road through water, names unique and present, names and features byte-identical, child keeps parent settlements and roads within 1 parent + 1 child spacing, every port touches open sea and matches the recipe's port list). Exit 1 on any failure; run it before handing a map over.
 - Since 0.23.0 blocks takes `--corridor N` too (halls and the hub square N wide around the block middle line; measured seeds 1-100 at 48x36: agent 2 at corridor 2 reaches every room in 97, agent 3 at corridor 3 in 84). Since 0.22.0 cyclic takes `--corridor N` too (locks and one-way flags cover every gap square; agent 2 at corridor 2 reaches every room 100/100). Since 0.21.0: `gen dungeon --corridor N` (bsp, 1 to 3, default 1 unchanged) widens every corridor to N squares and leaves room openings as open gaps (no doors). Measured over seeds 1-100 at 48x36: an agent-2 body reaches every room in 0 maps at corridor 1, 100 at corridor 2; agent 3 at corridor 3 in 97 (rooms narrower than 3 squares).
 - Since 0.20.0: `path --agent N` routes an N x N body on square dungeon and battle grids (top-left anchored, the same erosion as `export --nav --agent N`); one-square doors block bodies wider than one square.
+
+## Eight more types (1.3.0)
+
+Research, rules, measured numbers and sources: [more-map-types.md](more-map-types.md). Each writes recipe.json, a data file and map.svg; `MPW check DIR` runs its bars and byte-identical regeneration. All run under 0.05 s except wfc (about 1.5 s at 48 x 32).
+
+- `MPW gen nodemap [--floors 15 --width 7 --paths 6 --easy]`: run map to a boss; nodemap.json.
+- `MPW gen roomgrid [--level 1 --cols 9 --rows 8]`: room-grid floor with boss, treasure, shop, secret room; roomgrid.json.
+- `MPW gen platformer [--cols 4 --rows 4]`: side-view level, 10 x 8 tiles per room, guaranteed route; level.json (`tiles` rows, key `# . E X $`).
+- `MPW gen wfc [--w 48 --h 32 --clump 6 --island]`: terrain tiles by wave function collapse; tiles.json.
+- `MPW gen skirmish [--size 64 --players 2|4]`: symmetric fair strategy map; skirmish.json.
+- `MPW gen metro [--lines 5 --grid 40 --name-style S]`: octilinear metro diagram; metro.json.
+- `MPW gen maze [--w 24 --h 16 --algo backtracker|wilson|prim|kruskal --braid 0]`: maze with solution; maze.json.
+- `MPW gen realms --parent WORLD [--count 6]`: realms grown from settlements over a world or region; realms.json. Move the folder with its parent.

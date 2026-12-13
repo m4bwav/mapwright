@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1542,7 +1542,72 @@ def _load_rules(path):
     return mpw_biome.load_rules(path)
 
 
+MORE = ("nodemap", "roomgrid", "platformer", "wfc", "skirmish", "metro", "maze", "realms")
+
+
+def _more_parsers(gs):
+    def p(name, help_):
+        x = gs.add_parser(name, help=help_)
+        x.add_argument("--seed", type=int, default=1)
+        x.add_argument("--out", required=True)
+        x.add_argument("--json", action="store_true")
+        return x
+    x = p("nodemap", "run map: floors of rooms joined by non-crossing paths to a boss, room types by odds and rules")
+    x.add_argument("--floors", type=int, default=15)
+    x.add_argument("--width", type=int, default=7)
+    x.add_argument("--paths", type=int, default=6)
+    x.add_argument("--easy", action="store_true", help="fewer elites (53/8 monster/elite odds)")
+    x = p("roomgrid", "room-grid floor: rooms grown on a grid from the middle, boss on the farthest dead end, "
+          "treasure, shop and a secret room")
+    x.add_argument("--level", type=int, default=1)
+    x.add_argument("--cols", type=int, default=9)
+    x.add_argument("--rows", type=int, default=8)
+    x = p("platformer", "side-view level: a grid of rooms with a guaranteed drop-down route from entrance to exit")
+    x.add_argument("--cols", type=int, default=4)
+    x.add_argument("--rows", type=int, default=4)
+    x = p("wfc", "terrain tile map by wave function collapse: every neighbour pair allowed, restarts counted")
+    x.add_argument("--w", type=int, default=48)
+    x.add_argument("--h", type=int, default=32)
+    x.add_argument("--island", action="store_true", help="pre-fill the border with deep water")
+    x.add_argument("--clump", type=float, default=6, help="weight boost per settled neighbour of the same tile "
+                   "(0 = plain WFC noise)")
+    x = p("skirmish", "fair strategy map for 2 or 4 players: rotational symmetry, resources in distance rings, "
+          "carved connections")
+    x.add_argument("--size", type=int, default=64)
+    x.add_argument("--players", type=int, default=2)
+    x = p("metro", "octilinear metro diagram: lines at 45-degree angles, interchanges, named stations")
+    x.add_argument("--lines", type=int, default=5)
+    x.add_argument("--grid", type=int, default=40)
+    x.add_argument("--name-style", help="name sound pattern (`names --list`)")
+    x = p("maze", "maze: backtracker, wilson, prim or kruskal, optional braiding, with the solution")
+    x.add_argument("--w", type=int, default=24)
+    x.add_argument("--h", type=int, default=16)
+    x.add_argument("--algo", default="backtracker", choices=("backtracker", "wilson", "prim", "kruskal"))
+    x.add_argument("--braid", type=float, default=0.0, help="share of dead ends opened into loops (0-1)")
+    x = p("realms", "political realms on a world: capitals from its settlements grow over land by travel cost")
+    x.add_argument("--parent", required=True, help="world or region recipe folder")
+    x.add_argument("--count", type=int, default=6)
+
+
+def cmd_gen_more(a):
+    import mpw_more
+    keys = dict(nodemap=("floors", "width", "paths", "easy"), roomgrid=("level", "cols", "rows"),
+                platformer=("cols", "rows"), wfc=("w", "h", "island", "clump"), skirmish=("size", "players"),
+                metro=("lines", "grid", "name_style"), maze=("w", "h", "algo", "braid"), realms=("parent", "count"))
+    try:
+        r = mpw_more.GEN[a.what](a.seed, a.out, version=VERSION, **{k: getattr(a, k) for k in keys[a.what]})
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(r, indent=1))
+    else:
+        print("wrote %s: %s %s in %.2f s" % (r["out"], a.what, ", ".join(
+            "%s %s" % (k, v) for k, v in r.items() if k not in ("out", "times")), r["times"]["total"]))
+
+
 def cmd_gen(a):
+    if a.what in MORE:
+        return cmd_gen_more(a)
     if a.what in ("city", "dungeon", "battle"):
         return cmd_gen_place(a)
     if a.what in SPACE:
@@ -1765,6 +1830,16 @@ def cmd_check(a):
     g = _gen()
     if not os.path.isfile(os.path.join(a.dir, "recipe.json")):
         die("no recipe.json in " + a.dir)
+    if _kind(a.dir) in MORE:
+        import mpw_more
+        bars = mpw_more.check(a.dir, determinism=not a.no_regen)
+        bad = 0
+        for n, name, ok, detail in bars:
+            print("%2d %s %s (%s)" % (n, "PASS" if ok else "FAIL", name, detail))
+            bad += not ok
+        if bad:
+            sys.exit(1)
+        return
     if _kind(a.dir) in ("city", "dungeon", "battle"):
         bars = _places().check(a.dir, determinism=not a.no_regen, labels=not a.no_labels)
     elif _kind(a.dir) in SPACE:
@@ -2527,6 +2602,7 @@ def build_parser():
         x.add_argument("--style", choices=("ink-and-parchment", "blueprint", "old-school", "vellum", "battlemat", "fantasy"))
         x.add_argument("--name-style", help="name sound pattern (`names --list`)")
         x.add_argument("--json", action="store_true")
+    _more_parsers(gs)
     s.set_defaults(fn=cmd_gen)
 
     s = sub.add_parser("export", help="recipe to game, tabletop, 3D and print files: engine heightmaps, Tiled maps, "
