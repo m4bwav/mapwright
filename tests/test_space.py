@@ -203,6 +203,32 @@ class TestOrbitPhysics(SpaceBase):
             S.gen_system(seed, out, companion="random", lock="physics")
             self.assertEqual(failed(S.check(out, seed == 1, False)), [], seed)
 
+    def test_system_honours_the_sectors_full_star(self):
+        # regression: --sector-seed 5 --hex 0102 made M8 V while sector.tab said G8 V (--tab gave G5 V)
+        sec = self.d("sec5")
+        S.gen_sector(5, sec)
+        with open(os.path.join(sec, "sector.tab"), encoding="utf-8") as f:
+            rows = S.read_t5_tab(f.read())
+        stars = {w["Hex"]: w["Stars"] for w in rows}
+        self.assertEqual(stars["0102"], "G8 V")
+        for tab in (None, os.path.join(sec, "sector.tab")):
+            out = self.d("sys5-%s" % bool(tab))
+            S.gen_system(None, out, sector_seed=5, hex_id="0102", tab=tab)
+            self.assertEqual(P.load(out, "system.json")["star"]["spectral"], "G8 V")
+            self.assertEqual(failed(S.check(out, True, False)), [])
+        for hx, want in sorted(stars.items())[:12]:
+            out = self.d("sysall-" + hx)
+            S.gen_system(None, out, sector_seed=5, hex_id=hx)
+            self.assertEqual(P.load(out, "system.json")["star"]["spectral"], want, hx)
+        # gen sector --systems writes the same system as gen system --sector-seed --hex
+        both = self.d("sec5sys")
+        S.gen_sector(5, both, systems=True)
+        a = P.load(os.path.join(both, "systems", "0102"), "system.json")
+        self.assertEqual(a, P.load(self.d("sys5-False"), "system.json"))
+        g = S.parse_spectral("M0 III")
+        self.assertEqual(g, ("M", 0, "III"))
+        self.assertAlmostEqual(S.ms_mass("G", 2), 1.02)
+
     def test_tab_row_pins_star_and_giants(self):
         sec = self.d("pinsec")
         S.gen_sector(11, sec, density=0.6)

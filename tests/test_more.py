@@ -69,6 +69,58 @@ class MoreTypesTest(unittest.TestCase):
         self.sweep("metro", range(1, 21))
         self.sweep("metro", range(1, 4), lines=8, grid=60)
 
+    def test_metro_labels_never_overlap(self):
+        for kw in (dict(), dict(lines=8, grid=30)):
+            for seed in range(1, 31):
+                out = os.path.join(self.tmp, "ml-%d-%d" % (seed, len(kw)))
+                M.gen_metro(seed, out, **kw)
+                d = json.load(open(os.path.join(out, "metro.json"), encoding="utf-8"))
+                boxes = [(b["x0"], b["y0"], b["x1"], b["y1"]) for b in d["labels"]]
+                self.assertEqual(len(boxes), len(d["stations"]))
+                W = d["grid"] * M.MS + 2 * M.MPAD
+                for i, a in enumerate(boxes):
+                    self.assertTrue(a[0] >= 0 and a[1] >= 0 and a[2] <= W and a[3] <= W, (seed, a))
+                    for b in boxes[:i]:
+                        self.assertFalse(M._box_hit(a, b, 0), (seed, kw, a, b))
+        d["labels"][1] = dict(d["labels"][0])
+        self.assertFalse(M._metro_bars(d)[0][1])
+
+    def test_metroidvania(self):
+        self.sweep("metroidvania", range(1, 121))
+        self.sweep("metroidvania", range(1, 21), abilities=6, cols=14, rows=9)
+        self.sweep("metroidvania", range(1, 21), abilities=2, cols=6, rows=4, loops=1.0)
+        a, b = os.path.join(self.tmp, "mv-a"), os.path.join(self.tmp, "mv-b")
+        M.gen_metroidvania(9, a)
+        M.gen_metroidvania(9, b)
+        for f in ("metroidvania.json", "map.svg"):
+            self.assertEqual(open(os.path.join(a, f), "rb").read(), open(os.path.join(b, f), "rb").read())
+        M.gen_metroidvania(10, b)
+        self.assertNotEqual(open(os.path.join(a, "map.svg"), "rb").read(), open(os.path.join(b, "map.svg"), "rb").read())
+
+    def test_metroidvania_bars_catch_softlock_and_lost_item(self):
+        out = os.path.join(self.tmp, "mv-broken")
+        M.gen_metroidvania(4, out)
+        d = json.load(open(os.path.join(out, "metroidvania.json"), encoding="utf-8"))
+        # move the first ability behind its own gate: no longer completable
+        last = [r for r in d["rooms"] if r["zone"] == len(d["abilities"])][0]
+        bad = json.loads(json.dumps(d))
+        bad["abilities"][0]["room"] = [last["x"], last["y"]]
+        self.assertFalse(M._mv_bars(bad)[1][1])
+        # make every door at the start a one-way drop out of it: the player cannot come back
+        bad = json.loads(json.dumps(d))
+        for dr in bad["doors"]:
+            if d["start"] in (dr["a"], dr["b"]):
+                other = dr["b"] if dr["a"] == d["start"] else dr["a"]
+                dr["oneway"], dr["gate"] = [d["start"], other], None
+        self.assertFalse(M._mv_bars(bad)[2][1])
+
+    def test_render_converts_map_svg(self):
+        out = os.path.join(self.tmp, "mv-render")
+        M.gen_metroidvania(2, out)
+        svg = os.path.join(self.tmp, "mv.svg")
+        self.assertIn("wrote", run_cli("render", out, "-o", svg))
+        self.assertEqual(open(svg, encoding="utf-8").read(), open(os.path.join(out, "map.svg"), encoding="utf-8").read())
+
     def test_maze(self):
         for algo in ("backtracker", "wilson", "prim", "kruskal"):
             self.sweep("maze", range(1, 6), algo=algo)

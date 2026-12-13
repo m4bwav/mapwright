@@ -1,4 +1,4 @@
-# Eight more map types: research and what was built
+# More map types: research and what was built
 
 Loaded on demand from skills/mapwright/SKILL.md. Code: `scripts/mpw_more.py`. CLI: [cli-generate.md](cli-generate.md).
 
@@ -49,15 +49,16 @@ Source: [game-map-generation.md section 7.2](game-map-generation.md#72-age-of-em
 
 ## 6. Octilinear metro diagram (`gen metro`)
 
-Sources (from memory, not rechecked 2026-12-13): Harry Beck's 1931 London Underground diagram set the style of straight lines at 0, 45 and 90 degrees with even station spacing. Nöllenburg and Wolff, "Drawing and labeling high-quality metro maps by mixed-integer programming", IEEE TVCG 17(5), 2011, list the hard rules (octilinear edges, kept neighbour order, no crossings) and soft ones (few bends, straight lines through stations, even edge lengths).
+Sources (verified 2026-12-13): Harry Beck drew his London Underground diagram in 1931; it was trialled in 1932 and first issued as a pocket map in January 1933 ([TfL](https://tfl.gov.uk/corporate/about-tfl/culture-and-heritage/art-and-design/harry-becks-tube-map), [London Transport Museum](https://ltmuseum.co.uk/collections/stories/design/transforming-tube-map-harry-becks-iconic-design)). It set the style of straight lines at 0, 45 and 90 degrees with even station spacing. Nöllenburg and Wolff, "Drawing and Labeling High-Quality Metro Maps by Mixed-Integer Programming", IEEE TVCG 17(5):626-641, 2011, doi:10.1109/TVCG.2010.81 ([author PDF](https://i11www.iti.kit.edu/extra/publications/nw-dlhqm-10.pdf)), treat layout and labelling as one problem, each NP-hard alone; hard rules (octilinear edges, kept neighbour order, no crossings) and soft ones (few bends, straight lines through stations, even edge lengths). The rule lists are our summary of that paper, not quoted.
 
 - Lines start on the edge aimed at the centre and walk a grid one step at a time, turning only by 45 degrees after at least 3 straight steps. A line stops before reusing a node of its own, sharing track, or crossing a diagonal of another line between nodes.
 - Lines must join through shared nodes into one network, else the set is redrawn (mean 0.32 redraws, max 2). Stations: termini, every interchange, and stops every 2 to 4 steps with no two stations side by side. Names from `names`.
-- Bars: octilinear segments, no bend over 45 degrees, crossings only at stations and no shared track, network connected, interchanges and termini are stations. Mean 7.6 interchanges with 5 lines. Known weak spot: labels can overlap near busy interchanges; there is no label placer yet.
+- Labels (1.4): a greedy placer, not the paper's integer program. Busiest stations first; 8 spots around each station at 6 to 48 px out and font sizes 10 down to 6; a spot must stay on the canvas and clear every placed label and every station dot, and among those the one crossing fewest track segments wins. Over 120 maps (seeds 1 to 40 at 5 lines/grid 40, 8/60 and 8/30; 9837 stations): 0 label overlaps, 0 off canvas, 0 unplaced, 2 labels touching track. Text width is estimated at 0.6 em per character. About 0.06 s per map.
+- Bars: labels clear of each other and the edge with every station named, octilinear segments, no bend over 45 degrees, crossings only at stations and no shared track, network connected, interchanges and termini are stations. Mean 7.6 interchanges with 5 lines.
 
 ## 7. Maze (`gen maze`)
 
-Sources (from memory, not rechecked 2026-12-13): Jamis Buck, Mazes for Programmers (Pragmatic Bookshelf, 2015) for the algorithms, their biases and braiding; David Wilson, "Generating random spanning trees more quickly than the cover time", STOC 1996, for the loop-erased random walk that gives a uniform spanning tree.
+Sources (verified 2026-12-13): Jamis Buck, Mazes for Programmers (Pragmatic Bookshelf, July 2015) for the algorithms, their biases and braiding; its "Braiding Mazes" section defines a braid maze as one with no dead ends and controls braiding by dead-end culling ([O'Reilly preview](https://www.oreilly.com/library/view/mazes-for-programmers/9781680501315/f_0066.html)). David Bruce Wilson, "Generating random spanning trees more quickly than the cover time", STOC 1996 ([PDF](https://sites.math.rutgers.edu/~zeilberg/akherim/WilsonSpanningTree.pdf)): loop-erased random walks give a uniform spanning tree in expected time tied to the mean hitting time.
 
 - `--algo backtracker` (long winding passages), `wilson` (unbiased), `prim` (many short dead ends), `kruskal`. `--braid F` opens that share of dead ends into loops, joining two dead ends where it can.
 - Measured dead-end share at 24 x 16: backtracker 10.6 percent, wilson 29.0, kruskal 30.1, prim 31.8. Mean solution length (entrance top left, exit bottom right): 112, 61, 58, 44 steps.
@@ -65,12 +66,21 @@ Sources (from memory, not rechecked 2026-12-13): Jamis Buck, Mazes for Programme
 
 ## 8. Political realms on a world (`gen realms`)
 
-Source (from memory, not rechecked 2026-12-13): the expansion-by-cost approach of Azgaar's Fantasy Map Generator, where states grow from capitals over a cost surface (terrain, rivers) rather than by straight-line distance.
+Source (verified 2026-12-13, corrected): Azgaar's Fantasy Map Generator ([repo](https://github.com/Azgaar/Fantasy-Map-Generator), [wiki](https://github.com/Azgaar/Fantasy-Map-Generator/wiki)) grows cultures and states over a cost surface rather than by straight-line distance. States start from a capital burg and expand through a priority queue; cost depends on biome (tundra, glacier and taiga dear, native biome cheap), culture match and expansionism, which divides the cost. Our rule takes only the idea (multi-source cheapest-cost growth from capitals); the memory version said "terrain, rivers", and the river penalty here is our own choice, not FMG's.
 
 - Capitals: cities first, then towns by score, at least 6 cell spacings apart, up to `--count`. Multi-source Dijkstra over 8 neighbours of land cells; step cost grows with height change and high ground, entering a river adds 3 spacings, each realm has a seeded reach of 0.85 to 1.15 so borders are not plain bisectors.
 - A shortest-path tree keeps each realm in one piece. Islands with no capital stay unclaimed and are counted.
 - Bars: capital inside its realm, realms contiguous, all land reachable from a capital claimed, no sea claimed. The folder stores its parent's path relative to itself, as `gen region` does.
 
+## 9. Metroidvania world map (`gen metroidvania`)
+
+Sources (verified 2026-12-13): Joris Dormans, "Adventures in Level Design: Generating Missions and Spaces for Action Adventure Games", PCG Workshop 2010, doi:10.1145/1814256.1814257 ([PDF](https://www.pcgworkshop.com/archive/dormans2010adventures.pdf)): generate the mission (what to do, in what order: locks and keys) apart from the space, with graph grammars. Boris the Brave, "Dungeon Generation in Unexplored" (2021, [post](https://www.boristhebrave.com/2021/04/10/dungeon-generation-in-unexplored/)) on lock-and-key cycles in Dormans' game. Background: [game-map-generation.md section 3](game-map-generation.md#3-graph-first-generation-and-grammars).
+
+- Not a grammar: staged growth, which gives the same guarantee more simply. Rooms sit on a `--cols` x `--rows` grid, about 62 percent filled. Zone 0 grows from the start on the left edge; ability k (dash, double jump, swim, grapple, bomb or key, `--abilities` 2 to 6 of them in seeded order) lies at the far end of zone k; one door needing ability k leads into zone k+1, which grows only from its own rooms. The boss sits at the far end of the last zone.
+- `--loops` (default 0.4) adds doors between neighbouring rooms: into a later zone always gated by that zone's own ability (an earlier gate would make an ability optional), within a zone open, a shortcut behind an earlier ability, or a one-way drop.
+- Bars: doors only between side neighbours and naming real abilities; completable (a walk from the start that picks up every reachable ability and repeats reaches every room, every ability and the boss); no softlock (from every room, with the abilities held on first arriving, the start can be reached again, one-way drops honoured); every ability gates something (without it some room is out of reach); one ability per room, none at the start. Over 450 maps (seeds 1 to 150 at defaults, 6 abilities on 14 x 9, 2 abilities on 6 x 4 with every loop): all bars pass; 87 regrowths in all.
+- map.svg: rooms coloured by area, gated doors in the ability's colour with its letter, ability pickups as lettered circles, S start, X boss, triangles for one-way drops, and a legend of gate types with where each ability is found and which area it opens.
+
 ## Not built (candidates for later)
 
-Transit with real geography (octilinear layout of a real network), Metroidvania world maps with ability gates (graph grammar, [game-map-generation.md section 3](game-map-generation.md#3-graph-first-generation-and-grammars)), treasure maps with a pictorial route, and a label placer for metro stations.
+Transit with real geography (octilinear layout of a real network) and treasure maps with a pictorial route.

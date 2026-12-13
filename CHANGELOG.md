@@ -4,6 +4,13 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+## Unreleased
+
+### C-20261213-2 · 2026-12-13 · metro labels, metroidvania, sector stars, seasonal rain, sky labels
+- because: the open items of 1.3.0 and of HANDOFF: metro labels overlapped near interchanges; metro, maze and realms sources were from memory; Metroidvania maps were a listed candidate; gen system ignored the sector's star (M8 V for G8 V); climate model 2 could not make s, w, Am or Aw; sky-sample placed 15 of 16 labels.
+- files: scripts/mpw_more.py, scripts/mpw_space.py, scripts/mpw_gen.py, scripts/mpw_render.py, scripts/mpw_sky.py, scripts/mpw.py, tests/test_more.py, tests/test_space.py, tests/test_climate.py, tests/test_sky.py, references/more-map-types.md, references/cli-generate.md, references/cli-render.md, skills/mapwright/SKILL.md
+`gen metro` places labels greedily (0 overlaps over 9837 stations) and checks them in a new bar. Sources for metro, maze and realms checked on the web: Beck's date made precise (drawn 1931, issued 1933), the realms note corrected to what FMG does. New `gen metroidvania`: areas behind ability gates with bars for completable, no softlock and every gate needed (450 seeds). `gen system --sector-seed --hex` and `--tab` keep the sector's full star (class, subtype, luminosity). Climate model 2 splits each year's rain by month (rain belt following the sun, subtropical high, east-coast monsoon) so Koppen gives Am, Aw, Cs, Cw and Dw; new `render --style koppen`. `sky` tries 16 label spots and places all 16 sample labels. `render` on the more-types folders converts map.svg.
+
 ### C-20261213-1 · 2026-12-13 · 1.3.0: eight more map types
 - because: Mark asked for 5 to 10 more map types. Five were researched in game-map-generation.md but never built; metro, maze and realms filled gaps no file covered.
 - files: scripts/mpw_more.py, scripts/mpw.py, tests/test_more.py, references/more-map-types.md, references/cli-generate.md, skills/mapwright/SKILL.md, plugin.json, .claude-plugin/plugin.json

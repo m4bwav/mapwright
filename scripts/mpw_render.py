@@ -72,6 +72,35 @@ STYLES = {
 STYLES["limned"] = dict(STYLES["fantasy"], desc="fantasy map with limned colour: a green wash only along the coasts, "
                        "fading inland, as on hand-coloured atlases", limn="#9fb87a", limn_px=14)
 
+# koppen: land coloured by Koppen-Geiger class (climate model 2, seasonal rain), the usual Peel et al. 2007 colours
+STYLES["koppen"] = dict(STYLES["atlas"], desc="land by Koppen-Geiger climate class (climate model 2 worlds)",
+                        land="koppen", font=SANS)
+KOPPEN_COL = {"Af": "#0000ff", "Am": "#0078ff", "Aw": "#46aafa", "BWh": "#ff0000", "BWk": "#ff9696",
+              "BSh": "#f5a500", "BSk": "#ffdc64", "Csa": "#ffff00", "Csb": "#c8c800", "Csc": "#969600",
+              "Cwa": "#96ff96", "Cwb": "#64c864", "Cwc": "#329632", "Cfa": "#c8ff50", "Cfb": "#64ff50",
+              "Cfc": "#32c800", "Dsa": "#ff00ff", "Dsb": "#c800c8", "Dsc": "#963296", "Dsd": "#966496",
+              "Dwa": "#aaafff", "Dwb": "#5a78dc", "Dwc": "#4b50b4", "Dwd": "#320087", "Dfa": "#00ffff",
+              "Dfb": "#37c8ff", "Dfc": "#007d7d", "Dfd": "#00465f", "ET": "#b2b2b2", "EF": "#666666"}
+KOPPEN_KEYS = sorted(KOPPEN_COL)
+
+
+def koppen_cells(rc, m):
+    """Koppen class per mesh cell (None on sea and lakes); needs a climate model 2 world (trange)."""
+    if not m.get("trange"):
+        raise ValueError("--style koppen needs a climate model 2 world (made with 0.25 or later, not --climate-model 1)")
+    lt, lb = rc["params"]["lat_top"], rc["params"]["lat_bottom"]
+    dw, de = G.coast_distances(m, G.climate_km_per_unit(lt, lb))
+    out = []
+    for c in range(len(m["x"])):
+        if m["ocean"][c] or m["lake"][c] >= 0:
+            out.append(None)
+            continue
+        lat = G.lat_of(m["y"][c], lt, lb)
+        out.append(G.koppen(*G.monthly(m["temp"][c], m["trange"][c], m["prec"][c], lat,
+                                       math.exp(-dw[c] / G.MARINE_KM), math.exp(-de[c] / G.MARINE_KM)), lat=lat))
+    return out
+
+
 DEFAULT_STYLE = "topographic"
 
 HYPSO = [(0, "#8fbf7f"), (200, "#b5d38f"), (500, "#e3e2a0"), (1000, "#d9b77a"), (2000, "#b88a5a"),
@@ -406,7 +435,16 @@ def land_rows(rc, m, st, keep=None):
     R = int(rc["params"].get("raster_px", 512))
     if st["land"] == "parch":
         R = max(R, 768)
-    Z, B, px = G.raster(M, m["h"], m["biome"], x0, y0, x1, y1, R)
+    kop = None
+    if st["land"] == "koppen":
+        kc = koppen_cells(rc, m)
+        n, nx = len(kc), m["nx"]
+        # a land pixel next to the coast may take its nearest corner from a sea cell: give sea cells the class
+        # of a land neighbour so the coast does not fringe in the first class's colour
+        fill = [k or next((kc[j] for j in (c - 1, c + 1, c - nx, c + nx) if 0 <= j < n and kc[j]), "EF")
+                for c, k in enumerate(kc)]
+        kop = [KOPPEN_KEYS.index(k) for k in fill]
+    Z, B, px = G.raster(M, m["h"], kop or m["biome"], x0, y0, x1, y1, R)
     Hh, Wd = len(Z), len(Z[0])
     if keep is not None:
         keep.update(Z=Z, px=px)
@@ -419,6 +457,7 @@ def land_rows(rc, m, st, keep=None):
                           (max(0, min(255, int(ch * P[r][c]))) for ch in (lc if Z[r][c] >= 0 else sc)))
                 for r in range(Hh)]
     biome_rgb = [G.hex_rgb(b[1]) for b in G.BIOMES]
+    kop_rgb = [G.hex_rgb(KOPPEN_COL[k]) for k in KOPPEN_KEYS]
     sat_rgb = [G.hex_rgb(SAT.get(b[0], b[1])) for b in G.BIOMES]
     sea_hi, sea_lo = st["sea"]
     flat = G.hex_rgb(st.get("landc", "#cccccc"))
@@ -443,6 +482,8 @@ def land_rows(rc, m, st, keep=None):
                     col = hyp[k] = _ramp(HYPSO, k * 25)
             elif mode == "biome":
                 col = biome_rgb[B[r][c]]
+            elif mode == "koppen":
+                col = kop_rgb[B[r][c]]
             elif mode == "sat":
                 col = sat_rgb[B[r][c]]
             else:
@@ -699,6 +740,9 @@ def legend_entries(features, m, st, rc):
         for b in seen:
             nm, col = G.BIOMES[b]
             ent.append(dict(kind="swatch", label=nm, fill=pal.get(nm, col)))
+    elif st["land"] == "koppen":
+        for k in sorted(set(k for k in koppen_cells(rc, m) if k)):
+            ent.append(dict(kind="swatch", label=k, fill=KOPPEN_COL[k]))
     elif st["land"] == "hypso":
         top = max([G.elev_m(h) for h, o in zip(m["h"], m["ocean"]) if not o] or [0])
         for (a, c), nxt in zip(HYPSO, HYPSO[1:] + [(None, None)]):

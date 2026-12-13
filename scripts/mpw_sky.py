@@ -139,13 +139,17 @@ def render(stars, projection="stereographic", orientation="sky", epoch="J2000", 
         o.append('<circle cx="%.1f" cy="%.1f" r="%.2f" data-mag="%.2f"/>' % (x, y, r, s["mag"]))
         placed.append((s, x, y, r))
     o.append("</g>")
-    # labels: try four spots beside the dot, drop the label when none is free (never overlap)
+    # labels: try eight spots beside the dot, then eight farther out, drop the label when none is free (never overlap)
     reserved = [(x - r, y - r, x + r, y + r) for _, x, y, r in placed]
     boxes, lab = [], []
     for s, x, y, r in placed:
         if not s["name"]:
             continue
-        for dx, dy, anchor in ((r + 3, 4, "start"), (-r - 3, 4, "end"), (0, -r - 4, "middle"), (0, r + 12, "middle")):
+        spots = [(r + 3, 4, "start"), (-r - 3, 4, "end"), (0, -r - 4, "middle"), (0, r + 12, "middle"),
+                 (r + 2, -r - 2, "start"), (-r - 2, -r - 2, "end"), (r + 2, r + 11, "start"), (-r - 2, r + 11, "end")]
+        spots += [(dx * 1.8 if anchor != "middle" else 0, dy + (6 if dy > 4 else -6 if dy < 4 else 0), anchor)
+                  for dx, dy, anchor in spots]
+        for dx, dy, anchor in spots:
             b = R.text_box(x + dx, y + dy, 11, s["name"], anchor, 0.0, 0.0, 1.0)
             if b[0] < MARGIN or b[2] > W - MARGIN or b[1] < top - 10 or b[3] > H - MARGIN - 30:
                 continue

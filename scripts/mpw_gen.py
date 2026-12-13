@@ -522,12 +522,46 @@ def annual_range(lat, d_up_km):
     return (1.0 + 0.22 * abs(lat)) * (1.0 + 2.4 * (1.0 - math.exp(-d_up_km / CONTINENTAL_KM)))
 
 
-def monthly(t, rng, p_cm, lat):
-    """12 monthly temperatures (sinusoid, coldest in January north / July south) and 12 equal monthly
-    precipitation totals in mm. The generator has no rain seasonality yet, so every cell is f (or B, A)."""
+ITCZ_SWING = 12.0      # degrees the rain belt follows the sun: furthest north in July, south in January
+ITCZ_WIDTH = 10.0      # e-folding half width of the rain belt, degrees
+SUBHIGH = (31.0, 6.0)  # subtropical high: mean latitude and seasonal swing (poleward in summer), degrees
+SUBHIGH_WIDTH = 7.0
+
+
+def rain_weights(lat, west=1.0, east=0.0):
+    """Relative rain in each of 12 months (Jan..Dec), mean 1. The tropical rain belt (ITCZ) follows the sun,
+    so a cell 10-20 degrees from the equator has a wet summer and a dry winter (Aw, Am) and the equator two
+    wet seasons (Af). The subtropical high moves poleward in summer and dries west coasts (Cs). Monsoon:
+    east coasts 25-40 degrees (tapering to 15 and 50) get summer rain and dry winters (w). west, east: 0..1 nearness to the sea on that side."""
+    a = abs(lat)
+    summer_n = [math.sin(2 * math.pi * (m - 3) / 12.0) for m in range(12)]   # +1 July, -1 January
+    hemi = 1.0 if lat >= 0 else -1.0
+    trop = max(0.0, min(1.0, (28.0 - a) / 8.0))          # 1 inside 20 degrees, 0 past 28
+    w = []
+    for m in range(12):
+        sn = summer_n[m] * hemi                           # +1 in this hemisphere's midsummer
+        itcz = ITCZ_SWING * summer_n[m]
+        belt = math.exp(-((lat - itcz) / ITCZ_WIDTH) ** 2)
+        v = (1.0 - trop) + trop * (0.2 + 3.0 * belt)
+        high = SUBHIGH[0] + SUBHIGH[1] * sn
+        dry = math.exp(-((a - high) / SUBHIGH_WIDTH) ** 2) * max(0.0, sn) * (1.0 - trop)
+        v *= 1.0 - 0.92 * dry * west
+        mons = max(0.0, min(1.0, (a - 15.0) / 10.0, (50.0 - a) / 10.0)) * east * (1.0 - trop)
+        v *= 1.0 + 1.4 * mons * sn if sn > 0 else 1.0 - 0.8 * mons * -sn
+        w.append(max(0.02, v))
+    k = 12.0 / sum(w)
+    return [x * k for x in w]
+
+
+def monthly(t, rng, p_cm, lat, west=None, east=None):
+    """12 monthly temperatures (sinusoid, coldest in January north / July south) and 12 monthly precipitation
+    totals in mm. With west/east (0..1 nearness to the sea on that side) the year's rain is split by
+    rain_weights (seasonal); without them it is split evenly, as before 1.4."""
     s = -1.0 if lat >= 0 else 1.0
     tm = [t + s * rng / 2.0 * math.cos(2 * math.pi * m / 12.0) for m in range(12)]
-    return tm, [p_cm * 10.0 / 12.0] * 12
+    if west is None:
+        return tm, [p_cm * 10.0 / 12.0] * 12
+    return tm, [p_cm * 10.0 / 12.0 * x for x in rain_weights(lat, west, east)]
 
 
 def koppen(tm, pm, lat=1.0):
@@ -1819,11 +1853,13 @@ def koppen_counts(rc, m):
     lt, lb = rc["params"]["lat_top"], rc["params"]["lat_bottom"]
     out, bad = {}, 0
     tr = m.get("trange") or []
+    dw, de = coast_distances(m, climate_km_per_unit(lt, lb))
     for c in range(len(m["x"])):
         if m["ocean"][c] or m["lake"][c] >= 0 or c >= len(tr):
             continue
         lat = lat_of(m["y"][c], lt, lb)
-        k = koppen(*monthly(m["temp"][c], tr[c], m["prec"][c], lat), lat=lat)
+        k = koppen(*monthly(m["temp"][c], tr[c], m["prec"][c], lat, math.exp(-dw[c] / MARINE_KM),
+                            math.exp(-de[c] / MARINE_KM)), lat=lat)
         if not k or k[0] not in "ABCDE":
             bad += 1
         out[k] = out.get(k, 0) + 1

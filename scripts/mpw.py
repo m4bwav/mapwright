@@ -123,6 +123,9 @@ def cmd_doctor(a):
 
 # ---------------------------------------------------------------- explain
 GLOSSARY = {
+    "ability-gate": ("A door a metroidvania player passes only with an ability found elsewhere (dash, double jump, "
+                     "swim, a key). `gen metroidvania` proves the world completable with no softlock.",
+                     "references/more-map-types.md"),
     "web-mercator": ("EPSG:3857. Spherical Mercator on the WGS84 radius used by web tiles. Conformal, "
                      "area grows as sec^2(lat); cut at about 85.0511 deg. Never use it for area.",
                      "references/projections.md"),
@@ -1444,7 +1447,7 @@ def cmd_gen_space(a):
                 if len(comp) != 3:
                     raise ValueError("--companion is random or q,a_au,e such as 1,20,0")
             r = S.gen_system(a.seed, a.out, a.star, a.planets, VERSION, a.name_style, a.sector_seed, a.hex,
-                             a.lock, comp, a.tab)
+                             a.lock, comp, a.tab, None, a.sector_size, a.sector_density)
         elif a.what == "planet":
             r = S.gen_planet(a.seed, a.out, a.kind, a.width, VERSION, clouds=a.clouds)
         else:
@@ -1542,7 +1545,7 @@ def _load_rules(path):
     return mpw_biome.load_rules(path)
 
 
-MORE = ("nodemap", "roomgrid", "platformer", "wfc", "skirmish", "metro", "maze", "realms")
+MORE = ("nodemap", "roomgrid", "platformer", "wfc", "skirmish", "metro", "maze", "realms", "metroidvania")
 
 
 def _more_parsers(gs):
@@ -1587,13 +1590,20 @@ def _more_parsers(gs):
     x = p("realms", "political realms on a world: capitals from its settlements grow over land by travel cost")
     x.add_argument("--parent", required=True, help="world or region recipe folder")
     x.add_argument("--count", type=int, default=6)
+    x = p("metroidvania", "metroidvania world map: areas behind ability gates (dash, double jump, swim, grapple, "
+          "bomb, key), proven completable with no softlock")
+    x.add_argument("--cols", type=int, default=10)
+    x.add_argument("--rows", type=int, default=7)
+    x.add_argument("--abilities", type=int, default=4, help="2-6 gate types, one area each")
+    x.add_argument("--loops", type=float, default=0.4, help="share of extra doors: loops, shortcuts, one-way drops")
 
 
 def cmd_gen_more(a):
     import mpw_more
     keys = dict(nodemap=("floors", "width", "paths", "easy"), roomgrid=("level", "cols", "rows"),
                 platformer=("cols", "rows"), wfc=("w", "h", "island", "clump"), skirmish=("size", "players"),
-                metro=("lines", "grid", "name_style"), maze=("w", "h", "algo", "braid"), realms=("parent", "count"))
+                metro=("lines", "grid", "name_style"), maze=("w", "h", "algo", "braid"), realms=("parent", "count"),
+                metroidvania=("cols", "rows", "abilities", "loops"))
     try:
         r = mpw_more.GEN[a.what](a.seed, a.out, version=VERSION, **{k: getattr(a, k) for k in keys[a.what]})
     except (ValueError, OSError, KeyError) as e:
@@ -2116,6 +2126,14 @@ def cmd_render(a):
             die(str(e))
         print("wrote %s" % a.out)
         return
+    if _kind(a.dir) in MORE:   # these kinds draw one map.svg; render converts it (png, pdf) or copies it
+        try:
+            with open(os.path.join(a.dir, "map.svg"), encoding="utf-8") as f:
+                r.write_out(f.read(), a.out)
+        except (ValueError, RuntimeError, OSError) as e:
+            die(str(e))
+        print("wrote %s" % a.out)
+        return
     if _kind(a.dir) in ("city", "dungeon", "battle"):
         try:
             svg = _places().render_svg(a.dir, None if a.style == "topographic" else a.style, a.title)
@@ -2563,6 +2581,10 @@ def build_parser():
     sy.add_argument("--seed", type=int, help="system seed; or use --sector-seed with --hex")
     sy.add_argument("--sector-seed", type=int, help="with --hex: the system at that hex of this sector's seed")
     sy.add_argument("--hex", help="with --sector-seed: four-digit hex such as 0118")
+    sy.add_argument("--sector-size", choices=("subsector", "sector"), default="subsector",
+                    help="with --sector-seed: the size that sector was made at (its star comes from it)")
+    sy.add_argument("--sector-density", type=float, default=0.5,
+                    help="with --sector-seed: the density that sector was made at")
     sy.add_argument("--star", choices=("M", "K", "G", "F"))
     sy.add_argument("--planets", type=int)
     sy.add_argument("--lock", choices=("distance", "physics"), default="distance",
