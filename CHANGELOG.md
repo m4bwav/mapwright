@@ -4,6 +4,11 @@ Every change to [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md) and its c
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261213-1 · 2026-12-13 · 1.3.0: eight more map types
+- because: Mark asked for 5 to 10 more map types. Five were researched in game-map-generation.md but never built; metro, maze and realms filled gaps no file covered.
+- files: scripts/mpw_more.py, scripts/mpw.py, tests/test_more.py, references/more-map-types.md, references/cli-generate.md, skills/mapwright/SKILL.md, plugin.json, .claude-plugin/plugin.json
+`gen nodemap|roomgrid|platformer|wfc|skirmish|metro|maze|realms`, each with check bars and byte-identical regeneration; 11 tests over 300+ seeds. Fixed in build: an A* that compared heuristic to path cost, and plain WFC noise (now `--clump`) and a drowned `--island` (now a pre-filled core).
+
 ### C-20261212-1 · 2026-12-12 · fantasy-maps tools table gains Urbograph
 - because: technique harvest rd-urbograph (r/cartography 1xytj8d): a free generator for 17th-18th century town plans that the tools table did not list. Closed tool, so a pointer only.
 - files: references/fantasy-maps.md

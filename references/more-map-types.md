@@ -1,0 +1,76 @@
+# Eight more map types: research and what was built
+
+Loaded on demand from skills/mapwright/SKILL.md. Code: `scripts/mpw_more.py`. CLI: [cli-generate.md](cli-generate.md).
+
+Added in 1.3.0 (2026-12-13). Five of these were already researched in [game-map-generation.md](game-map-generation.md) but never built (node maps, Isaac floors, Spelunky paths, wave function collapse, Age of Empires style skirmish maps). Three fill gaps no file covered: metro diagrams, mazes and political realms. Measured numbers below are over seeds 1 to 50 at default settings unless marked.
+
+## 1. Run node map (`gen nodemap`)
+
+Source: [game-map-generation.md section 4.1](game-map-generation.md#41-slay-the-spire) (a community write-up of Slay the Spire's rules; not a developer source).
+
+- Grid `--width` 7 by `--floors` 15. `--paths` 6 walks start on random columns (the first two on different ones) and step to one of the 3 nearest columns above, never crossing an earlier edge. Straight up never crosses, so a step always exists.
+- Fixed floors: first all monsters, floor 9 of 15 (scaled as floors x 8 / 15) all treasure, top all rest sites, then one boss.
+- Other nodes roll monster 45, elite 16, event 22, rest 12, shop 5 (`--easy`: 53 and 8). Rules: no elite or rest on the first five floors, no rest just below the top, elite, shop and rest never follow themselves, exits of one node are different types. A node with no legal type restarts the typing; measured mean 0.02 restarts, max 1.
+- Bars: every node on a start-to-boss path, no crossing edges, the rules, and the fairness numbers (distinct paths, min and max elites and rests along any path). About 59 nodes per map.
+
+## 2. Room-grid floor (`gen roomgrid`)
+
+Source: [game-map-generation.md section 2.4](game-map-generation.md#24-the-binding-of-isaac-rooms-grown-on-a-grid) (Boris the Brave's reading of The Binding of Isaac).
+
+- 9 by 8 grid, start in the middle, room count `random(0..1) + 5 + level x 2.6`. Queue growth, refusing a neighbour that already touches more than one room, a 50 percent roll, or the count reached.
+- Boss on the farthest dead end; restart when the count is wrong, there are fewer than 3 dead ends, or the boss touches the start (mean 0.54 restarts, max 3). Treasure and shop on other dead ends.
+- Secret room: an empty cell touching 3 rooms and no dead end; the rule loosens to 2, then 1, then allows dead ends, so it always places. The tier is stored.
+- Bars: all rooms reached, boss rules, specials on dead ends, secret tier.
+
+## 3. Side-view platformer level (`gen platformer`)
+
+Source: [game-map-generation.md section 2.1](game-map-generation.md#21-spelunky-4x4-rooms-with-a-guaranteed-path) (Darius Kazemi on Spelunky Classic). Room templates are our own, not the game's.
+
+- 4 by 4 rooms of 10 x 8 tiles. The solution path rolls 1 to 5: left, right or down; a side wall drops it and reverses. Dropping out of the bottom row ends it.
+- Path rooms get a two-tile corridor on a solid floor, a floor hole where the path drops out (type 2) and a ceiling opening where it lands (type 3), plus one-tile steps and treasure by chance. Off-path rooms are random fill with no promise (type 0).
+- Bar: the exit is reached by a mover that walks, jumps one tile up and over, and falls. Plus the room-type rules. Passed 40 of 40 seeds in tests.
+
+## 4. Wave function collapse tile map (`gen wfc`)
+
+Source: [game-map-generation.md section 8](game-map-generation.md#8-wave-function-collapse-and-constraint-solving-in-shipped-games) and [cities-and-dungeons.md section 5.4](cities-and-dungeons.md#54-wave-function-collapse).
+
+- Simple tiled model: eight terrains in a chain (deep, water, sand, grass, forest, hill, mountain, snow), each allowed next to itself and its chain neighbours. Lowest-entropy cell first, weighted collapse, arc-consistency propagation, restart on contradiction (count stored as the method's cost).
+- Plain WFC on these rules gives speckled noise (it only sees neighbours). `--clump 6` multiplies a tile's weight by 1 + clump x settled neighbours of that tile; rules stay exact, patches grow. `--clump 0` is plain WFC.
+- `--island` is partial pre-fill (the extension the PCG via machine learning book names): deep water border and a grass core a third of the map across. Without the core the border's water out-competed land (2 percent land); with it about 16 percent at 64 x 40.
+- Bars: every neighbour pair allowed, pre-fill kept, restarts. No connectivity promise; that is the method's known limit.
+
+## 5. Fair skirmish map (`gen skirmish`)
+
+Source: [game-map-generation.md section 7.2](game-map-generation.md#72-age-of-empires-ii-random-map-scripts) (Age of Empires II script order: players, land, terrain, connections, objects).
+
+- Terrain from two smoothed value-noise fields, sampled at each cell's canonical twin so the map is exactly symmetric: 180-degree rotation for 2 players, 90 degrees for 4.
+- Player 0's resources go in distance rings (food 4-6, gold 7-10 twice, stone 8-11, wood grove 9-13 tiles) and are copied by the symmetry. Connections: A* from player 0 to every other start and to each own resource (open 1, forest 4, rock 12, water 20), carved and copied.
+- Bars: symmetry of terrain and resources, all starts joined, each player's walk to each resource kind equal, resources in their rings and dry. An A* bug (heuristic compared to path cost) sealed a start or resource in 10 of 40 seeds in the first build; fixed, 120 of 120 pass.
+
+## 6. Octilinear metro diagram (`gen metro`)
+
+Sources (from memory, not rechecked 2026-12-13): Harry Beck's 1931 London Underground diagram set the style of straight lines at 0, 45 and 90 degrees with even station spacing. Nöllenburg and Wolff, "Drawing and labeling high-quality metro maps by mixed-integer programming", IEEE TVCG 17(5), 2011, list the hard rules (octilinear edges, kept neighbour order, no crossings) and soft ones (few bends, straight lines through stations, even edge lengths).
+
+- Lines start on the edge aimed at the centre and walk a grid one step at a time, turning only by 45 degrees after at least 3 straight steps. A line stops before reusing a node of its own, sharing track, or crossing a diagonal of another line between nodes.
+- Lines must join through shared nodes into one network, else the set is redrawn (mean 0.32 redraws, max 2). Stations: termini, every interchange, and stops every 2 to 4 steps with no two stations side by side. Names from `names`.
+- Bars: octilinear segments, no bend over 45 degrees, crossings only at stations and no shared track, network connected, interchanges and termini are stations. Mean 7.6 interchanges with 5 lines. Known weak spot: labels can overlap near busy interchanges; there is no label placer yet.
+
+## 7. Maze (`gen maze`)
+
+Sources (from memory, not rechecked 2026-12-13): Jamis Buck, Mazes for Programmers (Pragmatic Bookshelf, 2015) for the algorithms, their biases and braiding; David Wilson, "Generating random spanning trees more quickly than the cover time", STOC 1996, for the loop-erased random walk that gives a uniform spanning tree.
+
+- `--algo backtracker` (long winding passages), `wilson` (unbiased), `prim` (many short dead ends), `kruskal`. `--braid F` opens that share of dead ends into loops, joining two dead ends where it can.
+- Measured dead-end share at 24 x 16: backtracker 10.6 percent, wilson 29.0, kruskal 30.1, prim 31.8. Mean solution length (entrance top left, exit bottom right): 112, 61, 58, 44 steps.
+- Bars: every cell reached, passages only between side neighbours, perfect (cells minus one passages) when braid is 0, solution valid.
+
+## 8. Political realms on a world (`gen realms`)
+
+Source (from memory, not rechecked 2026-12-13): the expansion-by-cost approach of Azgaar's Fantasy Map Generator, where states grow from capitals over a cost surface (terrain, rivers) rather than by straight-line distance.
+
+- Capitals: cities first, then towns by score, at least 6 cell spacings apart, up to `--count`. Multi-source Dijkstra over 8 neighbours of land cells; step cost grows with height change and high ground, entering a river adds 3 spacings, each realm has a seeded reach of 0.85 to 1.15 so borders are not plain bisectors.
+- A shortest-path tree keeps each realm in one piece. Islands with no capital stay unclaimed and are counted.
+- Bars: capital inside its realm, realms contiguous, all land reachable from a capital claimed, no sea claimed. The folder stores its parent's path relative to itself, as `gen region` does.
+
+## Not built (candidates for later)
+
+Transit with real geography (octilinear layout of a real network), Metroidvania world maps with ability gates (graph grammar, [game-map-generation.md section 3](game-map-generation.md#3-graph-first-generation-and-grammars)), treasure maps with a pictorial route, and a label placer for metro stations.
