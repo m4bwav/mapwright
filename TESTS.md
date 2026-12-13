@@ -12,6 +12,11 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261213-3 · 2026-12-13 · unittest (python -m unittest discover -s tests) at 1.4.0 · Windows · 525 passed, 2 skipped of 527
+- pytest agrees: 525 passed, 2 skipped. Koppen totals over seeds 1-12 at 3000 cells with the 1.4.0 rain split: Cfb+Cfc 1088, Dfc 1109, Am 56, Aw 36, Cwa 115, Cwb 168, Csb 9 (T-20261116-26 updated).
+- Gallery commands rerun at MAPWRIGHT_PNG_SCALE=2: metroidvania seed 3 (6 bars PASS), metro seed 4 (0 overlaps), koppen seed 7, realms, nodemap, skirmish, maze; `sky` sample 16 labels, 0 overlapping.
+- led to: C-20261213-3
+
 ### T-20261211-2 · 2026-12-11 · unittest (python -m unittest discover -s tests) after `site --outlines` · Windows · 493 passed, 2 skipped of 495
 - Before `--outlines`, same machine: 491 passed, 2 skipped of 493. The two Linux failures in T-20261211-1 (font width, PNG byte identity) pass here.
 - New: test_outlines_credit (default credit unchanged; `outlines="invented lots"` replaces the source in the info and the SVG); test_own_colour_drawn_inside_its_lot (a lot with its own colour gets a clip path; lots without one draw as before).
@@ -41,7 +46,7 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ### T-20261116-26 · 2026-11-16 · climate sweep: symmetric continent + seeds 1-12 at 3000 cells · Windows
 - Continentality on a flat continent 3336 km wide (0-50°): inland/windward-coast range x2.24 (40-50°), x2.16 (30-40°), x2.12 (10-20°). Real worlds: every judged band x2.10-2.54 (6 of 12 seeds have land 1500 km from the sea).
-- Marine term (verdict 2), all land seeds 1-12: Cfb+Cfc 885 to 1313, Dfc 1697 to 1120; lowland west coast 45-60°: ET 243, Dfc 86, Cfb 0 to Cfb 227, Dfb 78, Dfc 6.
+- Marine term (verdict 2), all land seeds 1-12: Cfb+Cfc 885 to 1313, Dfc 1697 to 1120 (1.4.0 rain split, recounted 2026-12-13: Cfb+Cfc 1088, Dfc 1109); lowland west coast 45-60°: ET 243, Dfc 86, Cfb 0 to Cfb 227, Dfb 78, Dfc 6.
 - Snowline: 3000 m at 0° no alpine; 1200 m at 60° all alpine. Bar 7 passes on 12 of 12 after subtracting the coast terms (seed 12 failed before).
 - led to: L-063, L-065
 
