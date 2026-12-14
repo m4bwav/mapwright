@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1545,6 +1545,7 @@ def _load_rules(path):
     return mpw_biome.load_rules(path)
 
 
+GEO = ("geology", "tectonic")
 MORE = ("nodemap", "roomgrid", "platformer", "wfc", "skirmish", "metro", "maze", "realms", "metroidvania")
 
 
@@ -1596,6 +1597,19 @@ def _more_parsers(gs):
     x.add_argument("--rows", type=int, default=7)
     x.add_argument("--abilities", type=int, default=4, help="2-6 gate types, one area each")
     x.add_argument("--loops", type=float, default=0.4, help="share of extra doors: loops, shortcuts, one-way drops")
+    x = p("geology", "bedrock geologic map: folded, faulted layers cut by the land surface, strike and dip, pluton, "
+          "alluvium; cross-section A-A', stratigraphic column, block diagram and block.obj for 3D")
+    x.add_argument("--w", type=int, default=160)
+    x.add_argument("--h", type=int, default=120)
+    x.add_argument("--cell", type=float, default=25.0, help="metres per cell")
+    x.add_argument("--units", type=int, default=7, help="3-10 sedimentary units")
+    x.add_argument("--vex", type=float, default=2.0, help="vertical exaggeration of section and block")
+    x.add_argument("--no-fold", action="store_true")
+    x.add_argument("--no-fault", action="store_true")
+    x.add_argument("--no-pluton", action="store_true")
+    x = p("tectonic", "plate tectonic map of a world: plates, convergent, divergent and transform boundaries, "
+          "subduction teeth, arc volcanoes, plate motion")
+    x.add_argument("--parent", required=True, help="world recipe folder")
 
 
 def cmd_gen_more(a):
@@ -1615,7 +1629,24 @@ def cmd_gen_more(a):
             "%s %s" % (k, v) for k, v in r.items() if k not in ("out", "times")), r["times"]["total"]))
 
 
+def cmd_gen_geo(a):
+    import mpw_geology
+    kw = dict(w=a.w, h=a.h, cell=a.cell, units=a.units, fold=not a.no_fold, fault=not a.no_fault,
+              pluton=not a.no_pluton, vex=a.vex) if a.what == "geology" else dict(parent=a.parent)
+    try:
+        r = mpw_geology.GEN[a.what](a.seed, a.out, version=VERSION, **kw)
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(r, indent=1))
+    else:
+        print("wrote %s: %s %s in %.2f s" % (r["out"], a.what, ", ".join(
+            "%s %s" % (k, v) for k, v in r.items() if k not in ("out", "times")), r["times"]["total"]))
+
+
 def cmd_gen(a):
+    if a.what in GEO:
+        return cmd_gen_geo(a)
     if a.what in MORE:
         return cmd_gen_more(a)
     if a.what in ("city", "dungeon", "battle"):
@@ -1840,9 +1871,11 @@ def cmd_check(a):
     g = _gen()
     if not os.path.isfile(os.path.join(a.dir, "recipe.json")):
         die("no recipe.json in " + a.dir)
-    if _kind(a.dir) in MORE:
+    if _kind(a.dir) in MORE + GEO:
         import mpw_more
-        bars = mpw_more.check(a.dir, determinism=not a.no_regen)
+        import mpw_geology
+        mod = mpw_geology if _kind(a.dir) in GEO else mpw_more
+        bars = mod.check(a.dir, determinism=not a.no_regen)
         bad = 0
         for n, name, ok, detail in bars:
             print("%2d %s %s (%s)" % (n, "PASS" if ok else "FAIL", name, detail))
@@ -2126,7 +2159,7 @@ def cmd_render(a):
             die(str(e))
         print("wrote %s" % a.out)
         return
-    if _kind(a.dir) in MORE:   # these kinds draw one map.svg; render converts it (png, pdf) or copies it
+    if _kind(a.dir) in MORE + GEO:   # these kinds draw one map.svg; render converts it (png, pdf) or copies it
         try:
             with open(os.path.join(a.dir, "map.svg"), encoding="utf-8") as f:
                 r.write_out(f.read(), a.out)

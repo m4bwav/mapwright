@@ -12,7 +12,7 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate (bottom two rows), each made by one `mpw.py` command. All 47 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, and geologic maps (bottom row), each made by one `mpw.py` command. All 50 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-alps.jpg" width="24%" alt="Western Alps relief"></a>
@@ -44,6 +44,12 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/game-maze.png" width="24%" alt="maze with its solution"></a>
 </p>
 
+<p>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/geo-map.png" width="32%" alt="bedrock geologic map with cross-section"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/geo-block.png" width="32%" alt="geologic block diagram"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/geo-tectonic.png" width="32%" alt="plate tectonic map of a world"></a>
+</p>
+
 ## What you can make
 
 | You want | Ask for, or run | Out comes |
@@ -51,6 +57,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | An invented world | `gen world`, then `zoom` into a region | Coasts, rivers, climate, towns, roads and names, drawn in atlas, fantasy, parchment, Koppen climate and other looks |
 | A game map | `gen metroidvania`, `gen nodemap`, `gen roomgrid`, `gen platformer`, `gen wfc`, `gen skirmish`, `gen metro`, `gen maze`, `gen realms` | Ability-gated world maps, run maps, floors, levels, tile maps, fair arenas, metro diagrams, mazes, kingdoms |
 | A tabletop map | `gen dungeon`, `gen city`, `gen battle`, `gen hexcrawl` | Gridded maps for Foundry and other virtual tabletops, or Tiled, plus a player copy |
+| A geologic map | `gen geology`, `gen tectonic` | Bedrock maps with strike and dip, cross-sections, stratigraphic columns, block diagrams (also as a 3D mesh), plate tectonic maps of a world |
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures |
@@ -86,6 +93,12 @@ python scripts/mpw.py site --geojson scripts/data/site-sample.geojson -o pack/lo
 | Aerial with contours | `lots-aerial-contours.png` | Slope read against what is on the ground |
 
 The sample file holds invented lots, not real property lines. The same command also makes assemblage maps (a colour per lot) and neighbourhood maps (a wider frame with the neighbours in thin lines). [How to make site maps](references/site-maps.md) covers the GeoJSON, the options and what to check before you send one. Outlines and contours are approximate and never a survey.
+
+## What's new in 1.5.0
+
+- **Geologic maps.** `gen geology` folds, tilts and faults a stack of layers, cuts it with the land surface and draws the bedrock map in the standard period colours, with strike and dip, a fault, a pluton, alluvium, a cross-section, a stratigraphic column and a block diagram. Proof bars check superposition, the section against the map and every dip against the folded surface.
+- **Plate tectonic maps.** `gen tectonic --parent WORLD` draws the plates under a generated world: convergent, divergent and transform boundaries, subduction teeth, arc volcanoes and plate motion.
+- **3D with polywright.** `block.obj` carries the block as a vertex-coloured mesh; polywright turns it (or any `export -o t.obj`) into a render, a print or a game asset.
 
 ## What's new in 1.4.0
 

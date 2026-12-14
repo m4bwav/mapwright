@@ -1,0 +1,47 @@
+# Geologic maps
+
+How mapwright draws geologic maps, and what a reader expects from one. Load this before `gen geology` or `gen tectonic`.
+
+## The four views
+
+| View | Command | File | What it shows |
+|---|---|---|---|
+| Bedrock geologic map | `gen geology` | `map.svg` | Units where they reach the surface, contacts, a fault, strike and dip symbols, line of section |
+| Cross-section | `gen geology` | `section.svg` (also under the map) | The units below the line A-A', with vertical exaggeration stated |
+| Stratigraphic column | `gen geology` | right of `map.svg` | Units oldest at the bottom, symbol, period, rock and thickness |
+| Block diagram | `gen geology` | `block.svg`, `block.obj` | The land surface coloured by unit with two cut faces showing the layers |
+| Plate tectonic map | `gen tectonic --parent WORLD` | `map.svg` | Plates, convergent, divergent and transform boundaries, subduction teeth, arc volcanoes, plate motion |
+
+## How the geology is made
+
+It is a model, not a picture. Layers of set thickness (35 to 110 m) are stacked oldest at the bottom, then folded (a sine fold with a set axis, wavelength and plunge), tilted, and offset across one straight fault. A granite pluton cuts them, and alluvium fills the river valley. The land surface (noise plus a meandering valley) cuts this stack. Each map cell shows the youngest unit whose base lies below the surface there.
+
+Because of that, the map obeys the rules a geologist reads:
+
+- Superposition: younger units lie on older ones in every section column.
+- The rule of Vs: contacts bend where they cross the valley.
+- A fault offsets contacts; U and D mark the up-thrown and down-thrown sides.
+- Strike and dip come from the slope of the folded surface at that spot, not from a random number.
+
+## Conventions used
+
+- Colours: the CGMW (Commission for the Geological Map of the World) period colours, which USGS maps also use. Quaternary alluvium is pale yellow; the intrusion is pink.
+- Unit symbols: period letter plus the first letter of the rock (Ds = Devonian shale). USGS uses the same pattern (FGDC Digital Cartographic Standard for Geologic Map Symbolization, 2006).
+- Patterns: dots for sandstone and chert, circles for conglomerate, bricks for limestone and dolomite, dashes for shale, mudstone and siltstone, crosses for granite. These follow the FGDC lithologic patterns loosely; they are not the exact FGDC pattern numbers.
+- Strike and dip: a long line along strike, a short tick toward the dip, the dip in degrees beside it.
+- Tectonic map: teeth on the overriding plate point toward it, as on USGS and textbook maps. Only an oceanic plate subducts under a continent; between two oceanic plates the higher-numbered one subducts (a fixed, stated rule, not physics).
+
+## Proof bars
+
+`MPW check DIR` on a geology folder: every cell is one legend unit and every legend unit is on the map; units in age order in their period's colour; superposition with no gaps down every section column; the section's top unit matches the map along A-A'; strike and dip within 0.5 degrees of the folded surface; the fault offsets contacts; byte-identical regeneration of all six files. On a tectonic folder: one plate per cell, counts add up, boundaries typed and only oceanic plates subduct under continents, volcanoes on the overriding plate, byte-identical regeneration.
+
+## 3D maps: hand to polywright
+
+`block.obj` is the block as a mesh in metres (x east, y up, z south, vertical exaggeration applied) with a colour per vertex by unit. For anything past a quick look, hand it to polywright: polywright-blender to light, texture and render it, polywright-print to make a printable model (solid, flat base), polywright-finish for a game-ready asset. The same goes for any 3D map from mapwright: `export -o t.obj` for worlds and regions, `block.obj` for geology. mapwright makes the map data; polywright makes the 3D object.
+
+## Sources
+
+- FGDC Digital Cartographic Standard for Geologic Map Symbolization (FGDC-STD-013-2006), USGS.
+- CGMW, International Chronostratigraphic Chart colours; ICS chart 2023/09 for period base ages.
+- Lisle, Geological Structures and Maps (rule of Vs, strike and dip, section drawing).
+- Plate boundary symbols: USGS "This Dynamic Planet" map.
