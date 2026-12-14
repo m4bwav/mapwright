@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261214-1 · 2026-12-14 · 1.5.0: geologic map types and the polywright hand-off
+- because: Mark asked for geologic map types and for mapwright to point at polywright for 3D maps.
+- files: scripts/mpw_geology.py, scripts/mpw.py, tests/test_geology.py, references/geologic-maps.md, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json, CHANGELOG.md
+New `gen geology` (bedrock map, cross-section, stratigraphic column, block diagram, block.obj) and `gen tectonic --parent WORLD` (plates, boundaries, subduction, volcanoes), each with proof bars and byte-identical regeneration. SKILL.md hands 3D maps to polywright.
+
 ### C-20261213-3 · 2026-12-13 · 1.4.0: release of C-20261213-2, README and gallery
 - because: Mark asked to ship the metro labels, gen metroidvania, seasonal rain with `render --style koppen`, the sector star fix and sky labels, and to bring README and wiki up to date with 1.3.0 and 1.4.0.
 - files: plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md, README.md, TESTS.md, CHANGELOG.md

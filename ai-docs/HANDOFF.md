@@ -14,6 +14,8 @@ Status: finished (session 46, 2026-11-17: three more books distilled and applied
 
 2026-12-11 later (Windows): site maps live on the wiki (Gallery section, Site-Maps page, sidebar, Home; wiki 17a9cb9, pushed on Mark's yes before the release). PR 113 also gained `site --outlines` (credit line source) and own-colour outlines drawn inside their lot. Windows tests 493 pass, 2 skip. Sample lots kept where they were. PR 113 shipped in 1.2.0; the own-colour fix and README row shipped in 1.2.1. Nothing open on site maps. The wiki pre-push hook pointed at a removed wikiwright-prepush folder; fixed in the local wiki clone only.
 
+2026-12-14: 1.5.0 adds `gen geology` and `gen tectonic` plus the polywright 3D hand-off; see [log/2026-12-14-geologic-maps.md](log/2026-12-14-geologic-maps.md). Wiki: Geologic-Maps page and Gallery section.
+
 Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-prompt.md)
 
 ## Mark's request (2026-11-14)
