@@ -1,5 +1,6 @@
 """Tests for the eight map types in mpw_more: every check bar passes over many seeds, regeneration is byte
 identical, the CLI writes and checks each kind, and broken maps fail their bars."""
+# harvestwright: 1yhf9c0 https://www.reddit.com/r/proceduralgeneration/comments/1yhf9c0/trying_to_add_more_variance_to_my_planet_generator/ tier - 2026-12-14 (gen wfc --share tests)
 import io
 import json
 import os
@@ -60,6 +61,40 @@ class MoreTypesTest(unittest.TestCase):
         out = self.sweep("wfc", (3,), w=32, h=24, island=True)
         g = json.load(open(os.path.join(out, "tiles.json"), encoding="utf-8"))["grid"]
         self.assertGreater(sum(v >= 2 for row in g for v in row), 50)
+
+    def test_wfc_share(self):
+        # --share draws a per-map terrain mix and pre-collapses cells by it: bars pass, the mix differs from seed
+        # to seed, and maps made without it keep their recipe keys
+        mixes = []
+        for s in (1, 2, 3):
+            out = self.sweep("wfc", (s,), w=24, h=16, share=8)
+            d = json.load(open(os.path.join(out, "tiles.json"), encoding="utf-8"))
+            self.assertEqual((d["share"], len(d["mix"])), (8, len(M.WFC_TILES)))
+            self.assertAlmostEqual(sum(d["mix"]), 1.0, places=3)
+            mixes.append(d["mix"])
+        self.assertEqual(len({tuple(m) for m in mixes}), 3)
+        out = self.sweep("wfc", (4,), w=32, h=24, island=True, share=12)
+        g = json.load(open(os.path.join(out, "tiles.json"), encoding="utf-8"))["grid"]
+        self.assertTrue(all(v == 0 for v in g[0]))
+        plain = os.path.join(self.tmp, "wfc-plain")
+        M.gen_wfc(1, plain, w=16, h=12)
+        self.assertNotIn("share", json.load(open(os.path.join(plain, "recipe.json"), encoding="utf-8"))["params"])
+        self.assertNotIn("mix", json.load(open(os.path.join(plain, "tiles.json"), encoding="utf-8")))
+        with self.assertRaises(ValueError):
+            M.gen_wfc(1, plain, w=8, h=8, share=17)
+        self.assertIn("wrote", run_cli("gen", "wfc", "--seed", "5", "--out", plain, "--w", "16", "--h", "12",
+                                       "--share", "4"))
+        self.assertIn("PASS byte-identical", run_cli("check", plain))
+
+    def test_wfc_share_bar_fails_a_broken_mix(self):
+        out = os.path.join(self.tmp, "wfc-badmix")
+        M.gen_wfc(2, out, w=16, h=12, share=4)
+        p = os.path.join(out, "tiles.json")
+        d = json.load(open(p, encoding="utf-8"))
+        d["mix"] = d["mix"][:-1]
+        json.dump(d, open(p, "w", encoding="utf-8"))
+        rows = M.check(out, determinism=False)
+        self.assertFalse(rows[-1][2])
 
     def test_skirmish(self):
         self.sweep("skirmish", range(1, 21))

@@ -12,6 +12,12 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261214-1 · 2026-12-14 · unittest (python -m unittest discover -s tests) after `gen wfc --share` + mix sweep · Windows · 530 passed, 2 skipped, 1 failed of 533
+- The one failure, test_places TestDungeonGoal.test_070_recipes_still_pass (bsp byte-identical bar), fails the same way on the commit before this change.
+- Sweep (`--clump 6`): seeds 1-30 at 48 x 32, maps with one terrain over half the map: 23 of 30 before, 7 with `--share 32`, 3 with `--share 64`; terrains at 5 percent or more per map 2.8, 5.0, 5.4. Held out, seeds 501-530 at 64 x 40 with `--share 106`: 27 to 3 of 30, 2.7 to 5.7 terrains, dominant terrains seen 5 to 8. No bar failed, no restart.
+- New: test_wfc_share (bars pass, mix recorded and different per seed, island border kept, no `share` or `mix` key without the flag, CLI write and check), test_wfc_share_bar_fails_a_broken_mix.
+- led to: C-20261214-2
+
 ### T-20261213-3 · 2026-12-13 · unittest (python -m unittest discover -s tests) at 1.4.0 · Windows · 525 passed, 2 skipped of 527
 - pytest agrees: 525 passed, 2 skipped. Koppen totals over seeds 1-12 at 3000 cells with the 1.4.0 rain split: Cfb+Cfc 1088, Dfc 1109, Am 56, Aw 36, Cwa 115, Cwb 168, Csb 9 (T-20261116-26 updated).
 - Gallery commands rerun at MAPWRIGHT_PNG_SCALE=2: metroidvania seed 3 (6 bars PASS), metro seed 4 (0 overlaps), koppen seed 7, realms, nodemap, skirmish, maze; `sky` sample 16 labels, 0 overlapping.
