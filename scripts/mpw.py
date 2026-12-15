@@ -1575,6 +1575,8 @@ def _more_parsers(gs):
     x.add_argument("--island", action="store_true", help="pre-fill the border with deep water")
     x.add_argument("--clump", type=float, default=6, help="weight boost per settled neighbour of the same tile "
                    "(0 = plain WFC noise)")
+    x.add_argument("--share", type=int, default=0, help="draw this map's own terrain mix and pre-collapse N random "
+                   "cells by it (about cells / 48, e.g. 32 at 48 x 32; 0 = off, the default)")
     x = p("skirmish", "fair strategy map for 2 or 4 players: rotational symmetry, resources in distance rings, "
           "carved connections")
     x.add_argument("--size", type=int, default=64)
@@ -1615,7 +1617,7 @@ def _more_parsers(gs):
 def cmd_gen_more(a):
     import mpw_more
     keys = dict(nodemap=("floors", "width", "paths", "easy"), roomgrid=("level", "cols", "rows"),
-                platformer=("cols", "rows"), wfc=("w", "h", "island", "clump"), skirmish=("size", "players"),
+                platformer=("cols", "rows"), wfc=("w", "h", "island", "clump", "share"), skirmish=("size", "players"),
                 metro=("lines", "grid", "name_style"), maze=("w", "h", "algo", "braid"), realms=("parent", "count"),
                 metroidvania=("cols", "rows", "abilities", "loops"))
     try:

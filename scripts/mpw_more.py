@@ -6,6 +6,7 @@ Stdlib only. Each generator writes a recipe folder (recipe.json, a data file, ma
 Every kind's bars end with byte-identical regeneration from recipe.json. Research and sources:
 references/more-map-types.md. Code and word lists are our own; no game's data is copied.
 """
+# harvestwright: 1yhf9c0 https://www.reddit.com/r/proceduralgeneration/comments/1yhf9c0/trying_to_add_more_variance_to_my_planet_generator/ tier - 2026-12-14 (gen wfc --share: a per-map terrain mix and cells pre-collapsed by it)
 import heapq
 import json
 import math
@@ -586,17 +587,21 @@ def _wfc_allowed():
     return ok
 
 
-def gen_wfc(seed, out, w=48, h=32, island=False, clump=6, version="0"):
+def gen_wfc(seed, out, w=48, h=32, island=False, clump=6, share=0, version="0"):
+    """Terrain tiles by wave function collapse. share > 0 draws this map's own terrain mix (one random share per
+    tile), pre-collapses `share` random cells by that mix and scales the solver's weights by it, so each map has
+    its own character and no single patch runs away with the map (more-map-types.md section 4)."""
     t0 = time.time()
-    if not (4 <= w <= 160 and 4 <= h <= 160 and 0 <= clump <= 50):
-        raise ValueError("wfc needs --w and --h from 4 to 160 and --clump 0-50")
+    if not (4 <= w <= 160 and 4 <= h <= 160 and 0 <= clump <= 50 and 0 <= share <= w * h // 4):
+        raise ValueError("wfc needs --w and --h from 4 to 160, --clump 0-50 and --share 0 to a quarter of the cells")
     rnd = random.Random(seed)
     n = len(WFC_TILES)
     ok = _wfc_allowed()
     full = (1 << n) - 1
     sup = [[sum(1 << j for j in range(n) if ok[i][j]) for i in range(n)]]  # support mask per tile
     sup = sup[0]
-    wt = (0.4, 0.6) + WFC_WEIGHT[2:] if island else WFC_WEIGHT  # an island needs land to win the middle
+    base = (0.4, 0.6) + WFC_WEIGHT[2:] if island else WFC_WEIGHT  # an island needs land to win the middle
+    wt, mix = base, None
     restarts = 0
     while True:
         dom = [full] * (w * h)
@@ -611,6 +616,9 @@ def gen_wfc(seed, out, w=48, h=32, island=False, clump=6, version="0"):
             pre = pre + core
         q = deque(pre if pre else [])
         bad = not _wfc_prop(dom, q, w, h, sup)
+        if share and not bad:
+            mix, bad = _wfc_share(dom, w, h, sup, share, random.Random("%d:share:%d" % (seed, restarts)))
+            wt = tuple(base[j] * mix[j] * n for j in range(n))
         while not bad:
             best, bi = None, -1
             for i, m in enumerate(dom):
@@ -644,9 +652,37 @@ def gen_wfc(seed, out, w=48, h=32, island=False, clump=6, version="0"):
     data = dict(w=w, h=h, tiles=list(WFC_TILES), allowed=[list(p) for p in WFC_PAIRS], grid=grid,
                 prefilled=len(pre), restarts=restarts)
     params = dict(w=w, h=h, island=island, clump=clump)
+    if share:  # keys only when used, so maps made without --share regenerate byte for byte
+        data.update(share=share, mix=[round(x, 4) for x in mix])
+        params["share"] = share
     _write(out, {"recipe.json": _js(_recipe("wfc", seed, params, version)), "tiles.json": _js(data),
                  "map.svg": _grid_svg(grid, WFC_COL, 12, "wave function collapse tiles")})
     return _done(dict(out=out, cells=w * h, restarts=restarts), t0)
+
+
+# harvestwright: 1yhf9c0 https://www.reddit.com/r/proceduralgeneration/comments/1yhf9c0/trying_to_add_more_variance_to_my_planet_generator/ tier - 2026-12-14 (gen wfc --share)
+def _wfc_share(dom, w, h, sup, count, srnd):
+    """Draw a terrain mix (one uniform share per tile, normalised) and pre-collapse `count` random open cells to
+    tiles drawn from it, among those each cell still allows. Returns (mix, contradiction)."""
+    n = len(WFC_TILES)
+    mix = [srnd.random() for _ in range(n)]
+    tot = sum(mix)
+    mix = [x / tot for x in mix]
+    free = [i for i in range(w * h) if dom[i] & (dom[i] - 1)]
+    srnd.shuffle(free)
+    for i in free[:count]:
+        opts = [j for j in range(n) if dom[i] >> j & 1]
+        if len(opts) < 2:
+            continue
+        x = srnd.uniform(0, sum(mix[j] for j in opts))
+        for j in opts:
+            x -= mix[j]
+            if x <= 0:
+                break
+        dom[i] = 1 << j
+        if not _wfc_prop(dom, deque([i]), w, h, sup):
+            return mix, True
+    return mix, False
 
 
 def _in_core(x, y, w, h):
@@ -695,10 +731,19 @@ def _wfc_bars(d):
         pre_ok = all(g[y][x] == 0 for y in range(h) for x in range(w) if x in (0, w - 1) or y in (0, h - 1))
         pre_ok = pre_ok and all(g[y][x] == 3 for y in range(h) for x in range(w) if _in_core(x, y, w, h))
     land = sum(1 for row in g for v in row if v >= 2)
-    return [("every neighbour pair allowed", bad == 0, "%d bad pairs" % bad),
+    rows = [("every neighbour pair allowed", bad == 0, "%d bad pairs" % bad),
             ("pre-filled border kept", pre_ok, "%d cells pre-filled" % d["prefilled"]),
             ("restarts per finished map (the method's cost)", True, "%d restarts, land %.0f%%"
              % (d["restarts"], 100.0 * land / (w * h)))]
+    if d.get("mix"):
+        mix = d["mix"]
+        got = [sum(row.count(j) for row in g) / float(w * h) for j in range(len(mix))]
+        top = max(got)
+        rows.append(("terrain mix recorded (one share per tile, summing to 1)", len(mix) == len(WFC_TILES)
+                     and min(mix) >= 0 and abs(sum(mix) - 1) < 1e-3,
+                     "largest tile %.0f%%, %.2f from the drawn mix (total variation; reported, not a bar)"
+                     % (100 * top, 0.5 * sum(abs(a - b) for a, b in zip(got, mix)))))
+    return rows
 
 
 # ---------------------------------------------------------------- 5. fair skirmish map

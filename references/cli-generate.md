@@ -38,7 +38,7 @@ Research, rules, measured numbers and sources: [more-map-types.md](more-map-type
 - `MPW gen nodemap [--floors 15 --width 7 --paths 6 --easy]`: run map to a boss; nodemap.json.
 - `MPW gen roomgrid [--level 1 --cols 9 --rows 8]`: room-grid floor with boss, treasure, shop, secret room; roomgrid.json.
 - `MPW gen platformer [--cols 4 --rows 4]`: side-view level, 10 x 8 tiles per room, guaranteed route; level.json (`tiles` rows, key `# . E X $`).
-- `MPW gen wfc [--w 48 --h 32 --clump 6 --island]`: terrain tiles by wave function collapse; tiles.json.
+- `MPW gen wfc [--w 48 --h 32 --clump 6 --island --share N]`: terrain tiles by wave function collapse; tiles.json. `--share N` draws the map's own terrain mix and pre-collapses N cells by it (about cells / 24), so maps differ in character without one terrain taking the map.
 - `MPW gen skirmish [--size 64 --players 2|4]`: symmetric fair strategy map; skirmish.json.
 - `MPW gen metro [--lines 5 --grid 40 --name-style S]`: octilinear metro diagram; metro.json, with station labels placed so none overlap or leave the canvas (`labels`).
 - `MPW gen maze [--w 24 --h 16 --algo backtracker|wilson|prim|kruskal --braid 0]`: maze with solution; maze.json.
