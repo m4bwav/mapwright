@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261215-1 · 2026-12-15 · 3D map types reference with examples and recipes
+- because: Mark asked to add the five 3D map types (photorealistic tiles, stylized architectural, shaded relief and raytraced terrain, extruded data, voxel and low-poly) with examples and recipes.
+- files: references/3d-map-types.md, skills/mapwright/SKILL.md, scripts/mpw.py, tests/test_export.py, CHANGELOG.md
+New reference with a pick-one table, examples and a recipe per type built on relief, gen and export plus the polywright, chartwright and minewright hand-offs. SKILL.md links it from Hand-offs; `explain 3d-map` (aliases voxel, low-poly, hexbin, raytraced and more) points to it.
+
 ### C-20261214-1 · 2026-12-14 · 1.5.0: geologic map types and the polywright hand-off
 - because: Mark asked for geologic map types and for mapwright to point at polywright for 3D maps.
 - files: scripts/mpw_geology.py, scripts/mpw.py, tests/test_geology.py, references/geologic-maps.md, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json, CHANGELOG.md

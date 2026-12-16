@@ -194,6 +194,9 @@ GLOSSARY = {
     "keys-and-locks": ("Lock-aware search: state is (square, keys held), a locked door opens only with its key. "
                        "mpw.py path on a cyclic dungeon does this by default; --ignore-locks opens every lock.",
                        "references/pathfinding.md"),
+    "3d-map": ("Five looks: photorealistic 3D tiles, stylized architectural (extruded footprints), shaded relief or "
+               "raytraced terrain, extruded data (prism, hexbin), voxel or low-poly. Pick by use, then follow the recipe.",
+               "references/3d-map-types.md"),
     "uvtt": ("Universal VTT (.dd2vtt): one JSON file with a square-grid map picture in base64, walls as line of "
              "sight, doors as portals and lights. Foundry and other tabletops import it. It has no hex form.",
              "references/games-film-print.md"),
@@ -203,7 +206,9 @@ ALIASES = {"epsg:3857": "web-mercator", "3857": "web-mercator", "webmercator": "
            "indicatrix": "tissot", "great-circle": "geodesic", "loxodrome": "rhumb-line",
            "pgw": "world-file", "representative-fraction": "scale", "tiled": "tmj", "dd2vtt": "uvtt", "jps": "jump-point-search",
            "navmesh": "nav-export", "nav": "nav-export", "locks": "keys-and-locks",
-           "universal-vtt": "uvtt", "trim-marks": "crop-marks", "height-map": "heightmap"}
+           "universal-vtt": "uvtt", "trim-marks": "crop-marks", "height-map": "heightmap",
+           "3d-maps": "3d-map", "voxel": "3d-map", "low-poly": "3d-map", "photorealistic": "3d-map",
+           "raytraced": "3d-map", "prism-map": "3d-map", "hexbin": "3d-map"}
 
 
 def cmd_explain(a):

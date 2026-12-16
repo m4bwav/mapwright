@@ -924,6 +924,9 @@ class TestTargets(unittest.TestCase):
         self.assertTrue(info["export"]["heightmaps"] and info["export"]["tiled"] and info["export"]["mesh"])
         for term in ("heightmap", "bleed", "crop-marks", "tmj", "uvtt"):
             self.assertIn("references/games-film-print.md", run_cli("explain", term))
+        for term in ("3d map", "voxel", "low-poly", "hexbin", "raytraced"):
+            self.assertIn("references/3d-map-types.md", run_cli("explain", term))
+        self.assertTrue(os.path.isfile(os.path.join(HERE, "..", "references", "3d-map-types.md")))
 
 
 class TestNav(Base):
