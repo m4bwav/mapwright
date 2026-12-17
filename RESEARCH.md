@@ -91,3 +91,24 @@ Newest first. One entry per material finding; a quiet refresh gets one entry say
 - Sources: https://github.com/mapbox/mcp-server , references/prior-art.md
 - Magnitude: n/a (initial)
 - Applied: C-20261115-8
+
+### R-20261217-1 · 2026-12-17 · Evolutionary Wave Function Collapse
+- Summary: Evolving the small WFC input sample (WFC as genotype to phenotype) beats direct level evolution where quality is local (maze connectivity) but not where global constraints matter (Zelda dungeons). For generated maps: tune WFC samples by search for local properties; enforce global ones (connectivity, key-door order) with a separate pass.
+- Track: subject
+- Sources: https://doi.org/10.1109/cog67430.2026.11778645
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261217-2 · 2026-12-17 · Advancing Graph Convolutional Networks to Improve Road Network Selection for Small-Scale Maps
+- Summary: GCN road selection for 1:250k to 1:500k generalization; an abstract only. Watch item for mapwright's generalization step; no code.
+- Track: subject
+- Sources: https://doi.org/10.5194/ica-abs-12-1-2026
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261217-3 · 2026-12-17 · Automated Quality Assessment of Geospatial Vector Data (Topo4Vec)
+- Summary: Learned spatial representations flag vector-data quality problems that rule-based checks miss in varied urban morphology. Watch: mapwright's lint stays rule-based until code is released.
+- Track: subject
+- Sources: https://arxiv.org/abs/2606.28390
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
