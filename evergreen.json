@@ -13,9 +13,9 @@
   "source": null,
   "topic": "cartography tools, map data formats, projections, fantasy and procedural map generators",
   "tier": "moderate",
-  "interval_days": 30,
-  "last_checked": "2026-11-14",
-  "next_due": "2026-12-14",
+  "interval_days": 20.0,
+  "last_checked": "2026-12-18",
+  "next_due": "2027-01-06",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -32,12 +32,18 @@
       "m": null,
       "interval_after": 30,
       "note": "created"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.3,
+      "interval_after": 20.0,
+      "note": "GeoParquet 2.0 native types in formats reference; FMG desktop builds; Mapbox agent skills noted; forum line filled; cost: searches 1 · fetches 0 · tool calls 7"
     }
   ],
   "counts": {
     "learnings": 0,
     "changes": 0,
-    "research": 0,
+    "research": 1,
     "tests": 1
   },
   "consolidate_every": 25,

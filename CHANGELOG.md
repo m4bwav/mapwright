@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261218-1 · 2026-12-18 · GeoParquet 2.0 in the formats reference
+- because: R-20261218-1
+- files: references/formats-and-tools.md (GeoParquet; sources)
+GeoParquet now describes 2.0's native Parquet geometry types and CRS-on-column, with 1.1 kept as the common older form.
+
 ### C-20261215-1 · 2026-12-15 · 3D map types reference with examples and recipes
 - because: Mark asked to add the five 3D map types (photorealistic tiles, stylized architectural, shaded relief and raytraced terrain, extruded data, voxel and low-poly) with examples and recipes.
 - files: references/3d-map-types.md, skills/mapwright/SKILL.md, scripts/mpw.py, tests/test_export.py, CHANGELOG.md
