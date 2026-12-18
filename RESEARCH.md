@@ -25,7 +25,7 @@ Subject (the goal and the latest thinking on reaching it):
 
 - `Fantasy Map Generator release <year>`; `PMTiles OR GeoParquet spec change <year>`
 - `map mcp server <year>`; `procedural world map generator github <year>`; `AI fantasy map image model <year>`
-- Official forums of each tool, platform or vendor this unit depends on (announcements, deprecations, breaking changes and known bugs often land there before the docs): `<forum URL>` (announcements category: `<URL>`); a vendor Discourse, community site or the tool repository's GitHub Discussions. Search announcements first, then known issues, since the last check (`site:<forum host> <terms> <month>`, or Discourse `/latest.json`, a category `.rss`, `search.json?q=<terms> after:<date>`). Staff posts are primary sources; user posts are leads to confirm.
+- Official forums (announcements, deprecations, breaking changes and known bugs often land there before the docs): Azgaar FMG releases and discussions (github.com/Azgaar/Fantasy-Map-Generator/releases, /discussions), GeoParquet and PMTiles releases (github.com/opengeospatial/geoparquet/releases, github.com/protomaps/PMTiles/releases), GDAL news (gdal.org). Search announcements first, then known issues, since the last check. Staff posts are primary sources; user posts are leads to confirm.
 
 Tooling (skills, plugins, MCP servers, scripts, knowledge graphs built for this subject):
 
@@ -59,6 +59,13 @@ Best sources (primary first): <official docs / changelog / official forums of th
 ## Findings log
 
 Newest first. One entry per material finding; a quiet refresh gets one entry saying so. `Track` is subject, tooling, practice, or testing.
+
+### R-20261218-1 · 2026-12-18 · GeoParquet 2.0 native types; FMG desktop builds; Mapbox agent skills (m 0.3)
+- Summary: GeoParquet 2.0 (2026-11-05) moves geometry to native Parquet GEOMETRY/GEOGRAPHY logical types, CRS on the column, removes GeoArrow encodings, bbox covering optional; the formats reference described 1.1 only. Azgaar FMG v1.161-1.162 (Dec 2026) ship desktop installers (Windows, Mac, Linux) and a State Editor; `.map` import path unchanged. PMTiles: no release since v3 spec (CLI unchanged). Tooling: Mapbox publishes official agent skills (`mapbox/mapbox-agent-skills`, incl. `mapbox-cartography`), and CARTO pairs a builder-maps skill with its MCP server: point-level, real-world vendor maps only. Practice and testing: nothing new.
+- Sources: https://github.com/opengeospatial/geoparquet/releases/tag/v2.0.0, https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.162.0, https://docs.mapbox.com/location-ai/agent-skills.md
+- Magnitude: 0.3
+- Applied: C-20261218-1 (references/formats-and-tools.md); Search plan forum line filled
+- Also: Mapbox agent skills not yet in references/prior-art.md; add as a pointer next refresh if confirmed in the repo.
 
 ### R-20261121-1 · 2026-11-21 · Biome rules as data (local game harvest)
 - Summary: technique observed in RimWorld's shipped defs, 2026-11-21. Biomes as data: noise field cut into terrain bands; scatter rows with count per 10k cells, min spacing, edge margin and validators; map generation as ordered steps with wide gaps and named hook points. Built the first two into `gen battle`; the third is guidance only.

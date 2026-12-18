@@ -97,7 +97,7 @@ A binary file: 8-byte magic `fgb` plus version, a FlatBuffers header, an optiona
 
 ### GeoParquet
 
-Apache Parquet with geometry columns (WKB, or native GeoArrow encodings since 1.1) and a `geo` metadata key in the file footer ([GeoParquet 1.1 spec](https://geoparquet.org/releases/v1.1.0/)). Parquet itself needs Thrift-compact metadata, column encodings (RLE, dictionary) and usually Snappy or Zstd compression ([Apache Parquet format](https://parquet.apache.org/docs/file-format/)); Python's stdlib has neither codec. Treat as optional: pyarrow, geopandas `read_parquet`, DuckDB with the spatial extension, or GDAL's Parquet driver ([GDAL Parquet driver](https://gdal.org/en/stable/drivers/vector/parquet.html)).
+Apache Parquet with geometry columns and a `geo` metadata key in the file footer. GeoParquet 2.0 (2026-11-05, [release](https://github.com/opengeospatial/geoparquet/releases/tag/v2.0.0)) stores geometry in the native Parquet `GEOMETRY`/`GEOGRAPHY` logical types (Parquet 2.11, still WKB), puts the CRS on the column, drops the 1.1 GeoArrow encodings and makes the `bbox` covering optional (row-group statistics filter instead); readers should accept files with only the native types. 1.1 ([spec](https://geoparquet.org/releases/v1.1.0/)) files remain common; writers need a Parquet library new enough for the native types. Parquet itself needs Thrift-compact metadata, column encodings (RLE, dictionary) and usually Snappy or Zstd compression ([Apache Parquet format](https://parquet.apache.org/docs/file-format/)); Python's stdlib has neither codec. Treat as optional: pyarrow, geopandas `read_parquet`, DuckDB with the spatial extension, or GDAL's Parquet driver ([GDAL Parquet driver](https://gdal.org/en/stable/drivers/vector/parquet.html)).
 
 ### OSM XML and PBF
 
@@ -258,6 +258,7 @@ Accessed 2026-11-14. PMTiles, MBTiles, GeoPackage and the geographiclib licence 
 - TopoJSON spec: https://github.com/topojson/topojson-specification
 - FlatGeobuf: https://flatgeobuf.org/
 - GeoParquet 1.1: https://geoparquet.org/releases/v1.1.0/
+- GeoParquet 2.0: https://github.com/opengeospatial/geoparquet/releases/tag/v2.0.0
 - Apache Parquet: https://parquet.apache.org/docs/file-format/
 - OSM XML, PBF, multipolygon, area, Overpass, slippy tiles: https://wiki.openstreetmap.org/
 - OSM tile usage policy: https://operations.osmfoundation.org/policies/tiles/
