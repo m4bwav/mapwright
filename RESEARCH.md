@@ -119,3 +119,10 @@ Newest first. One entry per material finding; a quiet refresh gets one entry say
 - Sources: https://arxiv.org/abs/2606.28390
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261219-1 · 2026-12-19 · A proposed framework for generating plausible cities
+- Summary: CityStack: analyse real city data, encode it and generate plausible procedural cities instead of generic rules. For mapwright: derive city generation rules from real street and block statistics.
+- Track: subject
+- Sources: https://doi.org/10.5194/isprs-annals-xii-4-w1-2026-277-2026
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
