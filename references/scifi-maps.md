@@ -182,6 +182,14 @@ Proof bars: no orbit crossing; years match Kepler within 0.1 percent; planets in
 
 Proof rule: generated crater counts per diameter bin fit the declared exponent within a tolerance (log-log slope test).
 
+Physical rules for whole-planet relief (terrain harvest 2026-12-18; procwright `scripts/planet.py` implements and checks each one, use it when a planet needs a full heightmap rather than a map view):
+- Mountain height is capped by rock strength against weight, so relief scales with 1/g: about 9 km x (9.81/g). Super-Earths are flat, small bodies keep huge shields and basins (Olympus Mons on Mars).
+- The simple-to-complex crater transition diameter also scales with 1/g: about 18 km on the Moon, 7-8 km on Mars, 3-4 km on Earth. Above about 7 times that diameter, a peak ring replaces the central peak.
+- A thick atmosphere screens small impactors: Venus has no craters under about 30 km and only about 1000 in all, after global resurfacing about 0.5 Gyr ago.
+- Plate tectonics makes two crust levels (continents and ocean floor, a bimodal elevation histogram); a stagnant lid makes one level or a hemispheric dichotomy, with giant shields, rifts and coronae.
+- River valleys need a liquid, now or in the past. Dry airless worlds change only by impacts, talus (angle of repose 30-38 degrees) and slow diffusion, so crater density records surface age.
+- Ultra-short-period lava worlds: a magma ocean around the substellar point, crust on the night side, crust floes and glowing cracks at the terminator.
+
 ## 8. Sphere-wrapping textures without seam or pole pinch
 
 - The cause: sampling 2D noise on (u, v) of an equirectangular map gives a seam at u = 0/1 (noise does not wrap) and pinching at the poles (each top row maps to one point) [28].
