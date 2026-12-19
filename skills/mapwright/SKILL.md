@@ -83,7 +83,7 @@ Read [references/cli-export.md](../../references/cli-export.md) before any expor
 - Code and repository maps: evergreen-map. mapwright never maps a codebase.
 - Statistical maps of data (choropleth, bubble, cartogram): chartwright; mapwright supplies the boundaries as GeoJSON.
 - Which 3D map (photorealistic tiles, stylized architectural, shaded relief or raytraced terrain, extruded data, voxel or low-poly), with examples and a recipe for each: [references/3d-map-types.md](../../references/3d-map-types.md). Ask what it is for first.
-- 3D maps: make the map data here, then hand it to polywright to build the 3D object (`block.obj` from `gen geology`, `export -o t.obj` from a world): polywright-blender to render, polywright-print to print, polywright-finish for a game asset. A real place as a 3D scene or print: polywright-capture. An invented terrain as a mesh or print tile: `export -o t.obj`, then polywright-print or polywright-finish. Sprites and tiles: pixelwright. Game level design: ludowright.
+- 3D maps: make the map data here, then hand it to polywright to build the 3D object (`block.obj` from `gen geology`, `export -o t.obj` from a world): polywright-blender to render, polywright-print to print, polywright-finish for a game asset. A real place as a 3D scene or print: polywright-capture. An invented terrain as a mesh or print tile: `export -o t.obj`, then polywright-print or polywright-finish. Sprites and tiles: pixelwright. Game level design: ludowright. Generator technique and proof (seeded RNG, noise, WFC, determinism tests, expressive range over seeds): procwright.
 - A full desktop GIS: QGIS. mapwright points to it and does not wrap it ([references/prior-art.md](../../references/prior-art.md)).
 
 ## Traps
