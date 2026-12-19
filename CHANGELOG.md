@@ -6,6 +6,9 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261218-planetphys · 2026-12-18 · physical rules for whole-planet relief
+because: terrain harvest 2026-12-18 (100 sources plus Hesiod) built procwright planet.py; mapwright's planet section lacked the gravity, atmosphere and tectonic rules. files: references/scifi-maps.md. Added six rules to section 7 and a pointer to procwright planet.py for full heightmaps.
+
 ### C-20261218-1 · 2026-12-18 · GeoParquet 2.0 in the formats reference
 - because: R-20261218-1
 - files: references/formats-and-tools.md (GeoParquet; sources)
