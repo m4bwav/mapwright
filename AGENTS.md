@@ -22,3 +22,4 @@ mapwright: one hub skill, `skills/mapwright/`, for maps of real, fantasy and sci
 - Doctor: `python scripts/mpw.py doctor`
 - Inspect: `python scripts/mpw.py inspect tests/fixtures/track.gpx`
 - Distance: `python scripts/mpw.py measure distance -41.32 174.81 40.96 -5.50`
+- Definition of done for a wiki gallery item (wikiwright 1.4.0 rule, owner 2026-12-19): every image or player on a gallery or sample page has a brief description or bold label before it and, after it, a copyable code block with the exact command and seed (or the prompt, model and seed) that made it. Split a gallery into category sub-pages once a page passes about 3-5 examples per topic or 15 items. Run `python <wikiwright>/skills/wikiwright/scripts/wikiwright.py check <wiki-clone>` to 0 errors before pushing the wiki.
