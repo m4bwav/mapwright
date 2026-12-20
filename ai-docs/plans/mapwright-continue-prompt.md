@@ -132,3 +132,5 @@ If HANDOFF.md says `Status: finished`, or nothing can move without Mark, say wha
 ## 6. Hand over
 
 Run the wrap-up (evergreen-wrapup, if installed; a failure is reported and never blocks), update `ai-docs/log.md` and `ai-docs/HANDOFF.md`, and only then print the start command: `Execute D:/m4bwa/Claude/Projects/Ai/mapwright/ai-docs/plans/mapwright-continue-prompt.md`, with the folder to start in (`D:/m4bwa/Claude/Projects/Ai`). State goes in HANDOFF.md, never in this file.
+
+Wiki gallery items follow the AGENTS.md rule: a description before each image or player, its command or prompt in a code block after it, wikiwright `check` at 0 errors before pushing the wiki.
