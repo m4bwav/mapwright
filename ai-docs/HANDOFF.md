@@ -16,6 +16,8 @@ Status: finished (session 46, 2026-11-17: three more books distilled and applied
 
 2026-12-14: 1.5.0 adds `gen geology` and `gen tectonic` plus the polywright 3D hand-off; see [log/2026-12-14-geologic-maps.md](log/2026-12-14-geologic-maps.md). Wiki: Geologic-Maps page and Gallery section.
 
+2026-12-21: wishlist from an r/mapmaking thread recorded in [notes/2026-12-21-mapmaking-wishlist.md](notes/2026-12-21-mapmaking-wishlist.md): 11 requests in 5 groups (import and edit, analysis layers on an existing map, texture symbols, picture reprojection, hex overlay and sub-hex maps), each with what 1.5.0 does today and the gap. Nothing built. Most rows wait on one step: turning an outside map into a recipe folder. Docs only, no version bump.
+
 Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-prompt.md)
 
 ## Mark's request (2026-11-14)
