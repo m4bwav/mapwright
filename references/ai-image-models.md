@@ -162,8 +162,8 @@ Run OCR (Tesseract, Apache 2.0) on the styled image before labels go on. Any con
 | FLUX.2 [klein] 9B | FLUX Non-Commercial | As dev | [Klein] |
 | Qwen-Image, Qwen-Image-Edit (to 2511) | Apache 2.0 | Yes | [QwenImage][InVideo2026] |
 | Z-Image-Turbo | Apache 2.0 | Yes | [ZImage][InVideo2026] |
-| Krea 2 | House rule: never in sellable projects | Private only | Mark's rule |
-| Meta-gated (SAM 3 etc.) | Gated | Not used | Mark's rule |
+| Krea 2 | House rule: never in sellable projects | Private only | House rule |
+| Meta-gated (SAM 3 etc.) | Gated | Not used | House rule |
 
 Default for mapwright: Z-Image-Turbo or Qwen-Image for generation, Qwen-Image-Edit for edits. Both Apache 2.0, both run locally, both fit 16 GB with quantisation (Qwen-Image has 20.4 B parameters, about 41 GB at bf16, so it does not fit 16 GB without quantisation; Z-Image-Turbo has 6.2 B; both Apache-2.0, Hugging Face model API, checked 2026-11-16) [QwenImage].
 
@@ -219,7 +219,7 @@ None were verified in this pass. Public-domain historical maps (Library of Congr
 - Do Qwen-Image-Edit appearance edits keep 1-2 px rivers? Needs IoU and coverage tests. Z-Image Turbo img2img does not (measured, section 3.1).
 - A stronger look inside the coast bar: canny or depth from the geometry through the Z-Image Fun ControlNet union, at higher denoise. Not built or measured.
 - Labels and the legend keep the code style's colours; after a heavy repaint the legend swatches may no longer match the picture. Not measured.
-- Is SAM 2.1 acceptable under the Meta rule (Apache 2.0 but Meta-released)? Ask Mark, or avoid by thresholding.
+- Is SAM 2.1 acceptable under the Meta rule (Apache 2.0 but Meta-released)? Ask the owner, or avoid by thresholding.
 - No benchmark for cartographic correctness found; repeat the search.
 
 ## Sources (accessed 2026-11-14)

@@ -105,7 +105,7 @@ setting lore, not maps.
 Sources: https://claudemarketplaces.com/skills/wordflowlab/novel-writer-skills/fantasy-world-building ,
 https://openskillindex.com/skills/charlie85270-dorothy-world-builder
 
-### 1.4 Local siblings already in Mark's catalog
+### 1.4 Local siblings already in the catalog
 
 `polywright-capture` already turns a real place into a 3D model from OSM plus public
 elevation (`pw.py place`), and `fractalwright` already does fBm terrain. mapwright should

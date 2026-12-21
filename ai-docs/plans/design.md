@@ -1,6 +1,6 @@
 # mapwright design note (Step C)
 
-Written 2026-11-14. Settles the recipe, the render core, the generator core, the skill split and the scope edges from measurements in [../notes/prototype-measurements.md](../notes/prototype-measurements.md) and the references in [../../references/](../../references/). Mark's answers (name, public repo, AI style optional, free keys only) are in [../HANDOFF.md](../HANDOFF.md).
+Written 2026-11-14. Settles the recipe, the render core, the generator core, the skill split and the scope edges from measurements in [../notes/prototype-measurements.md](../notes/prototype-measurements.md) and the references in [../../references/](../../references/). The owner's answers (name, public repo, AI style optional, free keys only) are in [../HANDOFF.md](../HANDOFF.md).
 
 ## 1. Script name
 
@@ -47,7 +47,7 @@ Next render work (prototype weak spot): barycentric interpolation inside Delauna
 - **Climate and biomes**: latitude bands + prevailing wind + orographic rain shadow along the wind, then a Whittaker-style table (realistic-land.md). Settlements on river mouths, confluences and coasts; roads by least-cost paths between them.
 - **Zoom**: child = IDW of the 3 nearest parent cells + world-keyed detail noise (prototype: max coast deviation 0.53 parent spacings, 100% within 1). New: child rivers take parent river paths as constraints (the parent river cell's descendant must carry the river) and add smaller ones by a lower threshold. Proof bar: parent rivers present in the child within 1 parent spacing.
 - **Cities, dungeons, battle maps**: graph first then geometry (cities-and-dungeons.md): street growth on the region's road ends, BSP and cellular caves (r=50%, T=5, n=4) for dungeons, rooms keyed to the same seed scheme. Reachability is checked by BFS on every output.
-- **Space**: galaxy = density-wave arms + disc/bulge sampling, sector hexes in the Traveller-style text format, hyperlanes as a relative-neighbourhood graph (connected by construction, checked), planets as noise on a sphere sampled through a cube map (no seam, no pole pinch), deck plans as dungeons on a hull outline. Real stars from HYG v4.4 (CC BY-SA, credit written). Built in 0.6.0 (2026-11-15): planets sample 3D noise straight onto the equirectangular grid (a cube map is not written yet); real stars are a twelve-star table of measured facts in scripts/data/near-stars.csv (not HYG rows, so no share-alike), HYG stays a later download script. Gaia is CC BY-NC: fetched for the user only, never bundled. Mark's UniverseGenerator (`Ai/labs/UniverseGenerator`) is read for its galaxy method and naming; mapwright does not depend on it.
+- **Space**: galaxy = density-wave arms + disc/bulge sampling, sector hexes in the Traveller-style text format, hyperlanes as a relative-neighbourhood graph (connected by construction, checked), planets as noise on a sphere sampled through a cube map (no seam, no pole pinch), deck plans as dungeons on a hull outline. Real stars from HYG v4.4 (CC BY-SA, credit written). Built in 0.6.0 (2026-11-15): planets sample 3D noise straight onto the equirectangular grid (a cube map is not written yet); real stars are a twelve-star table of measured facts in scripts/data/near-stars.csv (not HYG rows, so no share-alike), HYG stays a later download script. Gaia is CC BY-NC: fetched for the user only, never bundled. The owner's UniverseGenerator (`Ai/labs/UniverseGenerator`) is read for its galaxy method and naming; mapwright does not depend on it.
 
 ## 5. Skills: start with one hub
 
@@ -80,4 +80,4 @@ Built in 0.7.0 (2026-11-15): the hand-offs in this table are `export --to` targe
 3. `render`, `label`, `legend`, `style`, `serve`, `sheet`.
 4. Then read/trace, find/fetch, the remaining generators, check, export, aistyle.
 
-The repo m4bwav/mapwright (public, per Mark) is created with the first code; the plugin is converted with evergreen-convert at the same time so `harvest targets` finds harvest.json.
+The repo m4bwav/mapwright (public, by the owner's choice) is created with the first code; the plugin is converted with evergreen-convert at the same time so `harvest targets` finds harvest.json.

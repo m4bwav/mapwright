@@ -1,8 +1,8 @@
 # Books for mapwright
 
-A starter list for Mark to supply, to be distilled with readwright under the technique harvest's book brief. Status is one of: wanted, owned, distilled, free online.
+A starter list for the owner to supply, to be distilled with readwright under the technique harvest's book brief. Status is one of: wanted, owned, distilled, free online.
 
-Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (search API) and publisher pages: titles, authors and latest editions corrected, free copies linked, missing standards added. Check what Mark has already supplied first (the books folder he names for the session; ask, or read the git-ignored `ai-docs/books/local-paths.md` if present).
+Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (search API) and publisher pages: titles, authors and latest editions corrected, free copies linked, missing standards added. Check what the owner has already supplied first (the books folder named for the session; ask, or read the git-ignored `ai-docs/books/local-paths.md` if present).
 
 ## Cartography and map design
 
@@ -82,7 +82,7 @@ Dropped: On the Map (Simon Garfield) - popular anecdotes, nothing Brotton and th
 
 Read these in the research pass without waiting: the Red Blob Games articles on polygon maps and hex grids, the "Generating fantasy maps" write-up by Martin O'Leary, the Cartographers' Guild tutorials, the documentation of the open browser world generators, and the Traveller Map (travellermap.com) sector data formats.
 
-## Supplied by Mark 2026-11-14
+## Supplied 2026-11-14
 
 Notes are written to `Ai/technique-harvest/ai-docs/books/<slug>/notes.md`, and the harvest ledger tracks each one's status.
 

@@ -1,6 +1,6 @@
 # Reddit showcase drafts (2026-12-06)
 
-Mark's request: 10 to 20 good-looking maps (half real, half invented: Tolkien-like, sci-fi, others) for Reddit, the wiki and the README, plus a short post he will rewrite.
+Request: 10 to 20 good-looking maps (half real, half invented: Tolkien-like, sci-fi, others) for Reddit, the wiki and the README, plus a short post to be rewritten before posting.
 
 Done: 0.42.0 added `mpw.py relief` (real places from Terrain Tiles). Images and the command for each: wiki [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) (`gallery/*.jpg` in the wiki repo, place CSVs in `gallery/places/`). README has an 8-image strip.
 
