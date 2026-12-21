@@ -15,17 +15,17 @@ because: terrain harvest 2026-12-18 (100 sources plus Hesiod) built procwright p
 GeoParquet now describes 2.0's native Parquet geometry types and CRS-on-column, with 1.1 kept as the common older form.
 
 ### C-20261215-1 · 2026-12-15 · 3D map types reference with examples and recipes
-- because: Mark asked to add the five 3D map types (photorealistic tiles, stylized architectural, shaded relief and raytraced terrain, extruded data, voxel and low-poly) with examples and recipes.
+- because: the request was to add the five 3D map types (photorealistic tiles, stylized architectural, shaded relief and raytraced terrain, extruded data, voxel and low-poly) with examples and recipes.
 - files: references/3d-map-types.md, skills/mapwright/SKILL.md, scripts/mpw.py, tests/test_export.py, CHANGELOG.md
 New reference with a pick-one table, examples and a recipe per type built on relief, gen and export plus the polywright, chartwright and minewright hand-offs. SKILL.md links it from Hand-offs; `explain 3d-map` (aliases voxel, low-poly, hexbin, raytraced and more) points to it.
 
 ### C-20261214-1 · 2026-12-14 · 1.5.0: geologic map types and the polywright hand-off
-- because: Mark asked for geologic map types and for mapwright to point at polywright for 3D maps.
+- because: the request was for geologic map types and for mapwright to point at polywright for 3D maps.
 - files: scripts/mpw_geology.py, scripts/mpw.py, tests/test_geology.py, references/geologic-maps.md, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json, CHANGELOG.md
 New `gen geology` (bedrock map, cross-section, stratigraphic column, block diagram, block.obj) and `gen tectonic --parent WORLD` (plates, boundaries, subduction, volcanoes), each with proof bars and byte-identical regeneration. SKILL.md hands 3D maps to polywright.
 
 ### C-20261213-3 · 2026-12-13 · 1.4.0: release of C-20261213-2, README and gallery
-- because: Mark asked to ship the metro labels, gen metroidvania, seasonal rain with `render --style koppen`, the sector star fix and sky labels, and to bring README and wiki up to date with 1.3.0 and 1.4.0.
+- because: the request was to ship the metro labels, gen metroidvania, seasonal rain with `render --style koppen`, the sector star fix and sky labels, and to bring README and wiki up to date with 1.3.0 and 1.4.0.
 - files: plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md, README.md, TESTS.md, CHANGELOG.md
 Version 1.4.0. README gains a game-maps and Koppen row in the gallery strip (seven maps), a game-map line in the table, and what's new for 1.3.0 and 1.4.0. TESTS.md recounts the model 2 Koppen totals with the 1.4.0 rain split.
 
@@ -35,7 +35,7 @@ Version 1.4.0. README gains a game-maps and Koppen row in the gallery strip (sev
 `gen metro` places labels greedily (0 overlaps over 9837 stations) and checks them in a new bar. Sources for metro, maze and realms checked on the web: Beck's date made precise (drawn 1931, issued 1933), the realms note corrected to what FMG does. New `gen metroidvania`: areas behind ability gates with bars for completable, no softlock and every gate needed (450 seeds). `gen system --sector-seed --hex` and `--tab` keep the sector's full star (class, subtype, luminosity). Climate model 2 splits each year's rain by month (rain belt following the sun, subtropical high, east-coast monsoon) so Koppen gives Am, Aw, Cs, Cw and Dw; new `render --style koppen`. `sky` tries 16 label spots and places all 16 sample labels. `render` on the more-types folders converts map.svg.
 
 ### C-20261213-1 · 2026-12-13 · 1.3.0: eight more map types
-- because: Mark asked for 5 to 10 more map types. Five were researched in game-map-generation.md but never built; metro, maze and realms filled gaps no file covered.
+- because: the request was for 5 to 10 more map types. Five were researched in game-map-generation.md but never built; metro, maze and realms filled gaps no file covered.
 - files: scripts/mpw_more.py, scripts/mpw.py, tests/test_more.py, references/more-map-types.md, references/cli-generate.md, skills/mapwright/SKILL.md, plugin.json, .claude-plugin/plugin.json
 `gen nodemap|roomgrid|platformer|wfc|skirmish|metro|maze|realms`, each with check bars and byte-identical regeneration; 11 tests over 300+ seeds. Fixed in build: an A* that compared heuristic to path cost, and plain WFC noise (now `--clump`) and a drowned `--island` (now a pre-filled core).
 
@@ -45,7 +45,7 @@ Version 1.4.0. README gains a game-maps and Koppen row in the gallery strip (sev
 One row in section 4: what it makes, its export, and its terms as its author states them.
 
 ### C-20261211-13 · 2026-12-11 · 1.2.1: site lots with their own colour keep it on every edge
-- because: on the wiki's assemblage picture, where two coloured lots shared an edge only the lot drawn last showed its colour (Mark picked the fix on an askwright page).
+- because: on the wiki's assemblage picture, where two coloured lots shared an edge only the lot drawn last showed its colour (the fix was picked on an askwright page).
 - files: scripts/mpw_site.py, tests/test_site.py, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md
 A lot with its own `color` now draws its outline at twice the width, clipped to the lot, so lots that share an edge each show their colour side by side. Lots without a `color` draw byte for byte as before. The README gallery strip gains a row of site maps (40 maps).
 
@@ -100,27 +100,27 @@ Fantasy-family styles draw the title's first letter at 1.55 times the title size
 `--style limned` is `fantasy` plus a green wash laid only within 14 px (at 768 px raster) of the coast, fading inland by a power curve. `coast_distance` gives the chessboard distance to sea. On held-out seed 4242: every land pixel in the band changed, 0 of 126,860 inland pixels changed. Region borders are not drawn by mapwright yet, so only coasts are limned.
 
 ### C-20261211-1 · 2026-12-11 · 1.1.0: `site --views` writes the three site sheets in one run
-- because: Mark asked for the three site maps (aerial, topo, aerial with contours) to be built by mapwright itself, with a gallery section on real estate maps and a how-to. Until now a caller ran `site` three times and named the files itself.
+- because: the request was for the three site maps (aerial, topo, aerial with contours) to be built by mapwright itself, with a gallery section on real estate maps and a how-to. Until now a caller ran `site` three times and named the files itself.
 - files: scripts/mpw_site.py, scripts/mpw.py, scripts/data/site-sample.geojson (new), tests/test_site.py, references/site-maps.md (new), references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
 `site --views all` (or a comma list of `aerial`, `topo`, `aerial-contours`) draws every sheet on one shared frame and writes `NAME-aerial`, `NAME-topo` and `NAME-aerial-contours` beside the `-o` name; with a title, each subtitle ends in the sheet's name. A single sheet draws byte for byte as before (T-20261211-1). `--views` with `--base` or `--contours` is refused before any download. `--outlines TEXT` names the source of the outlines in the credit line (default "county parcel GIS"), so invented or hand-drawn lots are not credited to a county. New reference file on site maps for land and real estate, and a sample file of invented lots. `metadata.version` in SKILL.md had stayed at 0.44.0 through 1.0.0; it now matches. Six site map pictures are on the wiki Gallery and a new Site-Maps wiki page; the README strip has a third row.
 
 ### C-20261207-1 · 2026-12-07 · 1.0.0: first stable release
-- because: Mark asked for a 1.0 release with release notes in the README and wiki, and a README that is easier to follow.
+- because: the request was for a 1.0 release with release notes in the README and wiki, and a README that is easier to follow.
 - files: plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, README.md, CHANGELOG.md
 No command or output changes beyond the version. The README opens with a plain description, a what-you-can-make table, a quick start and the 1.0.0 notes; the per-version feature list moved into a folded section.
 
 ### C-20261206-3 · 2026-12-06 · 0.44.0: `site` maps parcels over aerial photos and topo sheets
-- because: Mark asked for parcel maps outlined on aerial photos with a topographic or elevation map, for parcelwright's picks.
+- because: the request was for parcel maps outlined on aerial photos with a topographic or elevation map, for parcelwright's picks.
 - files: scripts/mpw_site.py (new), scripts/mpw.py, skills/mapwright/SKILL.md, tests/test_site.py
 `site` reads GeoJSON polygons and draws an aerial base (Esri or USGS tiles) or a topo sheet (tint, hillshade, marching-squares contours with foot labels, elevation key), with outlines, labels, a feet scale bar and credits. Tests use stub tiles only.
 
 ### C-20261206-2 · 2026-12-06 · 0.43.0: showpiece looks for every map kind
-- because: Mark asked to make the Reddit and wiki showcase "as nice as possible". The first gallery showed plain dungeons, caves, battle maps, system charts and sectors.
+- because: the request was to make the Reddit and wiki showcase "as nice as possible". The first gallery showed plain dungeons, caves, battle maps, system charts and sectors.
 - files: scripts/mpw_render.py, scripts/mpw_places.py, scripts/mpw_tactical.py, scripts/mpw_caves.py, scripts/mpw_space.py, scripts/mpw_spaceviz.py, scripts/mpw_sphere.py, scripts/mpw_relief.py, scripts/mpw.py, tests (test_tactical, test_spaceviz, test_relief, test_mpw), references/cli-render.md, references/cli-generate.md, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json
 - PRs #105 (fantasy style for worlds, regions, cities), #106 (old-school, vellum, battlemat looks; cave chambers, lava glow, swamp water, `--road`), #107 (relief: Natural Earth water, new tints, frame, graticule, numpy path, width 2000), #108 (system schematic, scale and log charts, belts, sector and deck redesign, planet clouds and globe). Old styles render byte for byte as before. `gen ... --style fantasy` now accepted. Tests: 483 pass, 2 skip.
 
 ### C-20261206-1 · 2026-12-06 · 0.42.0: relief maps of real places, PNG scale
-- because: Mark asked for 10 to 20 showcase maps for Reddit, the wiki and the README, half real places. mapwright could find and fetch real data but had no way to draw a real place.
+- because: the request was for 10 to 20 showcase maps for Reddit, the wiki and the README, half real places. mapwright could find and fetch real data but had no way to draw a real place.
 - files: scripts/mpw_relief.py, scripts/mpw.py, scripts/mpw_render.py, scripts/mpw_find.py, tests/test_relief.py, skills/mapwright/SKILL.md, references/cli-render.md, plugin.json, .claude-plugin/plugin.json
 - New `relief` command: Terrain Tiles to a tinted, multi-light hillshaded map in six looks, lakes found as flat areas, labels from a CSV, scale bar, north arrow and credit. `MAPWRIGHT_PNG_SCALE` sets the PNG pixel scale. `find` lists terrain-tiles. Showcase: 13 real and 13 fictional maps on the wiki Gallery page. Tests: 5 new (offline, synthetic tiles).
 

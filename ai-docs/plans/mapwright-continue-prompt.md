@@ -4,7 +4,7 @@ Work from `D:\m4bwa\Claude\Projects\Ai\mapwright`. The name is a working name; c
 
 ## Goal
 
-Build an evergreen plugin that can read, write, find and generate maps. Mark's words: "an evergreen mapmaking plugin for reading, writing, finding, and generating life-like and fantasy maps and for science fiction".
+Build an evergreen plugin that can read, write, find and generate maps. The request: "an evergreen mapmaking plugin for reading, writing, finding, and generating life-like and fantasy maps and for science fiction".
 
 Four verbs, three kinds of world, one knowledge base:
 
@@ -19,7 +19,7 @@ The three kinds:
 - **Fantasy**: hand-drawn styles (ink and parchment, atlas, painted), regional and world maps, cities, dungeons and gridded battle maps.
 - **Science fiction**: star maps from real catalogues and invented ones, sector and hyperlane maps, system diagrams, planet maps that wrap a sphere, deck plans, cities of the future and megastructures.
 
-The work ends when the four verbs pass their evals across the three kinds, the plugin is released and installed, its beat and harvest targets exist, and every book Mark has supplied is distilled. Then HANDOFF.md says `Status: finished`.
+The work ends when the four verbs pass their evals across the three kinds, the plugin is released and installed, its beat and harvest targets exist, and every book the owner has supplied is distilled. Then HANDOFF.md says `Status: finished`.
 
 ## 1. Load state
 
@@ -28,7 +28,7 @@ The work ends when the four verbs pass their evals across the three kinds, the p
    - the `evergreen-new` skill and one sibling's layout (`Ai/fractalwright` or `Ai/polywright`) for the house shape: hub SKILL.md, one stdlib-first script, references loaded on demand, LEARNINGS, evals with a baseline, `harvest.json`, README banner, SECURITY.md, wiki;
    - the "Mapmaking plugin" entry in `Ai/plugin-backlog/new-plugins.md`;
    - the plugins this one calls and must not duplicate: polywright-capture (`pw.py place`: a real place from open map data and elevation to a 3D scene and a print tile), polywright-print, fractalwright (fBm terrain, heightmap measures), threewright (globes and terrain in the browser), chartwright (data charts; decide with its knowledge base who owns choropleths and other statistical maps), historywright-pack (`places.geojson`, period checks), pixelwright (tiles and sprites), comfyui-gen (image models, both hosts), artwright-judge (blind pair ranking), cinewright (map shots in films), ludowright (level and world design), the engine plugins (unity-agent, roblox-agent, minewright), askwright (decision pages), everscout (beats), readwright (books);
-   - Mark's own work the plugin should serve and reuse: the galaxy generator at `Ai/labs/UniverseGenerator`, his seeded random and name generator packages (see `Ai/package-backlog`), the Arvum Electrum colony sim, SpaceDeckBuilder2, the Starfinder game (sf2e skills), his films, and the tabletop and lorewright ideas in the plugin backlog.
+   - the owner's other projects the plugin should serve and reuse (listed in the private notes, not here);
 3. Standing rules are not repeated here. Their sources: `C:/Users/m4bwa/.claude/CLAUDE.md` (pull requests, merging, releases, attribution, worktrees, file links, wrap-up), the chainwright SKILL.md, and the memory index (package size budget, local servers over Artifacts, estimates in agent time, small rulings, tests always allowed, the model download floor, Krea 2 provenance, Meta-gated models, kill by PID only, queue on a busy GPU, README banner, contact details in the vault profile).
 
 ## 2. Read answers
@@ -59,7 +59,7 @@ One subagent per topic, in parallel:
 
 ### Step B. Beat and harvest targets
 
-- Create an everscout beat for mapmaking and procedural worlds with everscout-beat: verified sources (cartography and worldbuilding communities, procedural generation forums, feeds, GitHub), entities, a question bank and a literature list. Many hand-drawn map communities are hostile to AI art: default to read-only unless Mark says otherwise. Findings land in LEARNINGS for review, never straight in the skill.
+- Create an everscout beat for mapmaking and procedural worlds with everscout-beat: verified sources (cartography and worldbuilding communities, procedural generation forums, feeds, GitHub), entities, a question bank and a literature list. Many hand-drawn map communities are hostile to AI art: default to read-only unless the owner says otherwise. Findings land in LEARNINGS for review, never straight in the skill.
 - Add `harvest.json` to the plugin so the technique harvest (`Ai/technique-harvest`, `evergreen.py harvest targets --json`) picks it up.
 
 ### Step C. Design note, then decisions
@@ -72,7 +72,7 @@ Write `ai-docs/plans/design.md`. It must settle, by measurement and not by taste
 - **Skills**: one hub, or a hub with siblings by verb or by kind of world; let the catalogue lint and the trigger evals decide.
 - **Scope edges**: what stays with the neighbours listed in section 1 and what moves here.
 
-Open choices go on an askwright page (name, public or private repo, which of his projects to serve first, how much AI styling he wants, which paid or keyed services are allowed); carry on with the guesses meanwhile.
+Open choices go on an askwright page (name, public or private repo, which of the owner's projects to serve first, how much AI styling is wanted, which paid or keyed services are allowed); carry on with the guesses meanwhile.
 
 ### Step D. Build the script and the pages, each command proven before the next
 
@@ -96,11 +96,11 @@ Proof bars, numbers and not opinions:
 - **Space**: catalogue stars sit at their published distances; a route graph is connected; a planet texture shows no seam where its edges meet and no pinch at the poles; every room on a deck plan can be reached.
 - **Labels**: none overlap, none are cut by the edge, and every one is read back by text recognition from the final picture, the AI-styled one included.
 - **AI style pass**: the coast and rivers before and after overlap above a stated share.
-- Pictures a person will judge go through artwright-judge blind pairs first, then to Mark on an askwright page.
+- Pictures a person will judge go through artwright-judge blind pairs first, then to the owner on an askwright page.
 
 ### Step E. First real uses
 
-Before release, make one map Mark would keep in each kind, picked from his own projects (HANDOFF.md names them once he has answered): a life-like one, a fantasy one and a science fiction one. Each goes through `check`, then to him on an askwright page. What fails becomes a test.
+Before release, make one map the owner would keep in each kind, picked from the owner's own projects (HANDOFF.md names them once answered): a life-like one, a fantasy one and a science fiction one. Each goes through `check`, then to him on an askwright page. What fails becomes a test.
 
 ### Step F. Skill, evals, release
 
@@ -108,18 +108,18 @@ Hub skill (and siblings only if the design note says so), eval suite with a no-s
 
 ### Step G. Books
 
-`ai-docs/notes/books.md` lists what Mark could supply, with a status per title. When one is available in the books folder Mark names for this session (ask, or read the git-ignored `ai-docs/books/local-paths.md` if present; `Ai/technique-harvest/scripts/book_harvest.py find` searches it), a reader subagent distills it with readwright under `Ai/technique-harvest/ai-docs/books/BUILD-BRIEF.md`; only tested rules enter the skill. Free online titles are fetched and read without waiting.
+`ai-docs/notes/books.md` lists what the owner could supply, with a status per title. When one is available in the books folder the owner names for this session (ask, or read the git-ignored `ai-docs/books/local-paths.md` if present; `Ai/technique-harvest/scripts/book_harvest.py find` searches it), a reader subagent distills it with readwright under `Ai/technique-harvest/ai-docs/books/BUILD-BRIEF.md`; only tested rules enter the skill. Free online titles are fetched and read without waiting.
 
 ## 4. Stop before anything that needs the owner
 
-Put the question on an askwright page, record the set in HANDOFF.md, and carry on with other work. These wait on Mark:
+Put the question on an askwright page, record the set in HANDOFF.md, and carry on with other work. These wait on the owner:
 
 - making the repository public, and the final name;
 - any account, API key or paid plan for a map, tile, imagery or geocoding service;
-- sending his home address, or any private address or location of his family, to an outside service (a geocoder, a routing service, a tile request that reveals it); work on such places from data already on disk;
+- sending any private address or location to an outside service (a geocoder, a routing service, a tile request that reveals it); work on such places from data already on disk;
 - bulk downloads: a whole-planet extract, a global elevation set, anything that would break the model download floor's free-space rule;
 - installing or running downloaded third-party programs (a desktop GIS, the hobby map programs, world generators); reading their docs and file formats is free;
-- shipping or redistributing symbol sets, brushes, fonts, textures or data whose licence is not clearly open; maps of published settings (novels, games, tabletop worlds) are found and described for his private use and never copied into the plugin, its examples or its tests;
+- shipping or redistributing symbol sets, brushes, fonts, textures or data whose licence is not clearly open; maps of published settings (novels, games, tabletop worlds) are found and described for private use and never copied into the plugin, its examples or its tests;
 - anything the "tests always allowed" grant excludes: disk space, security, legal questions, renders that tie up a GPU for hours;
 - any unattended or scheduled run;
 - publishing to a package registry or the Claude directory;
@@ -127,7 +127,7 @@ Put the question on an askwright page, record the set in HANDOFF.md, and carry o
 
 ## 5. Stop early
 
-If HANDOFF.md says `Status: finished`, or nothing can move without Mark, say what waits and stop. Waiting on a review of pictures never ends a session while research, tests, evals or books remain.
+If HANDOFF.md says `Status: finished`, or nothing can move without the owner, say what waits and stop. Waiting on a review of pictures never ends a session while research, tests, evals or books remain.
 
 ## 6. Hand over
 

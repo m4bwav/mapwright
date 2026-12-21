@@ -1,6 +1,6 @@
 # r/cartography post draft (2026-12-11)
 
-Mark asked for a cartography post he can edit into shape: within the subreddit's rules, showing the range of maps the way the earlier showcase did (see [2026-12-06-reddit-showcase.md](2026-12-06-reddit-showcase.md)).
+Request: a cartography post to be edited into shape: within the subreddit's rules, showing the range of maps the way the earlier showcase did (see [2026-12-06-reddit-showcase.md](2026-12-06-reddit-showcase.md)).
 
 ## Rules to confirm before posting
 

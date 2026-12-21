@@ -1,6 +1,6 @@
 # Site maps on the wiki: drafts and checklist (2026-12-11)
 
-Mark's request: a gallery section on the kinds of real estate map mapwright can make, and a section elsewhere on how to make them.
+Request: a gallery section on the kinds of real estate map mapwright can make, and a section elsewhere on how to make them.
 
 Done in the repository (1.1.0 pull request): [references/site-maps.md](../../references/site-maps.md) is the how-to, the README has a "Site maps for land and real estate" section, and `site --views all` makes the three sheets in one run.
 

@@ -1,18 +1,18 @@
 # HANDOFF: mapwright
 
-Status: finished (session 46, 2026-11-17: three more books distilled and applied to references, no release since the change is docs only; session 45 reopened for four books, built and released 0.25.0). 0.25.0 released and installed: climate model 2 (PR #72), `sky` charts and sky period rules (PR #70), orbit physics and companions in gen system (PR #71). Tests 301 pass + 2 skip. Book notes in Ai/technique-harvest/ai-docs/books (geosystems-christopherson-birkeland, rosenfelder-planet-construction-kit, nick-kanas-star-maps, traveller-world-builders-handbook). Waiting on Mark: nothing; other 'wanted' books need him to supply them. Wiki at 0.25.0 (ea28d15; verify script and output in notes/2026-11-16-wiki-verify.*). Next, optional: (0) bug: gen system --sector-seed 5 --hex 0102 makes M8 V while sector.tab says G8 V (--tab pins only the class letter, gives G5 V); make the per-place system honour the sector's star; sky-sample shows 15 of 16 labels; (1) seasonal rain so climate model 2 makes s/w/Am/Aw; check the typed station normals against a source; (2) constellation figures/boundaries dial (L-071); (3) skipped gen system items listed in PR #71; (4) corridor for cave; (5) heavy worth A/B once there is real use; (6) round 3 book builds R3-1..R3-12 in notes/book-build-backlog.md: tactile render/check/export, sky figures/boundaries dial (L-071), horizon view, ecliptic, deep-sky symbols, Milky Way, screenprint style, --rough, pictorial POI icon layer, --compress. Before declaring 'finished' again, check the books Mark has supplied (the books folder he names; ask, or read the git-ignored ai-docs/books/local-paths.md) against books.md. Each release: update the wiki in the same session. Next free IDs: L-077, T-20261116-34, C-20261116-19. Beat: three communities stay no-asks. Subagents run on Opus 5.5, effort low; give code agents disjoint modules and ID ranges, keep version, CHANGELOG and SKILL.md with the master.
+Status: finished (session 46, 2026-11-17: three more books distilled and applied to references, no release since the change is docs only; session 45 reopened for four books, built and released 0.25.0). 0.25.0 released and installed: climate model 2 (PR #72), `sky` charts and sky period rules (PR #70), orbit physics and companions in gen system (PR #71). Tests 301 pass + 2 skip. Book notes in Ai/technique-harvest/ai-docs/books (geosystems-christopherson-birkeland, rosenfelder-planet-construction-kit, nick-kanas-star-maps, traveller-world-builders-handbook). Waiting on the owner: nothing; other 'wanted' books need him to supply them. Wiki at 0.25.0 (ea28d15; verify script and output in notes/2026-11-16-wiki-verify.*). Next, optional: (0) bug: gen system --sector-seed 5 --hex 0102 makes M8 V while sector.tab says G8 V (--tab pins only the class letter, gives G5 V); make the per-place system honour the sector's star; sky-sample shows 15 of 16 labels; (1) seasonal rain so climate model 2 makes s/w/Am/Aw; check the typed station normals against a source; (2) constellation figures/boundaries dial (L-071); (3) skipped gen system items listed in PR #71; (4) corridor for cave; (5) heavy worth A/B once there is real use; (6) round 3 book builds R3-1..R3-12 in notes/book-build-backlog.md: tactile render/check/export, sky figures/boundaries dial (L-071), horizon view, ecliptic, deep-sky symbols, Milky Way, screenprint style, --rough, pictorial POI icon layer, --compress. Before declaring 'finished' again, check the books the owner has supplied (the books folder named; ask, or read the git-ignored ai-docs/books/local-paths.md) against books.md. Each release: update the wiki in the same session. Next free IDs: L-077, T-20261116-34, C-20261116-19. Beat: three communities stay no-asks. Subagents run on Opus 5.5, effort low; give code agents disjoint modules and ID ranges, keep version, CHANGELOG and SKILL.md with the master.
 
 2026-12-13: 1.3.0 adds eight map types (`gen nodemap|roomgrid|platformer|wfc|skirmish|metro|maze|realms`), see [log/2026-12-13-120000-eight-map-types.md](log/2026-12-13-120000-eight-map-types.md). Next, optional: a label placer for metro stations; recheck the metro, maze and realms sources; Metroidvania world maps with ability gates.
 
 2026-12-13 later: 1.4.0 released: metro label placer, `gen metroidvania`, seasonal rain with `render --style koppen`, sector star kept in `gen system`, sky labels (see [log/2026-12-13-180000-optional-items.md](log/2026-12-13-180000-optional-items.md) and [log/2026-12-13-200000-release-1.4.0.md](log/2026-12-13-200000-release-1.4.0.md)). README strip gains a row of game maps and Koppen (47 maps); wiki Gallery gains a 'Game maps and climate' section, Generate-Game-Maps gains Metroidvania, Styles/Commands list koppen, fantasy and limned, Generate-Space documents the full-star pin and `--sector-size`/`--sector-density`. Open, optional: Cs (Mediterranean) is rare, one or two cells a world, since little rain falls on 30-40 deg west coasts; `gen wfc`, `gen platformer` and `gen roomgrid` render too plain or small for the README strip (kept off it); realms draw as blocky cell squares; Generate-Worlds sample bar output on the wiki is still from 0.25.0.
 
-2026-12-06: 0.42.0 released (PR #103): `relief` command for real places, `MAPWRIGHT_PNG_SCALE`, wiki Gallery (26 maps with commands), README strip. Reddit drafts: [notes/2026-12-06-reddit-showcase.md](notes/2026-12-06-reddit-showcase.md). Waiting on Mark: posting to Reddit (he rewrites the drafts). Next, optional: better battle, cave and to-scale system renders for a second gallery round; OSM rivers and roads over relief maps.
+2026-12-06: 0.42.0 released (PR #103): `relief` command for real places, `MAPWRIGHT_PNG_SCALE`, wiki Gallery (26 maps with commands), README strip. Reddit drafts: [notes/2026-12-06-reddit-showcase.md](notes/2026-12-06-reddit-showcase.md). Waiting on the owner: posting to Reddit (drafts get rewritten first). Next, optional: better battle, cave and to-scale system renders for a second gallery round; OSM rivers and roads over relief maps.
 
 2026-12-06 later: 0.43.0 released (PRs #105-#109): fantasy style (worlds, regions, cities), old-school/vellum/battlemat looks, cave chambers, lava glow, swamp and road battle maps, system charts (schematic/scale/log), sector and deck redesign, planet globe and clouds, relief with Natural Earth water, frame, graticule, numpy path. Wiki Gallery rebuilt (34 maps). Open, optional: curved sea labels (label bars read x,y from text elements, needs rework first), ice symbols on arctic fantasy maps, hex battle maps still flat, city generator puts the sea far from town, sol8 cave fills half its canvas, rings on gas giants.
 
 2026-12-11: 1.1.0 in a pull request, not merged or released: `site --views all` writes the aerial, topo and aerial-with-contours sheets on one frame from one run; new [references/site-maps.md](../references/site-maps.md) (how to make site maps for land and real estate) and `scripts/data/site-sample.geojson` (invented lots). Built on a machine with no route to the tile servers, so every test uses stub tiles. Open: draw the sample with real tiles and look at it (move the invented lots if they land badly), then the wiki: a "Site maps" section on the Gallery page, a Site-Maps how-to page and a README strip row. Drafts and the checklist: [notes/2026-12-11-site-maps-wiki-draft.md](notes/2026-12-11-site-maps-wiki-draft.md). Two unit tests fail on that Linux machine for reasons that predate the change (TESTS.md T-20261211-1); rerun on Windows before the release.
 
-2026-12-11 later (Windows): site maps live on the wiki (Gallery section, Site-Maps page, sidebar, Home; wiki 17a9cb9, pushed on Mark's yes before the release). PR 113 also gained `site --outlines` (credit line source) and own-colour outlines drawn inside their lot. Windows tests 493 pass, 2 skip. Sample lots kept where they were. PR 113 shipped in 1.2.0; the own-colour fix and README row shipped in 1.2.1. Nothing open on site maps. The wiki pre-push hook pointed at a removed wikiwright-prepush folder; fixed in the local wiki clone only.
+2026-12-11 later (Windows): site maps live on the wiki (Gallery section, Site-Maps page, sidebar, Home; wiki 17a9cb9, pushed on the owner's yes before the release). PR 113 also gained `site --outlines` (credit line source) and own-colour outlines drawn inside their lot. Windows tests 493 pass, 2 skip. Sample lots kept where they were. PR 113 shipped in 1.2.0; the own-colour fix and README row shipped in 1.2.1. Nothing open on site maps. The wiki pre-push hook pointed at a removed wikiwright-prepush folder; fixed in the local wiki clone only.
 
 2026-12-14: 1.5.0 adds `gen geology` and `gen tectonic` plus the polywright 3D hand-off; see [log/2026-12-14-geologic-maps.md](log/2026-12-14-geologic-maps.md). Wiki: Geologic-Maps page and Gallery section.
 
@@ -20,11 +20,11 @@ Status: finished (session 46, 2026-11-17: three more books distilled and applied
 
 Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-prompt.md)
 
-## Mark's request (2026-11-14)
+## Request (2026-11-14)
 
 "can you create a prompt for an evergreen mapmaking plugin? for reading, writing, finding, and generating life-like and fantasy maps and for science fiction"
 
-## Mark's request (2026-11-15)
+## Request (2026-11-15)
 
 "it should be familiar with different map generation in games and pathfinding". Added to the todo list: research files references/game-map-generation.md and references/pathfinding.md (started 2026-11-15, session 13), then a hub skill pointer, `explain` entries, and build rows (a `path` command and path bars in `check`) in ai-docs/notes/book-build-backlog.md.
 
@@ -38,16 +38,16 @@ Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-p
 6. Source pass 3 in small batches (~170 unverified marks; priority never-scrape terms, tabletop formats, Snyder values).
 7. Beat: read AI rules of r/mapmaking, r/cartography, Cartographers' Guild before any asks.
 
-## Mark's answers (ask/mapwright-setup-1, answered 2026-11-14, set closed)
+## Owner's answers (ask/mapwright-setup-1, answered 2026-11-14, set closed)
 
 - Name: mapwright (final).
 - Repository: public now (create m4bwav/mapwright public when the first code lands).
-- First maps: none of his projects at first; design so his gaming and learning plugins (studywright/studyquest, ludowright, grindwright, engine plugins) can call it. Step E picks examples from those plugins' needs.
+- First maps: none of the owner's projects at first; design so the gaming and learning plugins (studywright/studyquest, ludowright, grindwright, engine plugins) can call it. Step E picks examples from those plugins' needs.
 - AI styling: optional; the plugin must know the latest non-AI and AI map generation methods.
 - Keyed services: free keys allowed (no paid plans).
 - Beat: engage where communities allow AI-assisted questions.
 
-## Waiting on Mark
+## Waiting on the owner
 
 Nothing open. Books: add a books question to the next askwright set if more are wanted.
 
