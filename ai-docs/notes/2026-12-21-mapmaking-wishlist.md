@@ -1,6 +1,6 @@
 # r/mapmaking wishlist (2026-12-21)
 
-Mark asked for the things people request in one r/mapmaking thread to be recorded here as a wishlist. Source: [the thread](https://sh.reddit.com/r/mapmaking/comments/1yqaisv/to_any_developers_on_this_sub_we_have_enough_map/), read on 2026-12-21 from the page text Mark supplied, about four hours after it was posted. Comments added later are not in this list. Every request is summarised in our own words. No user names and no quoted comments are kept.
+This wishlist records what people requested in one r/mapmaking thread. Source: [the thread](https://sh.reddit.com/r/mapmaking/comments/1yqaisv/to_any_developers_on_this_sub_we_have_enough_map/), read on 2026-12-21 from the page text about four hours after it was posted, and checked again against the page at about five hours, which added no new requests. Every request is summarised in our own words. No user names and no quoted comments are kept.
 
 The thread's point: map generators are plentiful. What people lack is help with a map they already have: bring it in, change it, and work out what follows from it.
 
