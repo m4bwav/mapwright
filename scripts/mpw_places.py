@@ -2231,6 +2231,10 @@ def gen_grid(kind, seed, out, w, h, method="bsp", grid="square", pps=None, style
 # ------------------------------------------------------------------ folder, render
 def write_place(out, recipe, feats, names, gj, _):
     os.makedirs(out, exist_ok=True)
+    if os.path.exists(os.path.join(out, "recipe.json")):    # a used folder: hex maps write no map.png and cities no grid
+        for n in ("grid.json", "map.png"):                  # either, so the last map's would stay beside the new map
+            if os.path.exists(os.path.join(out, n)):
+                os.remove(os.path.join(out, n))
     dump(os.path.join(out, "features.geojson"), {"type": "FeatureCollection", "features": feats})
     dump(os.path.join(out, "names.json"), {"seed": recipe["seed"], "language": recipe["language"], "names": names})
     dump(os.path.join(out, "sources.json"), {"files": [], "note": "generated; nothing fetched"})

@@ -159,6 +159,25 @@ class TestBattle(PlacesBase):
                 P.gen_grid("battle", seed, out, 30, 20, grid=grid, pps=40)
                 self.assertEqual(failed(P.check(out, determinism=False, labels=False)), [], (seed, grid))
 
+    def test_a_used_folder_keeps_nothing_of_the_last_map(self):
+        out = self.d("reused")
+        P.gen_grid("battle", 4, out, 24, 16, pps=40)
+        P.gen_grid("battle", 4, out, 24, 16, grid="hex", pps=40)
+        self.assertFalse(os.path.exists(os.path.join(out, "map.png")))    # it showed the square map
+        self.assertEqual(failed(P.check(out)), [])
+        P.gen_city(3, out)
+        self.assertFalse(os.path.exists(os.path.join(out, "grid.json")))
+        self.assertEqual(failed(P.check(out)), [])
+
+    def test_a_picture_in_a_folder_without_a_recipe_is_left_alone(self):
+        out = self.d("mine")
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, "map.png"), "wb") as f:
+            f.write(b"my own picture")
+        P.gen_grid("battle", 4, out, 24, 16, grid="hex", pps=40)
+        with open(os.path.join(out, "map.png"), "rb") as f:
+            self.assertEqual(f.read(), b"my own picture")
+
     def test_odd_hex_pps_refused_and_wrong_png_fails(self):
         with self.assertRaises(ValueError):
             P.gen_grid("battle", 1, self.d("odd"), 20, 12, grid="hex", pps=61)

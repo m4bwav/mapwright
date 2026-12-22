@@ -16,6 +16,16 @@ mapwright: one hub skill, `skills/mapwright/`, for maps of real, fantasy and sci
 - A release bumps `plugin.json`, `.claude-plugin/plugin.json`, `VERSION` in `mpw.py`, `metadata.version` in SKILL.md and the CHANGELOG together.
 - No private names, hostnames or paths in public files. Plain short sentences, no em dashes, relative links. No AI attribution anywhere.
 
+## When you change a generator
+
+- Same seed, same bytes. Draw a new random field from a stream of its own (`P.Rng(seed, <unused number>)`), a fixed number of times per item. When a value can be given or stored, draw it anyway and then override it: a skipped draw shifts every later one.
+- New default behaviour gets a recipe key, and a recipe without the key keeps the old behaviour (`params.goal`, `params.climate`). A folder written by the last release must still pass `check`.
+- Keep derived flags out of scoring. Generate before and after, strip the new keys and compare the bytes.
+- A bar measures the finished file, not the numbers the generator kept: labels are measured back from the SVG. Set its limit between the worst correct case and the best wrong one, both measured, and write down the size it was measured at.
+- Try a new measure on a map drawn by hand before trusting a sweep: the first dead-end measure scored 0 on all 500 maps.
+- Anything that blocks movement keeps the open ground in one piece. Count the open regions before and after each clump and take it back when the count changes.
+- A formula or a year from a book is checked against the paper or the source before it becomes a bar. Where sources disagree, the bar warns and does not fail.
+
 ## Commands
 
 - Tests: `python -m unittest discover -s tests`
