@@ -407,6 +407,12 @@ def rebuild(d, out, language=None, edits=None, recipe=None):
         shutil.copyfile(os.path.join(tmp, "sources.json"), os.path.join(out, "sources.json"))
         if rc.get("import"):
             shutil.copyfile(os.path.join(tmp, "import.json"), os.path.join(out, "import.json"))
+        if rc.get("drift"):                         # the run is the same, its story follows the names and heights of now
+            import mpw_drift
+            if os.path.abspath(d) != os.path.abspath(out):
+                for fn in mpw_drift.FILES:
+                    shutil.copyfile(os.path.join(d, fn), os.path.join(out, fn))
+            mpw_drift.tell(out)
         return dict(info, notes=notes, changed=len(changed), filled=len(w.filled), base=_state(tmp))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

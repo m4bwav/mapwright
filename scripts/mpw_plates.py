@@ -625,8 +625,9 @@ def along(line, gap):
         run += d
 
 
-def draw(m, f, coast, title, head="Plates that would explain %s", foot="one plausible answer among many; arrows show relative motion"):
-    """The plate map: as wide and high as the world, with a key below. coast: coast lines in map units."""
+def draw(m, f, coast, title, head="Plates that would explain %s", foot="one plausible answer among many; arrows show relative motion", floor=None, key=()):
+    """The plate map: as wide and high as the world, with a key below. coast: coast lines in map units. floor: colour of each cell
+    under the sea in place of the plate's; key: (colour, text) to explain them."""
     nx, ny, sp, ox, oy = m["nx"], m["ny"], m["sp"], m["gx0"], m["gy0"]
     W, H = nx * sp, ny * sp
     lab = f["plate"]
@@ -650,7 +651,7 @@ def draw(m, f, coast, title, head="Plates that would explain %s", foot="one plau
          '</clipPath><filter id="soft"><feGaussianBlur stdDeviation="%.1f"/></filter><marker id="go" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">'
          '<path d="M0 0L10 5L0 10z" fill="#222"/></marker></defs>' % ("".join(path(r) + "Z" for r in land_rings(coast, m)), W, H, 0.8 * sp),
          '<g clip-path="url(#map)">']
-    o += runs(lambda c: (SEA[lab[c] % len(SEA)], ""))
+    o += runs(lambda c: (floor[c] if floor else SEA[lab[c] % len(SEA)], ""))
     o.append('<g clip-path="url(#land)">')
     o += runs(lambda c: (LAND[lab[c] % len(LAND)], ""))
     o.append('<g filter="url(#soft)">')
@@ -697,9 +698,10 @@ def draw(m, f, coast, title, head="Plates that would explain %s", foot="one plau
         a, b = sum(m["x"][c] for c in cells) / len(cells), sum(m["y"][c] for c in cells) / len(cells)
         c = min(cells, key=lambda c: ((m["x"][c] - a) ** 2 + (m["y"][c] - b) ** 2, c))
         x, y, s = min(W - 45, max(45, m["x"][c])), min(H - 45, max(45, m["y"][c])), math.hypot(u, v)
-        o.append('<circle cx="%.1f" cy="%.1f" r="12" fill="#fff" fill-opacity="0.85" stroke="#222"/>'
+        name = f["letters"][k] if "letters" in f else letter(k)
+        o.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="#fff" fill-opacity="0.85" stroke="#222"/>'
                  '<text x="%.1f" y="%.1f" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">%s</text>'
-                 % (x, y, x, y + 5, letter(k)))
+                 % (x, y, 12 + 4 * (len(name) - 1), x, y + 5, name))
         if s > 0.08:
             o.append('<path d="M%.1f %.1fl%.1f %.1f" stroke="#222" stroke-width="2.6" marker-end="url(#go)"/>' % (
                 x + u / s * 14, y + v / s * 14, u * 42, v * 42))
@@ -720,5 +722,10 @@ def draw(m, f, coast, title, head="Plates that would explain %s", foot="one plau
             ('<path d="M20 -7l6.5 11h-13z" fill="#e4572e" stroke="#4a1108" stroke-width="0.9"/>', "arc volcano")):
         o.append('<g transform="translate(%.1f %.1f)">%s<text x="48" y="4">%s</text></g>' % (x, y, mark, text))
         x += 66 + 6.4 * len(text)
+    x, y = 16.0, y + 24
+    for ink, text in key:
+        o.append('<rect x="%.1f" y="%.1f" width="22" height="13" fill="%s" stroke="#888" stroke-width="0.6"/><text x="%.1f" y="%.1f">%s</text>' % (
+            x, y - 7, ink, x + 28, y + 4, text))
+        x += 46 + 6.6 * len(text)
     o.append("</g>")
-    return int(math.ceil(W)), int(math.ceil(H + 70)), "\n".join(o)
+    return int(math.ceil(W)), int(math.ceil(H + (94 if key else 70))), "\n".join(o)

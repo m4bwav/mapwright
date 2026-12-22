@@ -1849,11 +1849,11 @@ def check(d, determinism=True):
     # rain shadow: land cells just downwind of high ground are drier than just upwind
     nx = m["nx"]
     wind_up, wind_dn = [], []
+    winds = row_winds(rc, m)
     for c in range(n):
         if ocean[c] or h[c] * ELEV_LAND < 1200:
             continue
-        lat = lat_of(Y[c], lt, lb)
-        wd = wind_dir(lat, *_cells(rc))
+        wd = winds[c // nx]
         i = c % nx
         for k, lst in ((-3 * wd, wind_up), (3 * wd, wind_dn)):
             j = i + k
@@ -1876,12 +1876,22 @@ def check(d, determinism=True):
     if rc.get("edits") and determinism:
         import mpw_edit
         bars.append((max(b[0] for b in bars) + 1,) + mpw_edit.bars(d))
+    if rc.get("drift"):
+        import mpw_drift
+        k = max(b[0] for b in bars) + 1
+        bars += [(k + i,) + b for i, b in enumerate(mpw_drift.bars(d, determinism))]
     return bars
 
 
 def _cells(rc):
     c = rc["params"].get("climate") or CLIMATE_DEFAULT
     return c.get("hadley", 30.0), c.get("ferrel", 60.0)
+
+
+def row_winds(rc, m):
+    """Wind of every row of cells as the climate took it, by the mean latitude of the row and not by that of one cell."""
+    nx, y, p = m["nx"], m["y"], rc["params"]
+    return [wind_dir(lat_of(sum(y[k:k + nx]) / nx, p["lat_top"], p["lat_bottom"]), *_cells(rc)) for k in range(0, len(y), nx)]
 
 
 def coast_distances(m, kmu):
@@ -1957,13 +1967,13 @@ def climate_bars(rc, m):
                  "rain east %.0f / west %.0f cm/yr (x%.2f, reported); east warmer by %.1f C (fails under 1.0; "
                  "%d/%d cells, %d bands)"
                  % (pe, pw, pe / pw if pw else 0.0, dt, ne, nw, len(pairs)))]
-    bands = {}
+    bands, winds = {}, row_winds(rc, m)
     for c in range(len(X)):
         if ocean[c] or lake[c] >= 0:
             continue
         dmin = min(dw[c], de[c])
         lat = lat_of(Y[c], lt, lb)
-        dup = dw[c] if wind_dir(lat, *_cells(rc)) > 0 else de[c]   # the windward coast is the marine one
+        dup = dw[c] if winds[c // m["nx"]] > 0 else de[c]   # the windward coast is the marine one
         b = int(abs(lat) // 5)
         if dmin >= 1500 and dup < 1e9:     # no sea upwind on the map: the model assumed one beyond the edge
             bands.setdefault(b, ([], []))[0].append(tr[c])

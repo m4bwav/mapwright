@@ -5,22 +5,25 @@ The crust lies on the cells of the world, and a plate moves as a rigid block by 
   part       land is stretched and sinks before it breaks; then new sea floor of age 0 fills the gap, shared out so that
              both sides grow alike
   go under   sea floor goes under land, and older sea floor under younger; volcanoes add crust behind the trench
-  collide    the crust that overlaps is stacked beside the front, none is lost; above 70 km the belt grows wider, not
-             higher. Two continents slow each other down and join once a third of the smaller one is used up
+  collide    of the crust that overlaps half goes down for good and half is stacked beside the front; above 70 km the belt
+             grows wider, not higher. Two continents slow each other down and join once half of the smaller one is used up
   wear       high ground sinks back towards a low plain
 Rules of thumb with published numbers, not a simulation of the Earth. Plates shift and do not turn. The map is flat and has
 an edge: what drifts over it is gone, and what comes in is sea, or the land at the edge running out.
 """
 import math
+import os
 
 import mpw_gen as G
+import mpw_human
 import mpw_plates as P
 
 VERSION = "drift-1"
 SEA_T = 35.0            # km of crust that stands at sea level
 RISE = 6.0              # km of crust for 1 km of height: densities 2750 and 3300 kg/m3
 WET = 4.2               # the same under water
-FULL = 70.0             # km: Tibet's crust; a thicker belt grows wider
+FULL = 70.0             # km: Tibet's crust is 60 to 80; a thicker belt grows wider
+SINK = 0.5              # share of the continent pushed under another that is gone for good (Ingalls and others 2016)
 LIGHT = 20.0            # km: crust from here on does not go under
 SHELF_KM, SHELF_M = 250.0, -1000.0      # sea this near to land and no deeper is flooded land, not sea floor
 OLD = 140.0             # million years: the oldest sea floor at the start
@@ -30,11 +33,12 @@ ARC_FULL = 38.0         # km: crust of an island arc; from there on it grows wid
 BELT_KM = 200.0         # half width of a young belt
 STRETCH_KM = 130.0      # land this near to a crack is thinned by it ...
 BREAK = 24.0            # km: ... until its crust is thinner than this and sea floor forms
-GIVE = 0.35             # share of the smaller continent stacked up before the two are one
+GIVE = 0.5              # share of the smaller continent used up before the two are one
 WEAR = 80.0             # million years for high ground to lose 63 percent of its height above ...
 PLAIN = 0.3             # ... km, the height of a worn plain
 KM_MY = 10.0            # 1 cm a year is 10 km in a million years
 TOP_SPEED = 15.0        # cm a year
+TOWNS = 80              # most towns on a new world or on one from a generated map
 
 
 def depth(age):
@@ -52,11 +56,23 @@ def height(thick, age):
     return base + (top - base) * thick / LIGHT
 
 
+def metres(h):
+    """Height units as metres to a decimal, with the sea kept below 0."""
+    v = round(G.elev_m(h), 1)
+    return v if h >= 0 else min(v, -0.1)
+
+
 def disc(r):
     """[(dx, dy, distance)] of the cells within r cells, nearest first."""
     k = int(r)
     return sorted(((dx, dy, math.hypot(dx, dy)) for dx in range(-k, k + 1) for dy in range(-k, k + 1) if math.hypot(dx, dy) <= r),
                   key=lambda t: (t[2], t[1], t[0]))
+
+
+def off_balance(ledger):
+    """Largest share of the crust that the flows do not explain, over all steps of a run."""
+    first = ledger[0][1]
+    return max(abs(s - (first + a + c - w - l - k)) for _, s, a, c, w, l, k in ledger) / max(1.0, first)
 
 
 class Run:
@@ -72,7 +88,7 @@ class Run:
         self.vel = [[u / km, v / km] for u, v in vel]
         self.at, self.off = [[0.0, 0.0] for _ in vel], [(0, 0) for _ in vel]
         self.t = 0.0
-        self.flow = dict(arcs=0.0, came=0.0, worn=0.0, left=0.0)
+        self.flow = dict(arcs=0.0, came=0.0, worn=0.0, left=0.0, sunk=0.0)
         self.first = sum(self.thick)
         self.ledger = []
         self.top, self.meet, self.events, self.boss = {}, {}, [], list(range(len(vel)))
@@ -82,11 +98,10 @@ class Run:
     # -------------------------------------------------------------- small helpers
     def book(self):
         f = self.flow
-        self.ledger.append([round(self.t, 4), sum(self.thick), f["arcs"], f["came"], f["worn"], f["left"]])
+        self.ledger.append([round(self.t, 4)] + [round(v, 3) for v in (sum(self.thick), f["arcs"], f["came"], f["worn"], f["left"], f["sunk"])])
 
     def off_balance(self):
-        """Largest share of the crust that the flows do not explain, over all steps."""
-        return max(abs(s - (self.first + a + c - w - l)) for _, s, a, c, w, l in self.ledger) / max(1.0, self.first)
+        return off_balance(self.ledger)
 
     def near(self, c, r):
         """Cells within r of c, with their distance."""
@@ -98,15 +113,21 @@ class Run:
                 yield c + dx + dy * nx, d
 
     def event(self, kind, p, q):
-        """The number of the event of that kind between two plates; a new one when there is none yet."""
-        key = (kind, min(p, q), max(p, q))
+        """The number of the event of that kind between two plates; a new one when there is none yet. For "under" the first plate
+        is the one on top."""
+        key = (kind, p, q) if kind == "under" else (kind, min(p, q), max(p, q))
         if key not in self.meet:
             self.meet[key] = len(self.events)
-            self.events.append(dict(kind=kind, plates=[key[1], key[2]], start=round(self.t, 2), end=round(self.t, 2), cells=0))
+            self.events.append(dict(kind=kind, plates=[key[1], key[2]], start=round(self.t, 2), end=round(self.t, 2), cells=0,
+                                    at=self.apart(key[1], key[2])))
         e = self.meet[key]
         self.events[e]["end"] = round(self.t, 2)
         self.events[e]["cells"] += 1
         return e
+
+    def apart(self, p, q):
+        """How far plate q has moved against plate p since the start, in cells."""
+        return [round(self.at[q][i] - self.at[p][i], 3) for i in (0, 1)]
 
     def upper(self, a, b):
         """Of two cells that now lie on one place, (the one that stays on top, the one that goes under)."""
@@ -133,8 +154,8 @@ class Run:
     def step(self, dt):
         self.t += dt
         shift = []
-        for p, (u, v) in enumerate(self.vel):
-            a = self.at[p]
+        for p in range(len(self.vel)):
+            a, (u, v) = self.at[p], self.vel[self.boss[p]]
             a[0] += u * dt
             a[1] += v * dt
             new = (int(math.floor(a[0] + 0.5)), int(math.floor(a[1] + 0.5)))
@@ -214,21 +235,21 @@ class Run:
                 break
             for t, p in done:
                 self.who[t], self.age[t] = p, 0.0
-                self.stretch(t)
+                torn = self.stretch(t)
                 for o, _ in P.around(t, nx, ny):
                     q = self.who[o]
                     if q not in (p, -1):
-                        self.event("part", p, q)
+                        self.event("tear" if torn else "part", p, q)
                         opened[(min(p, q), max(p, q))] = opened.get((min(p, q), max(p, q)), 0) + 1
                         break
             left = todo
         return opened
 
     def stretch(self, t):
-        """A crack in thick crust is filled from both sides, which get thinner."""
+        """A crack in thick crust is filled from both sides, which get thinner. True if there was one."""
         T, ring = self.thick, [o for o, _ in P.around(t, self.nx, self.ny) if self.who[o] >= 0 and o != t]
         if sum(T[o] >= LIGHT for o in ring) < 0.7 * len(ring) or sum(T[o] for o in ring) < BREAK * len(ring):
-            return
+            return False
         r, cells = max(1.5, STRETCH_KM / self.km), []
         for c, d in self.near(t, round(1.6 * r, 3)):
             if c != t and T[c] >= LIGHT:            # weak spots give more, so the new coast has gulfs and headlands
@@ -240,9 +261,10 @@ class Run:
             cut = min(want * w / tot, 0.5 * T[c])
             T[c] -= cut
             T[t] += cut
+        return True
 
     def sink(self, under, old, opened):
-        """What becomes of the cells that lie below another: stacked up beside the front, or gone with an arc behind it."""
+        """What becomes of the cells that lie below another: half stacked up beside the front, or gone with an arc behind it."""
         who, T, _ = old
         hits = {}
         for t, low in under:
@@ -251,12 +273,12 @@ class Run:
                 continue
             if T[low] >= LIGHT:
                 e = self.event("collide", p, q)
-                self.stack(t, T[low], e)
+                self.flow["sunk"] += SINK * T[low]
+                self.stack(t, (1.0 - SINK) * T[low], e)
                 key = (min(p, q), max(p, q))
                 hits[key] = hits.get(key, 0) + 1
                 continue
             e = self.event("under", p, q)
-            self.events[e]["over"] = p
             if T[low] > 0:                          # scraps of crust on the sea floor are scraped off
                 self.stack(t, T[low], e)
             self.volcano(t, p, e)
@@ -351,7 +373,7 @@ class Run:
         self.who = [p if w == q else w for w in self.who]
         self.boss = [p if b == q else b for b in self.boss]
         self.vel[q] = [0.0, 0.0]
-        self.events.append(dict(kind="join", plates=[p, q], start=round(self.t, 2), end=round(self.t, 2), cells=0))
+        self.events.append(dict(kind="join", plates=[p, q], start=round(self.t, 2), end=round(self.t, 2), cells=0, at=self.apart(p, q)))
         self.top = {k: v for k, v in self.top.items() if q not in k[:2]}
 
     def wear(self, dt):
@@ -414,12 +436,12 @@ def invent(seed, M):
             p, q = (x - a) * math.cos(t) + (y - b) * math.sin(t), (y - b) * math.cos(t) - (x - a) * math.sin(t)
             w = 0.72 + 0.28 * u(20, k)
             f = max(f, 1.0 - math.hypot(p * math.sqrt(w), q / math.sqrt(w)) / r + (1.7 if k == 0 else 2.2) * G.fbm(seed + 510, x, y, 0.0042, 5))
-        form.append(f)
+        form.append(f - 14.0 * max(0.0, 0.06 - min(x, y, W - x, W - y) / W))       # the land starts clear of the edge
     sea = sorted(form)[int(len(form) * (0.66 - 0.06 * u(21)))]       # 34 to 40 percent of the map is land
     for x, y, f in zip(X, Y, form):
         f -= sea
         if f >= 0:
-            z = 0.04 + 0.45 * min(1.0, f / 0.4) + 0.7 * max(-0.3, G.fbm(seed + 520, x, y, 0.009, 4)) * min(1.0, f / 0.1)
+            z = 0.04 + 0.55 * min(1.0, f / 0.4) + 0.7 * max(-0.3, G.fbm(seed + 520, x, y, 0.009, 4)) * min(1.0, f / 0.1)
             for k in (0, 1):                        # worn ranges along the zero lines of a slow noise, where a second one is high
                 v, g = G.fbm(seed + 530 + k, x, y, 0.0024, 2), G.fbm(seed + 540 + k, x, y, 0.003, 2)
                 z += min(1.0, max(0.0, g + 0.05) / 0.12) * math.exp(-(v / 0.035) ** 2) * (0.9 + 1.6 * G.fbm(seed + 550, x, y, 0.02, 3))
@@ -492,27 +514,424 @@ def ground(r, M, seed, steps):
                     s += grain[j * nx + i]
                     k += 1
             ridge[c] = 2.6 * (s / k - 0.5)
-    under = set()
-    for e in r.events:
-        if e["kind"] == "under" and e["end"] > r.t - 3.0 and r.boss[e["plates"][0]] != r.boss[e["plates"][1]]:
-            under.add((e["over"], [p for p in e["plates"] if p != e["over"]][0]))
+    under = {tuple(r.boss[p] for p in e["plates"]) for e in r.events if e["kind"] == "under" and e["end"] > r.t - 3.0}
     H, upl = [], []
     for c in range(n):
         v = z[c] + left[c] * (0.55 * ridge[c])
         if r.thick[c] >= LIGHT:                     # coasts and lowlands: a little of the noise every world has
             v += 0.22 * G.fbm(seed + 620, M["X"][c], M["Y"][c], 0.012, 4) * math.exp(-(z[c] / 0.8) ** 2) * (r.t > 0)
-        elif any((r.who[o], r.who[c]) in under for o, _ in P.around(c, nx, ny)):
+        elif any(r.who[o] != r.who[c] and (r.who[o], r.who[c]) in under for o, _ in P.around(c, nx, ny)):
             v -= 2.2                                # a trench
         if z[c] >= 0:
             v = max(v, 0.01)
         H.append(v * 1000.0 / (G.ELEV_LAND if v >= 0 else G.ELEV_SEA))
         upl.append(min(0.9, left[c] / 5.0) if r.when[c] > r.t - 10.0 else 0.0)
-    for part in P.pieces([h < 0 for h in H], nx, ny):       # a scrap of sea caught between continents silts up
-        if len(part) < 0.0012 * n and all(0 < c % nx < nx - 1 and 0 < c // nx < ny - 1 for c in part):
+    for part in P.pieces([h < 0 for h in H], nx, ny):       # a scrap of sea caught between continents silts up; an inland sea stays
+        if len(part) < 0.0012 * n and all(0 < c % nx < nx - 1 and 0 < c // nx < ny - 1 for c in part) and any(
+                r.home[c] < 0 or r.thick[c] < LIGHT for c in part):
             for c in part:
                 H[c] = 0.01
     if steps:
         sea = [h < 0 for h in H]
         H = [h if s else max(1e-4, h) for h, s in zip(G.erode(H, upl, M, steps), sea)]
         silt(H, M, seed)
-    return [round(h * (G.ELEV_LAND if h >= 0 else G.ELEV_SEA), 1) for h in H]
+    return [metres(h) for h in H]
+
+
+# ------------------------------------------------------------------ the start from a map
+def crust(M, z, plate, vel, km, speed, age=None):
+    """What lies under a map: (thickness, age of the sea floor, km in a million years for each plate). z: metres; km: of one
+    map unit. Land floats, so its height gives its crust. Shallow sea beside it is flooded land, the rest is sea floor, older
+    with every km from the nearest boundary where plates part. The land as a whole stays where it is on the map."""
+    nx, ny, sp = M["nx"], M["ny"], M["sp"]
+    n = nx * ny
+    to_land, _ = P.spread([c for c in range(n) if z[c] >= 0], nx, ny, sp)
+    thick = [SEA_T + RISE * h / 1000.0 if h >= 0 else SEA_T + WET * h / 1000.0 if h >= SHELF_M and to_land[c] * km <= SHELF_KM else 0.0
+             for c, h in enumerate(z)]
+    land = [c for c in range(n) if thick[c] >= LIGHT]
+    mean = [sum(vel[plate[c]][i] for c in land) / max(1, len(land)) for i in (0, 1)]
+    vel = [[u - mean[0], v - mean[1]] for u, v in vel]
+    if speed:
+        top = max(math.hypot(u, v) for u, v in vel) or 1.0
+        vel = [[u / top * speed * KM_MY, v / top * speed * KM_MY] for u, v in vel]
+    if age is None:
+        edges = P.edges_of(plate, dict(nx=nx, ny=ny, x=M["X"], y=M["Y"]))
+        half = {}
+        for (a, b, (p, q), _, _), kind in zip(edges, P.kinds_of(edges, vel)[0]):
+            if kind == "divergent":
+                for c in (a, b):
+                    half[c] = max(1.0, math.hypot(vel[p][0] - vel[q][0], vel[p][1] - vel[q][1]) / 2.0)
+        far, near = P.spread(sorted(half), nx, ny, sp) if half else ([0.0] * n, [-1] * n)
+        age = [min(OLD, far[c] * km / half[near[c]]) if near[c] >= 0 else 90.0 for c in range(n)]
+    return thick, age, vel
+
+
+def from_map(folder, seed=None):
+    """The start of a run from a world, or from a plate map of one: what the map says about heights, plates and motions."""
+    import mpw_import
+    rc, plates, how = G.load(folder, "recipe.json"), None, ""
+    if rc.get("kind") == "tectonic":
+        plates, how = G.load(folder, "tectonic.json"), "taken from the plate map"
+        folder = os.path.normpath(os.path.join(folder, plates["parent"]))
+        rc = G.load(folder, "recipe.json")
+    if rc.get("kind") != "world":
+        raise ValueError("gen drift needs a world, or a plate map of one (gen tectonic), not a %s" % rc.get("kind"))
+    m, p = G.load(folder, "mesh.json"), rc["params"]
+    given = G.load(folder, "import.json") if rc.get("import") else None
+    seed = rc["seed"] if seed is None else seed
+    age = speed = None
+    end = G.load(folder, "drift.json")["end"] if rc.get("drift") else None
+    if end:
+        age = end["age"]
+    if plates:
+        plate, vel = plates["plate"], [q["velocity"] for q in plates["plates"]]
+    elif end:
+        plate, vel, how, speed = end["plate"], end["velocity"], "as the last run left them", 0.0
+    elif given:
+        f = P.fit(m, seed)
+        plate, vel, how = f["plate"], f["velocity"], "fitted to the land"
+    else:
+        _, _, plate, _, info = G.plate_uplift(rc["seed"], m["x"], m["y"], p["plates"])
+        vel, how = info["velocity"], "those the world grew from"
+    w, h = given["frame"] if given else (1000.0, 1000.0)
+    q = given["params"] if given else p
+    M = mpw_import.make_mesh(rc["seed"], w, h, q["cells"])
+    if len(M["X"]) == len(m["x"]) and M["nx"] == m["nx"]:
+        near = list(range(len(m["x"])))
+    else:                                           # a generated world has its points a little closer together
+        grid = G.Grid(m["x"], m["y"], m["sp"])
+        near = [grid.near(x, y, 1)[0][1] for x, y in zip(M["X"], M["Y"])]
+    pick = lambda v: [v[c] for c in near]           # noqa: E731
+    old = rc.get("drift") or {}
+    return dict(M=M, seed=seed, mesh=dict(seed=rc["seed"], frame=[w, h], cells=q["cells"]), plate=pick(plate), vel=vel,
+                z=[metres(v) for v in pick(m["h"])], age=age and pick(age), speed=speed, how=how,
+                km=G.climate_km_per_unit(p["lat_top"], p["lat_bottom"], m), scale=bool(m.get("kmu")) and not old.get("from_latitudes"),
+                band=(q["lat_top"], q["lat_bottom"]), raster=q["raster_px"], places=q.get("max_places", TOWNS),
+                plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
+                before=old["before"] + old["myr"] if "before" in old else 0.0,
+                sources=given["sources"] if given else [], names=_named(folder, m, near), folder=folder)
+
+
+def _named(folder, m, near):
+    """Lands and ranges of the map by name, each with its cells on the mesh of the run."""
+    nb = G._neighbours(m)
+    sets = dict(land=mpw_human.components(len(m["x"]), nb, mpw_human.passable(m))[1], range=mpw_human.range_components(m, nb)[1])
+    back = {}
+    for c, o in enumerate(near):
+        back.setdefault(o, []).append(c)
+    return [dict(kind=e["kind"], name=e["name"], cells=sorted(c for o in sets[e["kind"]][e["id"]] for c in back.get(o, ())))
+            for e in G.load(folder, "names.json")["names"] if e["kind"] in sets and e["id"] < len(sets[e["kind"]])]
+
+
+def _carried(names, home, z, nx, ny):
+    """Names that go on: each to the piece of land that holds most of its old ground, one name for a piece: [[kind, cell, name]]."""
+    now = {h: c for c, h in enumerate(home) if h >= 0}
+    out = []
+    for kind, floor in (("land", 0.0), ("range", mpw_human.RANGE_M)):
+        piece = {}
+        for k, part in enumerate(P.pieces([v >= floor for v in z], nx, ny)):
+            for c in part:
+                piece[c] = k
+        votes = {}
+        for i, e in enumerate(names):
+            if e["kind"] == kind:
+                for c in e["cells"]:
+                    k = piece.get(now.get(c, -1))
+                    if k is not None:
+                        votes.setdefault((i, k), []).append(now[c])
+        done = set()
+        for (i, k), cells in sorted(votes.items(), key=lambda t: (-len(t[1]), t[0])):
+            if ("name", i) not in done and ("piece", k) not in done and len(cells) >= 4:
+                done |= {("name", i), ("piece", k)}
+                out.append([kind, max(cells, key=lambda c: (z[c], -c)) if kind == "range" else cells[len(cells) // 2], names[i]["name"]])
+    return out
+
+
+# ------------------------------------------------------------------ the run
+def play(s, frames=0):
+    """Run the start s (as kept in drift.json) to its end: (the Run, the stages for the strip)."""
+    r = Run(s["nx"], s["ny"], s["km"], s["plate"], s["thick"], s["age"], s["velocity"], s["seed"])
+    show = lambda: dict(t=r.t, z=[height(t, a) for t, a in zip(r.thick, r.age)], who=r.who[:], root=r.root[:],      # noqa: E731
+                        vel=[v[:] for v in r.vel])
+    stages = [show()] if frames else []
+    marks = [int(round(s["steps"] * k / float(frames - 1))) for k in range(1, frames)] if s["steps"] else []
+    for k in range(1, s["steps"] + 1):
+        r.step(s["myr"] / s["steps"])
+        stages += [show()] * marks.count(k)
+    return r, stages
+
+
+def travel(vel):
+    """The largest speed of one plate against another."""
+    return max([math.hypot(a[0] - b[0], a[1] - b[1]) for a in vel for b in vel] + [0.0])
+
+
+def carve(myr):
+    """Steps of river erosion for a run: a long one gets as many as a new world."""
+    return min(15, int(round(myr / 4.0)))
+
+
+def result(s, frames=0):
+    """All that follows from a start: (heights in metres, what drift.json holds, the stages)."""
+    import mpw_import
+    mesh = s["mesh"]
+    M = mpw_import.make_mesh(mesh["seed"], *mesh["frame"], mesh["cells"])
+    r, stages = play(s, frames)
+    z = ground(r, M, s["seed"], carve(s["myr"]))
+    if stages:                                      # the last picture shows the finished ground
+        stages[-1]["z"] = [v / 1000.0 for v in z]
+    for e in r.events:
+        now = r.apart(*e["plates"])
+        e["moved_km"] = round(math.hypot(now[0] - e["at"][0], now[1] - e["at"][1]) * r.km)
+        del e["at"]
+    end = dict(plate=r.who, thick=[round(v, 3) for v in r.thick], age=[round(v, 2) for v in r.age], home=r.home, root=r.root,
+               fold=[round(v, 3) for v in r.fold], arc=[round(v, 3) for v in r.arc], event=r.pair, when=[round(v, 2) for v in r.when],
+               velocity=[[round(u * r.km, 4), round(v * r.km, 4)] for u, v in r.vel])
+    return z, dict(version=VERSION, start=s, end=end, events=r.events, ledger=r.ledger), stages
+
+
+def start(seed, parent=None, myr=50.0, speed=None, cells=16000, lat_top=60.0, lat_bottom=0.0, raster=512):
+    """(the start for `play`, all else the world folder needs)."""
+    import mpw_import
+    if not 0 <= myr <= 300:
+        raise ValueError("--myr wants 0 to 300 million years")
+    if speed is not None and not 0 < speed <= TOP_SPEED:
+        raise ValueError("--speed wants more than 0 and at most %g cm a year; the fastest plates of the Earth do about 15" % TOP_SPEED)
+    if parent:
+        w = from_map(parent, seed)
+    else:
+        if not 100 <= cells <= 400000:
+            raise ValueError("--cells wants 100 to 400000")
+        if not (-90 <= lat_bottom <= 90 and -90 <= lat_top <= 90) or lat_top == lat_bottom:
+            raise ValueError("latitudes run from 90 to -90 and must differ")
+        seed = 1 if seed is None else seed
+        M = mpw_import.make_mesh(seed, G.WORLD, G.WORLD, cells)
+        thick, plate, vel = invent(seed, M)
+        w = dict(M=M, seed=seed, mesh=dict(seed=seed, frame=[G.WORLD, G.WORLD], cells=cells), plate=plate, vel=vel, age=None, speed=None,
+                 z=[height(t, 90.0) * 1000.0 for t in thick], km=G.climate_km_per_unit(lat_top, lat_bottom), scale=False,
+                 band=(lat_top, lat_bottom), raster=raster, places=TOWNS, plates=len(vel), language=None, title="",
+                 before=0.0, sources=[], names=[], folder=None, how="made up from the seed")
+    M = w["M"]
+    thick, age, vel = crust(M, w["z"], w["plate"], w["vel"], w["km"], speed or (5.0 if w["speed"] is None else 0.0), w["age"])
+    km = M["sp"] * w["km"]
+    fast = travel(vel)
+    wide = min(w["mesh"]["frame"]) * w["km"]
+    top = max(math.hypot(u, v) for u, v in vel)
+    if top * myr > wide:
+        raise ValueError("this map is %s km across, and its fastest plate would cross it %.1f times in %g million years. Up to --myr %d "
+                         "it stays on the map" % (format(int(round(wide)), ","), top * myr / wide, myr, max(1, int(0.6 * wide / top))))
+    steps = 5 * int(math.ceil(myr * fast / km / 5.0))       # at most one cell a step, and the stages of the strip on whole steps
+    s = dict(seed=w["seed"], myr=float(myr), steps=max(steps, 5) if myr else 0, km=round(km, 6),
+             nx=M["nx"], ny=M["ny"], mesh=w["mesh"], plate=w["plate"],
+             thick=[round(v, 3) if v >= SEA_T else min(round(v, 3), SEA_T - 0.001) for v in thick], age=[round(v, 2) for v in age],
+             velocity=[[round(u, 4), round(v, 4)] for u, v in vel])
+    w.update(speed=round(top / KM_MY, 3), far=top * myr / wide)
+    return s, w
+
+
+def gen_drift(seed, out, parent=None, myr=50.0, speed=None, cells=16000, lat_top=60.0, lat_bottom=0.0, raster=512, version="0",
+              style=None, pattern=None):
+    """A world whose land was made by its plates moving, from nothing or from a map. Writes a world folder with drift.json,
+    plates.svg, history.svg and history.txt."""
+    import time
+    import mpw_import
+    import mpw_names
+    import mpw_strip
+    t0 = time.perf_counter()
+    if parent and os.path.abspath(parent) == os.path.abspath(out):
+        raise ValueError("--out must be another folder than --parent")
+    s, w = start(seed, parent, myr, speed, cells, lat_top, lat_bottom, raster)
+    z, dj, stages = result(s, mpw_strip.FRAMES)
+    if not any(v >= 0 for v in z):
+        raise ValueError("no land is left on the map after this run")
+    since = w["before"] + myr
+    dj["from"] = dict(parent=G.parent_ref(parent, out), plates=w["how"], title=w["title"], before=w["before"]) if parent else None
+    keep = dict(file="drift.json", version=VERSION, myr=s["myr"], speed=w["speed"], start="map" if parent else "new", from_latitudes=not w["scale"])
+    if parent:
+        keep.update(title=w["title"], before=w["before"])
+    lang = w["language"] or mpw_names.make_language(w["mesh"]["seed"], style, pattern)
+    names = _carried(w["names"], dj["end"]["home"], z, s["nx"], s["ny"])
+    data = dict(version=VERSION, seed=w["mesh"]["seed"], title="%s in %g million years" % (w["title"], since) if parent else "",
+                frame=w["mesh"]["frame"], params=dict(cells=w["mesh"]["cells"], plates=len(s["velocity"]), lat_top=w["band"][0],
+                                                      lat_bottom=w["band"][1], raster_px=w["raster"], max_places=w["places"]),
+                sources=w["sources"], layers=dict(coast="made by the plates", heights="made by the plates", lakes="computed",
+                                                  rivers="computed", names="carried on and computed" if names else "computed",
+                                                  settlements="computed", latitude="stated", climate="computed", biomes="computed",
+                                                  roads="computed", plates=w["how"], scale="stated" if w["scale"] else "from the latitudes"),
+                sd=[1.0 if v >= 0 else -1.0 for v in z], lake=[0] * len(z), z=z, rivers=[], names=names, places=[],
+                kmu=round(w["km"], 6), drift=keep)
+    info = mpw_import.build(data, out, version, lang)
+    G.dump(os.path.join(out, "drift.json"), dj)
+    mpw_strip.write(out, dj, stages, data["title"] or "World seed %d" % s["seed"], z)
+    told = tell(out)
+    near = lambda v: sum(1 for t in v if t >= 0) / float(len(v))         # noqa: E731
+    return dict(info, myr=s["myr"], since=since, steps=s["steps"], speed=w["speed"], plates=len(s["velocity"]), plates_from=w["how"],
+                left=len(set(dj["end"]["plate"])), land_before=round(near(w["z"]), 3), km_across=round(w["mesh"]["frame"][0] * w["km"]),
+                scale_given=w["scale"], far=round(w["far"], 2), story=told, balance=off_balance(dj["ledger"]),
+                times=dict(total=round(time.perf_counter() - t0, 2)))
+
+
+# ------------------------------------------------------------------ what happened, in words
+def facts(d):
+    """What happened to a drifted world, from its files: lands that tore apart, continents that met, sea floor that went under,
+    what each land is made of and why each range stands. Times in million years since the start of the run."""
+    dj, m = G.load(d, "drift.json"), G.load(d, "mesh.json")
+    s, end = dj["start"], dj["end"]
+    n, area, count = len(m["x"]), s["km"] ** 2 / 1e6, len(s["velocity"])
+    name = {(e["kind"], e["id"]): e["name"] for e in G.load(d, "names.json")["names"]}
+    nb = G._neighbours(m)
+    dry = [0] * count
+    for t, p in zip(s["thick"], s["plate"]):
+        dry[p] += t >= SEA_T
+    has_land = [v >= 0.004 * n for v in dry]
+    by = {}
+    for e in dj["events"]:
+        by[(e["kind"],) + tuple(e["plates"])] = e
+    apart, met, under = [], [], []
+    for p in range(count):
+        for q in range(p + 1, count):
+            tear, hit, join = (by.get((k, p, q)) for k in ("tear", "collide", "join"))
+            join = join or by.get(("join", q, p))
+            opened, closed = tear["cells"] if tear else 0, hit["cells"] if hit else 0
+            if not (has_land[p] and has_land[q]) or max(opened, closed) < max(4, 0.0005 * n):
+                continue                            # along a crooked boundary the same two plates part here and close there
+            if opened > closed:
+                if tear["moved_km"] >= 2 * s["km"]:
+                    apart.append(dict(plates=[p, q], start=tear["start"], km=tear["moved_km"]))
+            else:
+                met.append(dict(plates=[p, q], start=hit["start"], end=hit["end"], joined=join and join["start"], cells=hit["cells"]))
+    for e in dj["events"]:
+        if e["kind"] == "under" and e["cells"] >= 0.004 * n:
+            under.append(dict(plates=e["plates"], start=e["start"], end=e["end"], mkm2=round(e["cells"] * area, 1)))
+    lands, ranges = [], []
+    for i, cells in enumerate(mpw_human.components(n, nb, mpw_human.passable(m))[1]):
+        votes = {}
+        for c in cells:
+            votes[end["root"][c]] = votes.get(end["root"][c], 0) + 1
+        parts = sorted((p for p, k in votes.items() if p >= 0 and k >= max(12, 0.08 * len(cells))), key=lambda p: (-votes[p], p))
+        if ("land", i) in name and parts:
+            lands.append(dict(name=name[("land", i)], plates=parts, cells=len(cells)))
+    was = [max(0.0, height(t, a)) * 1000.0 for t, a in zip(s["thick"], s["age"])]
+    for i, cells in enumerate(mpw_human.range_components(m, nb)[1]):
+        if ("range", i) not in name:
+            continue
+        old = [was[end["home"][c]] if end["home"][c] >= 0 else 0.0 for c in cells]
+        fold, arc = (sum(end[k][c] for c in cells) / RISE * 1000.0 for k in ("fold", "arc"))
+        votes = {}
+        for c in cells:
+            if end["event"][c] >= 0:
+                votes[end["event"][c]] = votes.get(end["event"][c], 0.0) + end["fold"][c] + end["arc"][c]
+        new = votes and fold + arc >= 0.35 * sum(old)
+        e = dj["events"][max(votes, key=lambda k: (votes[k], -k))] if new else {}
+        ranges.append(dict(name=name[("range", i)], m=round(max(m["h"][c] for c in cells) * G.ELEV_LAND), before_m=round(max(old)),
+                           why="old" if not new else "volcanoes" if arc > fold else "pushed up", old_ground=sum(old) > 0.5 * (fold + arc),
+                           plates=e.get("plates", []), end=max(end["when"][c] for c in cells) if new else 0.0))
+    return dict(apart=sorted(apart, key=lambda e: -e["km"]), met=sorted(met, key=lambda e: -e["cells"]), under=sorted(under, key=lambda e: -e["mkm2"]),
+                lands=sorted(lands, key=lambda e: -e["cells"]), ranges=sorted(ranges, key=lambda e: -e["m"]))
+
+
+def tell(d):
+    """The facts as lines of text. Kept in history.txt, which `names` and `edit` write again."""
+    dj, title, f = G.load(d, "drift.json"), G.load(d, "import.json")["title"], facts(d)
+    myr, past = dj["start"]["myr"], not dj["from"]
+    before = 0.0 if past else dj["from"]["before"]
+    first = "the start" if not before else "the start of this run"
+    early = lambda t: t <= max(1.5, 0.04 * myr)     # noqa: E731
+    year = lambda t: "%d" % round(myr - t if past else before + t)          # noqa: E731
+    pair = lambda e, w: ("%s " + w + " %s") % tuple(P.letter(p) for p in e["plates"])      # noqa: E731
+    num = lambda v, k: format(int(round(v / k) * k), ",")                   # noqa: E731
+
+    def begin(t):
+        return "from " + first if early(t) else "since %s million years ago" % year(t) if past else "after %s million years" % year(t)
+
+    def span(a, b):
+        if b > myr - 3:
+            return begin(a) + (", still going on" if past else ", still going on at the end")
+        if early(a):
+            return "from %s until %s million years %s" % (first, year(b), "ago" if past else "on")
+        return ("%s to %s million years ago" if past else "%s to %s million years on") % (year(a), year(b))
+    out = []
+
+    def part(head, rows):
+        if rows:
+            wide = max(len(a) for a, _ in rows)
+            out.extend([head] + ["  %-*s  %s" % (wide, a, b) for a, b in rows])
+    part("Lands that tore apart", [(pair(e, "and"), "%s km, %s" % (num(e["km"], 50), begin(e["start"])))
+                                   for e in f["apart"]])
+    part("Continents that met", [(pair(e, "and"), span(e["start"], e["end"]) + (
+        "" if e["joined"] is None else ", then one plate")) for e in f["met"]])
+    part("Sea floor that went under", [(pair(dict(plates=e["plates"][::-1]), "under"), "%.1f million km2, %s" % (e["mkm2"], span(e["start"], e["end"])))
+                                       for e in f["under"][:6]])
+    part("Lands", [(e["name"], "land of " + " and ".join(", ".join(P.letter(p) for p in e["plates"]).rsplit(", ", 1))) for e in f["lands"]])
+    rows = []
+    for e in f["ranges"]:
+        if e["why"] == "old":
+            why = "old range, there from %s" % first + (", worn down from %s m" % num(e["before_m"], 100) if e["before_m"] > e["m"] + 100 else "")
+        else:
+            why = "%s and %s pushed together" % tuple(P.letter(p) for p in e["plates"]) if e["why"] == "pushed up" else \
+                "volcanoes, sea floor of %s goes under %s" % (P.letter(e["plates"][1]), P.letter(e["plates"][0]))
+            why += ("" if e["end"] > myr - 3 else ", until %s million years %s" % (year(e["end"]), "ago" if past else "on")) + (
+                ", on an old range" if e["old_ground"] else "")
+        rows.append((e["name"], "%s m, %s" % (num(e["m"], 10), why)))
+    part("Ranges", rows)
+    with open(os.path.join(d, "history.txt"), "w", encoding="utf-8", newline="\n") as h:
+        h.write("\n".join(["How %s came about" % (title or "world seed %d" % dj["start"]["seed"]), "The letters are the plates in history.svg and "
+                           "plates.svg. A rule of thumb, not a simulation of the Earth.", ""] + out) + "\n")
+    return out
+
+
+# ------------------------------------------------------------------ check
+FILES = ("drift.json", "history.svg", "plates.svg")
+
+
+def bars(d, determinism=True):
+    """Bars of a drifted world: (name, ok, detail)."""
+    import shutil
+    import tempfile
+    dj = G.load(d, "drift.json")
+    s, end, nx, ny = dj["start"], dj["end"], dj["start"]["nx"], dj["start"]["ny"]
+    n = nx * ny
+    off, flow = off_balance(dj["ledger"]), dj["ledger"][-1]
+    share = lambda k: 100.0 * flow[k] / max(1.0, dj["ledger"][0][1])        # noqa: E731
+    out = [("drift: the crust balances at every step", off < 1e-6 and abs(sum(end["thick"]) - flow[1]) < 1e-3 * max(1.0, flow[1]),
+            "%d steps, largest gap %.0e of the crust; arcs added %.1f%%, %.1f%% came in, %.1f%% worn off, %.1f%% sank, %.1f%% left the map" % (
+                len(dj["ledger"]) - 1, off, share(2), share(3), share(4), share(6), share(5)))]
+    moved = {}
+    for c, (h, p) in enumerate(zip(end["home"], end["root"])):
+        if h >= 0:
+            by = moved.setdefault(p, {})
+            key = (c % nx - h % nx, c // nx - h // nx)
+            by[key] = by.get(key, 0) + 1
+    bent = sum(sum(by.values()) - max(by.values()) for by in moved.values())
+    out.append(("drift: every plate moved as one block, so its land keeps its shape", bent == 0,
+                "%d plates, %d cells out of place" % (len(moved), bent)))
+    M = dict(nx=nx, ny=ny, x=[c % nx * s["km"] for c in range(n)], y=[c // nx * s["km"] for c in range(n)])
+    edges = P.edges_of(end["plate"], M)
+    beside = {c for (a, b, _, _, _), kind in zip(edges, P.kinds_of(edges, end["velocity"])[0]) if kind == "divergent" for c in (a, b)}
+    young = [end["age"][c] for c in beside if end["thick"][c] < LIGHT]
+    rest = [end["age"][c] for c in range(n) if end["thick"][c] < LIGHT and c not in beside]
+    name = "drift: sea floor is youngest where plates part"
+    if len(young) < 10 or not s["steps"]:
+        out.append((name, True, "n/a (no parting boundary in the sea)" if s["steps"] else "n/a (a run of 0 years)"))
+    else:
+        a, b = sum(young) / len(young), sum(rest) / max(1, len(rest))
+        out.append((name, a < 0.5 * b, "%.0f million years beside the boundary, %.0f elsewhere" % (a, b)))
+    name = "drift: the run made again gives the same files"
+    if not determinism:
+        return out + [(name, True, "skipped (--no-regen)")]
+    import mpw_strip
+    data = G.load(d, "import.json")
+    tmp = tempfile.mkdtemp(prefix="mpw-drift-")
+    try:
+        z, again, stages = result(s, mpw_strip.FRAMES)
+        again["from"] = dj["from"]
+        G.dump(os.path.join(tmp, "drift.json"), again)
+        mpw_strip.write(tmp, again, stages, data["title"] or "World seed %d" % s["seed"], z)
+        diff = [] if z == data["z"] else ["heights"]
+        for fn in FILES:
+            with open(os.path.join(d, fn), "rb") as a, open(os.path.join(tmp, fn), "rb") as b:
+                if a.read() != b.read():
+                    diff.append(fn)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return out + [(name, not diff, "heights, %s" % ", ".join(FILES) if not diff else "differ: " + ", ".join(diff))]
