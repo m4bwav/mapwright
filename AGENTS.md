@@ -29,6 +29,8 @@ mapwright: one hub skill, `skills/mapwright/`, for maps of real, fantasy and sci
 ## Commands
 
 - Tests: `python -m unittest discover -s tests`
+- The same tests faster, one process for each file: `python ai-docs/tools/suite.py`
+- Version in all four files at once: `python ai-docs/tools/bump.py X.Y.Z`
 - Doctor: `python scripts/mpw.py doctor`
 - Inspect: `python scripts/mpw.py inspect tests/fixtures/track.gpx`
 - Distance: `python scripts/mpw.py measure distance -41.32 174.81 40.96 -5.50`
