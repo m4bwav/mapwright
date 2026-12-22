@@ -94,7 +94,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures, or the whole map in another projection |
-| More from a map you already have | `import` | Your picture, heightmap, GeoJSON or Azgaar save as a world folder: restyle it, zoom in, add climate, roads, realms and travel times. A Watabou dungeon or city export becomes a dungeon or city folder |
+| More from a map you already have | `import` | Your picture, heightmap, GeoJSON or Azgaar map as a world folder: restyle it, zoom in, add climate, roads, realms and travel times. A Watabou dungeon or city export becomes a dungeon or city folder |
 | Hills, mountains, trees or hexes on your own map | `render map.png` with `--mountains`, `--hills`, `--forest`, `--hexes 10km` | Your picture with drawn symbols in the colours or outlines you name, or where `import` found high ground and woods, and a numbered hex grid at its real scale, or those alone on a clear layer |
 | Open map data | `find`, `fetch` | Sources with their licence and a credit line |
 | The map in another tool | `export` | Unity, Unreal, Godot, Roblox, Tiled, Universal VTT, 3D print, print PDF |
@@ -133,6 +133,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 [![A page with a map, a range drawn on it, and buttons to raise or lower ground, make land or sea, move a coast or lead a river](https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-page.jpg)](https://github.com/m4bwav/mapwright/wiki/Edit-A-World#draw-on-the-map)
 
+- **Azgaar maps come over whole** (1.35.0). Give `import` your `.map` save or the full JSON export: coast, heights, rivers, lakes, towns, realms with their borders, and biomes. [See one](https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Exports)
 - **Names on your map no longer turn into islands** (1.34.0). `import` sees lettering, frames and page margins for what they are, so coasts come out clean. [Imported maps](https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports)
 - **Import by pointing** (1.33.0). `serve my-map.png --out mine --open` opens your picture in the browser. Box the legend, click the towns and name them, draw along the scale bar, press Import. [Import a map](https://github.com/m4bwav/mapwright/wiki/Import-Maps#mark-the-picture-in-your-browser)
 - **Draw your changes on the map** (1.32.0). `serve mine --edit --out new --open` opens a page in your browser. Drag a new range, move a coast or lead a river, press Apply, and rivers, climate, towns and roads follow. Undo is one button. [Edit a world](https://github.com/m4bwav/mapwright/wiki/Edit-A-World#draw-on-the-map)

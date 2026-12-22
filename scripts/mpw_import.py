@@ -66,6 +66,7 @@ class Layers:
         self.kmu = None                # km per frame unit, when the source states it
         self.px = None                 # width and height of the picture or heightmap, pixels
         self.to_frame = None           # georeference: world coordinates -> frame
+        self.rough = set()             # layers to give way to a later input that states them
         self.notes = []
 
 
@@ -732,6 +733,32 @@ def _svg_points(d, step=4):
     return out
 
 
+def azgaar_metres(v, exp):
+    """The generator's own height formula; 20 is sea level."""
+    return (v - 18.0) ** exp if v >= 20 else max(-1000.0, (v - 20.0) / v * 50.0) if v > 0 else -1000.0
+
+
+def azgaar_band(L, coords):
+    """Latitudes of an Azgaar map, and where its GeoJSON exports belong."""
+    if not coords or "latN" not in coords:
+        return
+    L.band = (float(coords["latN"]), float(coords["latS"]))
+    if "lonW" in coords and coords["lonW"] != coords.get("lonE"):
+        west, north = float(coords["lonW"]), float(coords["latN"])
+        dx, dy = float(coords["lonE"]) - west, north - float(coords["latS"])
+        L.to_frame = lambda X, Y: ((X - west) / dx * L.w, (north - Y) / dy * L.h)
+
+
+def azgaar_places(L, k, burgs, states):
+    """Towns, and the names of the realms."""
+    burgs = [b for b in burgs or [] if isinstance(b, dict) and b.get("name") and not b.get("removed")]
+    if burgs:
+        L.places = [dict(x=b["x"] * k, y=b["y"] * k, name=b["name"],
+                         size=float(b.get("population") or 0) * 1000.0 + (CAPITAL if b.get("capital") else 0)) for b in burgs]
+    L.realm_names = {q["i"]: q.get("name") or "Realm %d" % q["i"] for q in states or []
+                     if isinstance(q, dict) and q.get("i") and not q.get("removed")}
+
+
 def read_azgaar(path, opts):
     """Azgaar's Fantasy Map Generator save: text records split by CRLF (record numbers from its save.ts, MIT)."""
     with open(path, encoding="utf-8", newline="") as f:
@@ -770,15 +797,7 @@ def read_azgaar(path, opts):
     L = Layers(fw, fh, max(8, int(round(fw * FILL_PX / LONG))), max(8, int(round(fh * FILL_PX / LONG))))
     L.title = title
     L.kmu = kmu / k or None
-    if coords and "latN" in coords:
-        L.band = (float(coords["latN"]), float(coords["latS"]))
-        if "lonW" in coords and coords["lonW"] != coords.get("lonE"):    # where its GeoJSON exports belong
-            west, north = float(coords["lonW"]), float(coords["latN"])
-            dx, dy = float(coords["lonE"]) - west, north - float(coords["latS"])
-            L.to_frame = lambda X, Y: ((X - west) / dx * fw, (north - Y) / dy * fh)
-
-    def metres(v):                      # the generator's own height formula; 20 is sea level
-        return (v - 18.0) ** exp if v >= 20 else max(-1000.0, (v - 20.0) / v * 50.0) if v > 0 else -1000.0
+    azgaar_band(L, coords)
     gx, gy = [p[0] * k for p in pts], [p[1] * k for p in pts]
     near = G.Grid(gx, gy, float(grid.get("spacing") or math.sqrt(w * h / len(pts))) * k)
     fid = [int(v) for v in rec[9].split(",")] if rec[9] else None
@@ -789,12 +808,13 @@ def read_azgaar(path, opts):
             hit = near.near((x + 0.5) * fw / L.pw, (y + 0.5) * fh / L.ph, 1)
             cell[y][x] = hit[0][1] if hit else 0
     L.water = [bytearray(1 if hs[c] < 20 else 0 for c in r) for r in cell]
-    L.z = [[metres(hs[c]) for c in r] for r in cell]
+    L.z = [[azgaar_metres(hs[c], exp) for c in r] for r in cell]
     if fid and kind:
         L.lake = [bytearray(1 if hs[c] < 20 and kind.get(fid[c]) == "lake" else 0 for c in r) for r in cell]
     g = re.search(r'<g id="rivers"[^>]*[^/]>(.*?)</g>', rec[5], re.S)
     lines = []
-    called = {r.get("i"): r.get("name") for r in json.loads(rec[32] or "[]")} if len(rec) > 32 else {}
+    streams = [r for r in json.loads(rec[32] or "[]") if isinstance(r, dict)] if len(rec) > 32 else []
+    called = {r.get("i"): r.get("name") for r in streams}
     for tag in re.findall(r"<path[^>]*>", g.group(1)) if g else ():
         d, i = re.search(r'\bd="([^"]+)"', tag), re.search(r'\bid="river(\d+)"', tag)
         ln = _svg_points(d.group(1)) if d else []
@@ -805,15 +825,7 @@ def read_azgaar(path, opts):
                 L.names += [("river", x * k, y * k, name) for x, y in _centre(ln)]
     if lines:
         L.rivers = [[(x * k, y * k) for x, y in _centre(ln)] for ln in lines]
-    else:
-        L.notes.append("this save has no drawn river layer, so rivers are computed from the heights unless a later input "
-                       "has them; to keep yours, export the rivers as GeoJSON and add that file")
-    burgs = [b for b in json.loads(rec[15] or "[]") if isinstance(b, dict) and b.get("name") and not b.get("removed")]
-    if burgs:
-        L.places = [dict(x=b["x"] * k, y=b["y"] * k, name=b["name"],
-                         size=float(b.get("population") or 0) * 1000.0 + (CAPITAL if b.get("capital") else 0)) for b in burgs]
-    states = [s for s in json.loads(rec[14] or "[]") if isinstance(s, dict) and s.get("i") and not s.get("removed")]
-    L.realm_names = {s["i"]: s.get("name") or "Realm %d" % s["i"] for s in states}
+    azgaar_places(L, k, json.loads(rec[15] or "[]"), json.loads(rec[14] or "[]"))
     shapes = {}
     for tag in re.findall(r'<path[^>]*\bid="state\d+"[^>]*>', rec[5]):
         d, i = re.search(r'\bd="([^"]+)"', tag), int(re.search(r'\bid="state(\d+)"', tag).group(1))
@@ -823,11 +835,34 @@ def read_azgaar(path, opts):
         L.realm = [[0] * L.pw for _ in range(L.ph)]
         for i, rings in sorted(shapes.items()):
             _claim(L.realm, fill_rings([r for r in rings if len(r) > 2], L.pw, L.ph, L.pw / fw, L.ph / fh), i)
-    elif states:
+    _packed_layers(L, k, rec, grid, hs, s, streams)
+    if not L.rivers:
+        L.notes.append("this save has no drawn river layer, so rivers are computed from the heights unless a later input "
+                       "has them; to keep yours, export the rivers as GeoJSON and add that file")
+    if L.realm_names and L.realm is None:
         L.notes.append("this save has no drawn states layer; to keep its borders, export the cells as GeoJSON and add that file")
     if coords is None:
         L.notes.append("no latitude in the save")
     return L, (w, h)
+
+
+def _packed_layers(L, k, rec, grid, hs, settings, streams):
+    """Rivers, borders and biomes by packed cell, for the layers the save does not hold as drawings."""
+    import mpw_azgaar
+    try:
+        ints = lambda i: [int(float(v)) for v in rec[i].split(",")]     # noqa: E731
+        state, biome = ints(25), ints(16)
+        pts = mpw_azgaar.packed(grid, hs, ints(10), ints(9))
+        listed = settings.get("biomes") if isinstance(settings, dict) else None         # three places over the years
+        if not listed and rec[3].startswith("["):
+            listed = json.loads(rec[3])
+        names = [b.get("name") for b in listed] if listed else rec[3].split("|")[2].split(",")
+    except (IndexError, KeyError, ValueError, TypeError, AttributeError):
+        return
+    if len(pts) != len(state) or len(pts) != len(biome):        # another packing rule: leave it
+        L.notes.append("the packed cells of this save could not be placed, so what it says about borders, biomes and rivers is left out")
+        return
+    mpw_azgaar.add(L, k, pts, [hs[p[2]] >= 20 for p in pts], streams, state=state, biome=biome, biome_names=names)
 
 
 def _centre(outline):
@@ -918,6 +953,10 @@ def kind_of(path, opts):
     ext = os.path.splitext(path)[1].lower()
     if ext == ".map":
         return "azgaar"
+    if ext == ".json":
+        import mpw_azgaar
+        if mpw_azgaar.is_export(path):
+            return "azgaar"
     if ext in (".geojson", ".json"):
         return "geojson"
     if ext == ".png":
@@ -937,6 +976,9 @@ def read_input(path, opts, base=None):
     if kind == "geojson":
         return kind, read_geojson(path, opts, base)[0]
     if kind == "azgaar":
+        if path.lower().endswith(".json"):
+            import mpw_azgaar
+            return kind, mpw_azgaar.read_json(path, opts)[0]
         return kind, read_azgaar(path, opts)[0]
     if kind == "list":
         return kind, read_list(path, base)
@@ -1511,6 +1553,13 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                              % (os.path.basename(path), os.path.basename(paths[0])))
         if found and L.mount is not None and not L.found:       # marks that were given beat marks that were found
             base.mount, found = None, 0
+        for k in [k for k in sorted(base.rough) if getattr(L, k) is not None]:
+            base.rough.discard(k)
+            setattr(base, k, None)
+            if k == "realm":
+                base.realm_names = {}
+            else:
+                base.names = [q for q in base.names if q[0] != "river"]
         base.realm_names = {**L.realm_names, **base.realm_names} if base.realm is None else base.realm_names
         for k in ("water", "z", "mount", "realm", "rivers", "places"):
             if getattr(base, k) is None and getattr(L, k) is not None:
@@ -1591,7 +1640,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         layers["borders"] = "read from the picture" if opts.get("border_colour") else "imported"
         notes.append("%d realms with their borders kept; `gen realms --parent %s` draws them" % (len(ids), out))
     if s.get("biome"):
-        data["biome"], layers["biomes"] = s["biome"], "read from the picture"
+        data["biome"], layers["biomes"] = s["biome"], "read from the picture" if opts.get("biome_colours") else "imported"
     if kmu:
         data["kmu"] = round(kmu, 9)
     r = build(data, out, version)

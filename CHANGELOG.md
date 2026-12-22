@@ -6,6 +6,15 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-22 · 2026-12-22 · 1.35.0: Azgaar maps keep their rivers, realms and biomes
+- because: newer saves of Azgaar's Fantasy Map Generator hold no drawn rivers or states, so an import lost them unless both were exported by hand, and its JSON export could not be read (gaps in wishlist W1).
+- files: scripts/mpw_azgaar.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_azgaar.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- A `.map` save stores rivers, states and biomes by packed cell, but not where those cells lie. `import` now works their places out from the grid of the save, by the generator's own rule.
+- `import` reads the JSON export with all data ("Full"), which holds the cells themselves, and the one with packed cells.
+- Biomes of the save are kept. A wetland has no counterpart here, so the ground beside it goes on.
+- A river or cell file given after the save still wins over what the save says.
+- Tried on real files: four saves from versions 1.112 to 1.154, and a JSON export of 1.163.2.
+
 ### C-20261222-21 · 2026-12-22 · 1.34.0: lettering and page margins are no longer land
 - because: on a map with names across its coasts, `import` read the white rims of the letters as islets, and a white frame or page margin as land around the sea (a trap listed since 1.6.0; gap in wishlist W1).
 - files: scripts/mpw_import.py, tests/test_import.py, references/importing-maps.md, ai-docs/tools/gallery_run.py, AGENTS.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md

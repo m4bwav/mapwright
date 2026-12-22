@@ -8,6 +8,14 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-23 · 2026-12-22 · unittest (tests/), one process per file, and five real Azgaar maps · Windows · 685 passed, 2 skipped
+- Files: the four test saves of the generator's own repository (1.112.1, 1.139.4, 1.143.1, 1.154.0; MIT) and a full JSON export made in the browser with 1.163.2, seed 123456789. They are not kept in this repository.
+- Packed cells worked out from the grid: the number is right on all four maps that could be counted (7,462, 6,565, 7,227 and 4,343). Against the places in the JSON export 98.3 percent are exact and 99.8 percent lie within one cell; the furthest is 1.34 cells off. The rest are extra coast points of one grid cell in another order, which the save does not give.
+- Rivers from cells against the drawn rivers of two saves (370 and 187 rivers): 99 percent of the points within 0.07 of a grid cell, and the other way round within 0.09.
+- States from cells against the drawn states: the same on 99.5 and 98.9 percent of the land.
+- Version 1.143.1 stores no river courses; its drawn rivers are used.
+- 1.154.0 before and after: rivers computed, now 252 kept; no borders, now 96 realms; biomes computed, now kept.
+
 ### T-20261222-22 · 2026-12-22 · unittest (tests/), one process per file, and lettering on 18 map pictures · Windows · 680 passed, 2 skipped
 - Measure: six generated worlds in the atlas, topographic and satellite styles, drawn at 1000 pixels with and without their names. The coast of the picture without names is the truth; legend, title, compass and scale are ignored. Mean wrong pixels of a million, sea read as land and land read as sea:
 
