@@ -1787,8 +1787,8 @@ def cmd_gen_back(a):
     if a.json:
         print(json.dumps(r, indent=1))
         return
-    print("wrote %s: %d lands put together as they may have lain %s million years ago, at %.1f cm a year; at most %.1f percent of the land over other "
-          "land on the way, in %.1f s" % (r["out"], r["pieces"], mpw_back.years(r["myr"]), r["speed"], 100 * r["double"], r["times"]["total"]))
+    print("wrote %s: %d lands put together as they may have lain %s, at %.1f cm a year; at most %.1f percent of the land over other "
+          "land on the way, in %.1f s" % (r["out"], r["pieces"], r["when"], r["speed"], 100 * r["double"], r["times"]["total"]))
     print("\n".join(r["story"]))
     print("pictures: plates.svg shows the lands of today laid together, history.svg how they came apart; the lines above are in history.txt")
     if not r["scale_given"]:
@@ -1797,6 +1797,8 @@ def cmd_gen_back(a):
         print("note: %.0f percent of the land lay beyond the edge of this map" % r["beyond"])
     if r["drifted"]:
         print("note: this world was made by a run of `gen drift`, so its real past is in its own history.svg; the guess here looks at its coasts only")
+    if r["guessed"]:
+        print("note: the map it starts from is itself such a guess, so this is a guess about a guess")
     print("note: a guess, and one of many (--guess %d gives another). A made-up map has no past, and its coasts fit by chance" % (a.guess % 8 + 1))
 
 

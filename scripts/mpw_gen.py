@@ -1013,7 +1013,7 @@ def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=()
     # human layer and names work on the stored (rounded) mesh, so files alone rebuild them
     thr = recipe["params"]["river_threshold"]
     if parent_ctx:
-        hum = mpw_human.human_child(mesh, thr, parent_ctx, window)
+        hum = mpw_human.human_child(mesh, thr, parent_ctx, window, recipe["params"].get("max_places"))
     else:
         hum = mpw_human.human_world(mesh, thr, places, given, recipe["params"].get("max_places"), near)
     # ports only on open coast (row 21): a settlement touching a lake or enclosed sea is never a port
@@ -1548,6 +1548,8 @@ def gen_region(parent, window, cells, out, detail=0.03, raster_px=512, version="
         recipe["params"]["climate"] = climate_opts
     if pp.get("km_per_unit"):
         recipe["params"]["km_per_unit"] = pp["km_per_unit"]
+    if (pp.get("max_places") or 0) < 0:         # nobody lives in the parent yet
+        recipe["params"]["max_places"] = pp["max_places"]
     pnames = load(parent, "names.json").get("names") or []
     ctx = dict(mesh=pm, features=pfe, names=pnames, sp=psp, open_sea=lambda: open_sea_dir(parent))
     info = write_folder(out, recipe, M, H, hyd, temp, prc, biome, (x0, y0, x1, y1), raster_px, parent_ctx=ctx,

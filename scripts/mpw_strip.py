@@ -83,6 +83,11 @@ def when(t):
     return "today" if abs(t) < 0.05 else "in " + near(t) if t > 0 else near(-t) + " ago"
 
 
+def dated(title, t):
+    """The title of a map with its time, in million years from today."""
+    return "%s, another today" % title if abs(t) < 0.05 else "%s, %s" % (title, when(t)) if t < 0 else "%s in %g million years" % (title, round(t, 1))
+
+
 def label(dj, t):
     """The time of a stage in words."""
     return when(t + dj["from"]["before"] if dj["from"] else t - dj["start"]["myr"])

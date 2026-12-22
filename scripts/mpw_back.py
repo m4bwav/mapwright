@@ -865,8 +865,11 @@ def result(s, frames=0):
     if len(good) < s["guess"]:
         raise ValueError("this map gives only %d different way%s to put its lands together" % (len(good), "" if len(good) == 1 else "s"))
     _, _, at, cracks, nodes, far = good[s["guess"] - 1]
-    speed = far / s["myr"] / 10.0 if s["myr"] else s["speed"] or SPEED
-    if speed > TOP_SPEED:
+    age = s["myr"] or far / (s["speed"] or SPEED) / 10.0
+    if not s["myr"]:                                # a round number, so that a run forward by the time in the title ends today
+        age = max(0.1, round(age, 0 if age >= 10 else 1))
+    speed = far / age / 10.0
+    if s["myr"] and speed > TOP_SPEED:
         raise ValueError("the widest sea is %s km across; to open in %g million years it would need %.0f cm a year, and the fastest plates of the "
                          "Earth do about %g. --myr %d is the least" % (format(int(round(far)), ","), s["myr"], speed, TOP_SPEED, math.ceil(far / TOP_SPEED / 10.0)))
     ages = [round(e["wide"] * km / speed / 10.0, 3) for e in nodes]
@@ -942,7 +945,7 @@ def gen_back(out, parent, seed=None, myr=None, speed=None, guess=1, version="0")
     count, total = len(dj["pieces"]), dj["myr"]
     keep = dict(file="drift.json", version=VERSION, myr=0.0, back=total, speed=dj["speed"], start="map", from_latitudes=not w["scale"], title=w["title"],
                 before=round(w["before"] - total, 3))
-    data = dict(version=VERSION, seed=w["mesh"]["seed"], title="%s, %s million years ago" % (w["title"], years(total)), frame=w["mesh"]["frame"],
+    data = dict(version=VERSION, seed=w["mesh"]["seed"], title=mpw_strip.dated(w["title"], w["before"] - total), frame=w["mesh"]["frame"],
                 params=dict(cells=w["mesh"]["cells"], plates=count, lat_top=w["band"][0], lat_bottom=w["band"][1], raster_px=w["raster"], max_places=-1),
                 sources=w["sources"], layers=dict(coast="the lands of today put together", heights="those of today", lakes="computed", rivers="computed",
                                                   names="ranges carried on, the rest computed", settlements="none yet", latitude="stated", climate="computed",
@@ -954,7 +957,8 @@ def gen_back(out, parent, seed=None, myr=None, speed=None, guess=1, version="0")
     write(out, dj, stages, w["title"])
     told = tell(out)
     return dict(info, myr=total, speed=dj["speed"], pieces=count, called=[p["name"] for p in dj["pieces"]], seas=dj["seas"], coasts=dj["coasts"],
-                km_across=round(w["mesh"]["frame"][0] * w["km"]), scale_given=w["scale"], drifted=w["drifted"], by_plates=bool(w["plate"]),
+                when=mpw_strip.when(w["before"] - total), km_across=round(w["mesh"]["frame"][0] * w["km"]), scale_given=w["scale"], drifted=w["drifted"],
+                guessed=w["guessed"], by_plates=bool(w["plate"]),
                 double=max(d / float(max(1, n)) for _, n, d in dj["ledger"]), beyond=dj["beyond"], story=told, times=dict(total=round(time.perf_counter() - t0, 2)))
 
 
@@ -969,7 +973,10 @@ def listed(names):
 
 def tell(d):
     """What the run says, as lines of text. Kept in history.txt, which `names` and `edit` write again."""
+    from mpw_strip import when
     dj = G.load(d, "drift.json")
+    before = dj["from"]["before"]                   # the map it starts from need not be the one of today
+    now, since = ("now", "since") if not before else ("later", "until then")
     cells, names = {}, {e["id"]: e["name"] for e in G.load(d, "names.json")["names"] if e["kind"] == "land"}
     m = G.load(d, "mesh.json")
     for i, part in enumerate(mpw_human.components(len(m["x"]), G._neighbours(m), mpw_human.passable(m))[1]):
@@ -986,19 +993,19 @@ def tell(d):
 
     def width(e):
         if "low" not in e or e["high"] <= max(1.6 * e["low"], e["low"] + 3 * dj["start"]["km"]):
-            return "%s km wide now" % num(e["km"])
+            return "%s km wide %s" % (num(e["km"]), now)
         if e["low"] < 3 * dj["start"]["km"]:
-            return "closed at one end and up to %s km wide in the %s now" % (num(e["high"]), e["widest"])
-        return "%s to %s km wide now, widest in the %s" % (num(e["low"]), num(e["high"]), e["widest"])
+            return "%s closed at one end and up to %s km wide in the %s" % (now, num(e["high"]), e["widest"])
+        return "%s to %s km wide %s, widest in the %s" % (num(e["low"]), num(e["high"]), now, e["widest"])
     part("Seas that opened", [("%s from %s" % tuple(listed([call[k] for k in p]) for p in sorted(e["parts"], key=lambda p: -sum(dj["pieces"][k]["share"] for k in p))),
-                               "%s million years ago, %s" % (years(e["age"]), width(e)) if e["age"] else "not yet: they hang together") for e in dj["seas"][::-1]])
+                               "%s, %s" % (when(before - e["age"]), width(e)) if e["age"] else "not yet: they hang together") for e in dj["seas"][::-1]])
     part("Coasts that fit", [("%s and %s" % tuple("%s, %s coast" % (call[k], side) if side else call[k] for k, side in zip(e["pieces"], e["sides"])),
                               "%s km side by side, %s km off on average" % (num(e["km"]), num(e["off_km"]))) for e in sorted(dj["coasts"], key=lambda e: -e["km"])])
     lat = lambda v: "%d %s" % (abs(round(v)), "north" if round(v) > 0 else "south") if round(v) else "on the equator"       # noqa: E731
-    part("Where the lands lay", [(p["name"], "%s, now %s; moved %s km since%s" % (lat(p["lat"][0]), lat(p["lat"][1]), num(p["moved_km"]), "" if abs(p["turned"]) < 1 else
+    part("Where the lands lay", [(p["name"], "%s, %s %s; moved %s km %s%s" % (lat(p["lat"][0]), now, lat(p["lat"][1]), num(p["moved_km"]), since, "" if abs(p["turned"]) < 1 else
                                  " and turned %d degrees %s" % (round(abs(p["turned"])), "clockwise" if p["turned"] > 0 else "anticlockwise"))) for p in dj["pieces"]])
     if dj["young"]:
-        out.append("Younger than the break: %d island%s far from any land" % (dj["young"], "" if dj["young"] == 1 else "s"))
+        out.append("Not there yet: %d island%s far from any land" % (dj["young"], "" if dj["young"] == 1 else "s"))
     with open(os.path.join(d, "history.txt"), "w", encoding="utf-8", newline="\n") as h:
         h.write("\n".join(["How %s broke up" % names[whole] if names else "How one land broke up", "One guess among many: the lands of %s moved and turned until coasts that face "
                            "each other lay side by side." % (dj["from"]["title"] or "the map"), "A made-up map has no past of its own, and coasts fit by chance too.", ""] + out) + "\n")
@@ -1029,7 +1036,7 @@ def cutouts(dj, title):
     import mpw_import
     import mpw_render
     import mpw_strip
-    s = dj["start"]
+    s, before = dj["start"], dj["from"]["before"]
     M = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"])
     nx, ny, sp, (w, h) = M["nx"], M["ny"], M["sp"], s["mesh"]["frame"]
     ox, oy, u, wide, gap = (M["gx0"] - 0.5) * sp, (M["gy0"] - 0.5) * sp, w / 1000.0, 520.0, 14.0
@@ -1089,10 +1096,10 @@ def cutouts(dj, title):
                 o += label(taken, [(x, y + 8 * u) for x, y in e["marks"]], years(e["age"]), 25 * u, 'class="when" font-weight="bold" font-style="italic" fill="%s"' % TEAR)
         o.append('<rect width="100%%" height="100%%" fill="none" stroke="#555" stroke-width="%.1f"/></svg>' % (2 * u))
     W, H = 2 * wide + 3 * gap, lines[1] + 48
-    foot = ["red numbers: when the sea between opened, million years ago"]
-    foot += ["bright red: land over land"] * any(d for _, _, d in dj["ledger"][:1]) + ["dashed: today's map ends there"] * cut
-    head = '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="31" font-size="19">%s, %s million years ago</text><text x="%.1f" y="31" font-size="19">today</text>' % (
-        gap, html.escape(title), years(dj["myr"]), 2 * gap + wide)
+    foot = ["red numbers: when the sea between opened, million years ago" if not before else "red numbers: million years from the break to the map on the right"]
+    foot += ["bright red: land over land"] * any(d for _, _, d in dj["ledger"][:1]) + ["dashed: the map on the right ends there"] * cut
+    head = '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="31" font-size="19">%s</text><text x="%.1f" y="31" font-size="19">%s</text>' % (
+        gap, html.escape(mpw_strip.dated(title, before - dj["myr"])), 2 * gap + wide, mpw_strip.when(before))
     return "\n".join(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="the lands of today put together">' % (W, H, W, H),
                       '<rect width="100%" height="100%" fill="#fff"/>', head] + o + ['<text x="%.1f" y="%.1f" font-size="13" fill="#555">%s</text><text x="%.1f" y="%.1f" font-size="13" fill="#555">%s</text></g></svg>' % (
                           gap, lines[1] + 9, "one guess among many: coasts that face each other across a sea, laid side by side", gap, lines[1] + 29, "; ".join(foot))]) + "\n"
@@ -1130,7 +1137,7 @@ def strip(dj, stages, title):
                     got.setdefault("ridge", []).append((a, b, 0))
         return [(kind, TEAR if kind == "tear" else "#fff", "1.5", "5 3" if kind == "tear" else "", got[kind]) for kind in sorted(got)]
     show = [dict(f, z=[v / 1000.0 for v in f["z"]], root=[p if t == LAND else -1 for p, t in zip(f["who"], f["what"])]) for f in stages]
-    return mpw_strip.page(show, m, title, lines, lambda f: "today" if f["t"] < 0.05 else "%s million years ago" % years(f["t"]),
+    return mpw_strip.page(show, m, title, lines, lambda f: mpw_strip.when(dj["from"]["before"] - f["t"]),
                           [(TEAR, "5 3", "will tear here"), ("#fff", "", "new sea floor comes up here")], "letters: the lands of today",
                           ", ".join("%s %s" % (P.letter(i), p["name"]) if p["name"] != "land " + P.letter(i) else p["name"] for i, p in enumerate(dj["pieces"])))
 
@@ -1147,6 +1154,7 @@ def bars(d, determinism=True):
     """Bars of a world put together from the lands of another: (name, ok, detail)."""
     import shutil
     import tempfile
+    import mpw_strip
     from mpw_drift import FILES
     dj, m = G.load(d, "drift.json"), G.load(d, "mesh.json")
     s, nx, ny, sp, X, Y, lab, home = dj["start"], m["nx"], m["ny"], m["sp"], m["x"], m["y"], dj["lab"], dj["end"]["home"]
@@ -1171,7 +1179,7 @@ def bars(d, determinism=True):
             "no cell further than %.1f cells from where one motion of its land puts it, sizes within %.1f%%, %.1f%% of the ground behind today's coasts is land" % (
                 max(off), max(size), 100.0 * dry / max(1, seen)))]
     worst = max((100.0 * b / max(1, a), t) for t, a, b in dj["ledger"]) if dj["ledger"] else (0.0, 0.0)
-    out.append(("back: hardly any land lies over other land at any stage", worst[0] <= 5.0, "%.1f%% at most, %s million years ago" % (worst[0], years(worst[1]))))
+    out.append(("back: hardly any land lies over other land at any stage", worst[0] <= 5.0, "%.1f%% at most, %s" % (worst[0], mpw_strip.when(dj["from"]["before"] - worst[1]))))
     land = P.pieces([not v for v in m["ocean"]], nx, ny)
     if s["plate"]:                                  # a sea within a plate never opened: the lands of one plate count as one
         for k in range(len(dj["pieces"])):
@@ -1182,7 +1190,6 @@ def bars(d, determinism=True):
     name = "back: the run made again ends with the map of today and gives the same files"
     if not determinism:
         return out + [(name, True, "skipped (--no-regen)")]
-    import mpw_strip
     tmp, data = tempfile.mkdtemp(prefix="mpw-back-"), G.load(d, "import.json")
     try:
         z, again, stages = result(s, mpw_strip.FRAMES)

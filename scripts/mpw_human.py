@@ -353,8 +353,9 @@ def _snap(m, ok, grid, x, y, reach, taken=()):
         k *= 4
 
 
-def human_child(m, thr, parent, window):
-    """parent: dict(mesh, features, sp). Keeps parent settlements and roads, adds villages and tracks."""
+def human_child(m, thr, parent, window, most=None):
+    """parent: dict(mesh, features, sp). Keeps parent settlements and roads, adds villages and tracks. most: below 0 nobody lives
+    there yet."""
     import mpw_gen
     n = len(m["x"])
     X, Y = m["x"], m["y"]
@@ -435,7 +436,7 @@ def human_child(m, thr, parent, window):
     sc = site_scores(m, nb, thr, big)
     kmu = m.get("kmu") or 1.0
     land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp * kmu * kmu
-    count = max(0, int(round(land_km2 / (AREA_WORLD * sp / psp))))
+    count = 0 if most and most < 0 else max(0, int(round(land_km2 / (AREA_WORLD * sp / psp))))
     spacing = max(3.0 * sp, SPACING_WORLD / kmu * sp / psp)
     taken = [(X[s["cell"]], Y[s["cell"]]) for s in sets]
     for c in pick_sites(m, sc, spacing, count, taken):

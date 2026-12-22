@@ -602,7 +602,8 @@ def from_map(folder, seed=None, back=False):
     given = G.load(folder, "import.json") if rc.get("import") else None
     seed = rc["seed"] if seed is None else seed
     age = speed = None
-    end = G.load(folder, "drift.json")["end"] if rc.get("drift") else None
+    old = rc.get("drift") or {}
+    end = G.load(folder, "drift.json")["end"] if old else None
     if end:
         age = end["age"]
     if plates:
@@ -626,9 +627,8 @@ def from_map(folder, seed=None, back=False):
         grid = G.Grid(m["x"], m["y"], m["sp"])
         near = [grid.near(x, y, 1)[0][1] for x, y in zip(M["X"], M["Y"])]
     pick = lambda v: v and [v[c] for c in near]     # noqa: E731
-    old = rc.get("drift") or {}
     return dict(M=M, seed=seed, mesh=dict(seed=rc["seed"], frame=[w, h], cells=q["cells"]), plate=pick(plate), vel=vel,
-                z=[metres(v) for v in pick(m["h"])], age=pick(age), speed=speed, how=how, drifted=bool(end) and not end.get("back"),
+                z=[metres(v) for v in pick(m["h"])], age=pick(age), speed=speed, how=how, drifted=bool(end) and "back" not in old, guessed="back" in old,
                 km=G.climate_km_per_unit(p["lat_top"], p["lat_bottom"], m), scale=bool(m.get("kmu")) and not old.get("from_latitudes"),
                 band=(q["lat_top"], q["lat_bottom"]), raster=q["raster_px"], places=q.get("max_places", TOWNS),
                 lakes=[c for c, o in enumerate(near) if m["lake"][o] >= 0], bounds=plates["boundaries"] if plates else [], plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
@@ -775,7 +775,7 @@ def gen_drift(seed, out, parent=None, myr=50.0, speed=None, cells=16000, lat_top
         keep.update(title=w["title"], before=w["before"])
     lang = w["language"] or mpw_names.make_language(w["mesh"]["seed"], style, pattern)
     names = _carried(w["names"], dj["end"]["home"], z, s["nx"], s["ny"])
-    data = dict(version=VERSION, seed=w["mesh"]["seed"], title="%s %s" % (w["title"], "in %g million years" % since if since >= 0 else mpw_strip.when(since)) if parent else "",
+    data = dict(version=VERSION, seed=w["mesh"]["seed"], title=mpw_strip.dated(w["title"], since) if parent else "",
                 frame=w["mesh"]["frame"], params=dict(cells=w["mesh"]["cells"], plates=len(s["velocity"]), lat_top=w["band"][0],
                                                       lat_bottom=w["band"][1], raster_px=w["raster"], max_places=w["places"]),
                 sources=w["sources"], layers=dict(coast="made by the plates", heights="made by the plates", lakes="computed",
