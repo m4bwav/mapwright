@@ -195,6 +195,26 @@ class Edit(unittest.TestCase):
         name = next(f["properties"]["name"] for f in G.load(self.w, "features.geojson")["features"] if f["properties"]["kind"] == "land")
         self.assertEqual(len(E.place(self.w, name)), 2)
 
+    def test_shapes_from_a_file(self):
+        geo = lambda *p: [[x * 1000.0, (1000 - y) * 1000.0] for x, y in p]      # noqa: E731
+        path = os.path.join(self.tmp, "plan.geojson")
+        ring = geo((500, 850), (600, 850), (600, 950), (500, 950), (500, 850))
+        with open(path, "w") as f:
+            json.dump(dict(type="FeatureCollection", features=[
+                dict(type="Feature", properties={}, geometry=dict(type="Polygon", coordinates=[ring])),
+                dict(type="Feature", properties={}, geometry=dict(type="Point", coordinates=geo((430, 900))[0]))]), f)
+        a, b, c = self.out("file"), self.out("typed"), self.out("typed2")
+        self.assertIn("2 edits", self.cli("edit", self.w, "land", path, "--reach", "20", "--out", a))
+        self.cli("edit", self.w, "land", "500,850", "600,850", "600,950", "500,950", "--fill", "--reach", "20", "--out", b)
+        self.cli("edit", b, "land", "430,900", "--reach", "20", "--out", c)
+        for fn in G.FILES:
+            self.assertEqual(data(a, fn), data(c, fn), fn)
+        for at in ([-97.7, 30.3], [10.5, 20.5], [640, 480], [2000000, 10]):        # degrees, pixels, off the map
+            with open(path, "w") as f:
+                json.dump(dict(type="Point", coordinates=at), f)
+            with self.assertRaises(ValueError):
+                E.shapes(self.w, path)
+
     def test_rename_an_edited_world(self):
         c = self.spot(lambda c: self.m["h"][c] < -0.25)
         d, _ = self.edit(self.w, "ren", "land", [(self.m["x"][c], self.m["y"][c])])
