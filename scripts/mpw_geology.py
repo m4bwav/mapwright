@@ -851,6 +851,11 @@ FILES = dict(geology=("recipe.json", "geology.json", "map.svg", "section.svg", "
              tectonic=("recipe.json", "tectonic.json", "map.svg"))
 
 
+def _same(a, b):
+    with open(a, "rb") as f, open(b, "rb") as g:
+        return f.read() == g.read()
+
+
 def check(d, determinism=True):
     rc = _load(d, "recipe.json")
     kind = rc["kind"]
@@ -863,8 +868,7 @@ def check(d, determinism=True):
             out = os.path.join(os.path.dirname(os.path.abspath(d)), ".regen-" + os.path.basename(os.path.normpath(d)))
         try:
             regenerate(d, out)
-            same = all(open(os.path.join(d, f), "rb").read() == open(os.path.join(out, f), "rb").read()
-                       for f in FILES[kind])
+            same = all(_same(os.path.join(d, f), os.path.join(out, f)) for f in FILES[kind])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
             if kind == "tectonic":

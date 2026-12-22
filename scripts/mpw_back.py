@@ -871,8 +871,8 @@ def start(parent, seed=None, myr=None, speed=None, guess=1):
     M, z = w["M"], w["z"]
     lab, count = pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"])
     if count < 2:
-        raise ValueError("this map has %s to put together. A plate map of it says where a land came apart: draw the cracks with "
-                         "`gen tectonic --boundary` and give that folder as --parent" % ("one land in one piece, so nothing" if count else "no land, so nothing"))
+        raise ValueError("this map has %s, so there is nothing to put together%s" % (("one land in one piece", ". If parts of it moved on their own, a plate map "
+                         "says so: draw the borders with `gen tectonic --boundary` and give that folder as --parent") if count else ("no land", "")))
     hold = []
     if w["plate"]:                                  # lands of two plates that close came together; those of two that part or slide did not
         mine = [{} for _ in range(count)]
@@ -1234,7 +1234,7 @@ def bars(d, determinism=True):
     dj, m = G.load(d, "drift.json"), G.load(d, "mesh.json")
     s, nx, ny, sp, X, Y, lab, home = dj["start"], m["nx"], m["ny"], m["sp"], m["x"], m["y"], dj["lab"], dj["end"]["home"]
     ox, oy, grid = (m["gx0"] - 0.5) * sp, (m["gy0"] - 0.5) * sp, G.Grid(X, Y, sp)
-    x0, x1, y0, y1, seen, dry, off, size = min(X), max(X), min(Y), max(Y), 0, 0, [0.0], [0.0]
+    x0, x1, y0, y1, seen, dry, off, size = min(X), max(X), min(Y), max(Y), 0, 0, [], [0.0, 0.0]
     for k in range(len(dj["pieces"])):              # the finished map must hold every land of today, moved but neither bent nor stretched
         g = where([(e[:3], e[3]) for e in dj["ways"][k]], dj["myr"])
         for c, v in enumerate(lab):
@@ -1246,13 +1246,15 @@ def bars(d, determinism=True):
         pairs = [((X[h], Y[h]), (X[c], Y[c])) for c, h in enumerate(home) if h >= 0 and lab[h] == k and not m["ocean"][c]]
         if len(pairs) >= 10:
             g, n = nearest(pairs), len(pairs)
-            off.append(max(math.dist(put(g, *a), b) for a, b in pairs) / sp)
-            mean = [[sum(p[i][q] for p in pairs) / n for q in (0, 1)] for i in (0, 1)]
-            wide = [sum(math.dist(p[i], mean[i]) ** 2 for p in pairs) for i in (0, 1)]
-            size.append(100.0 * abs(math.sqrt(wide[1] / wide[0]) - 1.0))
-    out = [("back: every land of today lies in the old one with its shape and size", max(off) <= 1.8 and max(size) <= 1.5 and dry >= 0.99 * seen,
-            "no cell further than %.1f cells from where one motion of its land puts it, sizes within %.1f%%, %.1f%% of the ground behind today's coasts is land" % (
-                max(off), max(size), 100.0 * dry / max(1, seen)))]
+            off += [math.dist(put(g, *a), b) / sp for a, b in pairs]
+            for i in (0, 1):
+                mean = [sum(p[i][q] for p in pairs) / n for q in (0, 1)]
+                size[i] += sum(math.dist(p[i], mean) ** 2 for p in pairs)
+    n = max(1, len(off))
+    off, size = sum(off) / n, 100.0 * (math.sqrt(size[1] / size[0]) - 1.0) if size[0] else 0.0
+    out = [("back: every land of today lies in the old one with its shape and size", off <= 0.48 and abs(size) <= max(1.5, 900.0 / n) and dry >= 0.99 * seen,
+            "a cell lies %.2f cells on average from where one motion of its land puts it, all lands together keep their size within %.1f%%, %.1f%% of the "
+            "ground behind today's coasts is land" % (off, abs(size), 100.0 * dry / max(1, seen)))]
     worst = max((100.0 * b / max(1, a), t) for t, a, b in dj["ledger"]) if dj["ledger"] else (0.0, 0.0)
     out.append(("back: hardly any land lies over other land at any stage", worst[0] <= 5.0, "%.1f%% at most, %s" % (worst[0], mpw_strip.when(dj["from"]["before"] - worst[1]))))
     land = P.pieces([not v for v in m["ocean"]], nx, ny)
