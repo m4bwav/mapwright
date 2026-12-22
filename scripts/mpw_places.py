@@ -621,6 +621,47 @@ def _seg_hit(a, b, c, d):
     return None
 
 
+def ground_svg(by, X, s, st):
+    """What lies under an imported city: fields, greens, water with a shore line, trees. Empty for a generated one."""
+    def poly(f):
+        return "M" + "ZM".join("L".join(X(c) for c in r[:-1]) for r in f["geometry"]["coordinates"]) + "Z"
+    o = []
+    for f in by.get("field", []):
+        o.append('<path class="field" d="%s" fill="#b9a65a" fill-opacity="0.22" stroke="#7d6c33" stroke-width="0.5" '
+                 'stroke-opacity="0.5"/>' % poly(f))
+    for f in by.get("green", []):
+        o.append('<path class="green" d="%s" fill="#6f8f4a" fill-opacity="0.45"/>' % poly(f))
+    for f in by.get("water", []):
+        o.append('<path class="sea" d="%s" fill="%s" fill-rule="evenodd" stroke="%s" stroke-width="1.6"/>'
+                 % (poly(f), st["water"], st["ink"]))
+    for f in by.get("tree", []):
+        o.append('<circle class="tree" cx="%s" cy="%s" r="%.1f" fill="#5f7f3f" fill-opacity="0.8"/>'
+                 % (*X(f["geometry"]["coordinates"]).split(","), max(1.0, 2.5 * s)))
+    return o
+
+
+def planks_svg(by, X, s, st):
+    """Landmarks, piers and bridges of an imported city."""
+    o = []
+    for f in by.get("landmark", []):
+        o.append('<polygon class="landmark" points="%s" fill="%s"/>'
+                 % (" ".join(X(c) for c in f["geometry"]["coordinates"][0]), st["ink"]))
+    for f in by.get("pier", []) + by.get("bridge", []):
+        ps, wd = " ".join(X(c) for c in f["geometry"]["coordinates"]), max(1.6, f["properties"]["width_m"] * s)
+        o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%.1f"/>' % (ps, st["ink"], wd + 1.4))
+        o.append('<polyline class="%s" points="%s" fill="none" stroke="#b08a5a" stroke-width="%.1f"/>'
+                 % (f["properties"]["kind"], ps, wd))
+    return o
+
+
+def grid_labels(gj, pps, least):
+    """Room numbers, or the note numbers of an imported dungeon."""
+    if gj.get("notes") is not None:
+        return [(n["ref"], n["x"] * pps, n["y"] * pps + pps * 0.2, least) for n in gj["notes"]]
+    return [(str(r["id"] + 1), (r["x"] + r["w"] / 2) * pps, (r["y"] + r["h"] / 2) * pps + pps * 0.3, least)
+            for r in gj.get("rooms", [])]
+
+
 def render_city_fantasy(rc, F, st):
     """The fantasy city look: parchment, shaded roofs with colour jitter and ridges, a towered wall,
     a river with bridges, a shore with ripple lines and docks, and lettered districts. Byte-stable."""
@@ -632,7 +673,7 @@ def render_city_fantasy(rc, F, st):
     seed = rc.get("seed", 0)
 
     def P(c):
-        return ((c[0] - e[0]) * s, (-c[1] - e[1]) * s)
+        return ((c[0] - e[0]) * s, (e[3] - c[1]) * s)
 
     def pts(cs):
         return " ".join("%.1f,%.1f" % P(c) for c in cs)
@@ -682,6 +723,7 @@ def render_city_fantasy(rc, F, st):
                 o.append('<polygon class="dock" points="%s" fill="#b08a5a" stroke="%s" stroke-width="0.7"/>'
                          % (pts(pier), ink))
         o.append('<polyline class="shore" points="%s" fill="none" stroke="%s" stroke-width="1.6"/>' % (pts([a, b]), ink))
+    o += ground_svg(by, lambda c: "%.1f,%.1f" % P(c), s, st)
     for f in by.get("block", []):
         o.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width="0.5" stroke-opacity="0.5"/>'
                  % (pts(f["geometry"]["coordinates"][0]), st["block"], ink))
@@ -702,7 +744,7 @@ def render_city_fantasy(rc, F, st):
             ring = ring[:-1]
         if len(ring) < 3:
             continue
-        lot = f["properties"].get("lot", 0)
+        lot = f["properties"].get("lot", f["properties"].get("id", 0))
         col = ROOFS[int(G.u01(seed, 806, lot) * len(ROOFS)) % len(ROOFS)]
         o.append('<polygon points="%s" fill="%s" fill-opacity="0.35" stroke="none"/>'
                  % (" ".join("%.1f,%.1f" % (x + 1.1, y + 1.1) for x, y in ring), ink))
@@ -742,6 +784,7 @@ def render_city_fantasy(rc, F, st):
                          (hx + ux * hl + uy * hw, hy + uy * hl - ux * hw), (hx - ux * hl + uy * hw, hy - uy * hl - ux * hw)]
                     o.append('<polygon class="bridge" points="%s" fill="%s" stroke="%s" stroke-width="0.9"/>'
                              % (" ".join("%.1f,%.1f" % p for p in q), st["floor"], ink))
+    o += planks_svg(by, lambda c: "%.1f,%.1f" % P(c), s, st)
     for f in by.get("wall", []):  # wall with round towers
         cs = [P(c) for c in f["geometry"]["coordinates"]]
         line = " ".join("%.1f,%.1f" % p for p in cs)
@@ -796,12 +839,13 @@ def render_city_svg(rc, F, st):
     Hs = (e[3] - e[1]) * s
 
     def X(c):
-        return "%.1f,%.1f" % ((c[0] - e[0]) * s, (-c[1] - e[1]) * s)
+        return "%.1f,%.1f" % ((c[0] - e[0]) * s, (e[3] - c[1]) * s)
     o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, Hs, W, Hs),
          '<rect width="100%%" height="100%%" fill="%s"/>' % st["bg"]]
     by = {}
     for f in F:
         by.setdefault(f["properties"]["kind"], []).append(f)
+    o += ground_svg(by, X, s, st)
     for f in by.get("block", []):
         o.append('<polygon points="%s" fill="%s"/>' % (" ".join(X(c) for c in f["geometry"]["coordinates"][0]),
                                                        st["block"]))
@@ -831,6 +875,7 @@ def render_city_svg(rc, F, st):
         dash = ""
         o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%.1f"%s/>'
                  % (" ".join(X(c) for c in f["geometry"]["coordinates"]), st["ink"], wd, dash))
+    o += planks_svg(by, X, s, st)
     for f in by.get("wall", []):
         o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="4"/>'
                  % (" ".join(X(c) for c in f["geometry"]["coordinates"]), st["wall"]))
@@ -1825,10 +1870,7 @@ def render_grid_svg(rc, gj, st):
             o.extend('<circle cx="%.1f" cy="%.1f" r="%.1f"/>' % ((x + 0.5) * pps, (y + 0.5) * pps, pps * 0.18)
                      for x, y in marks)
             o.append("</g>")
-        cands = []
-        for r in gj.get("rooms", []):
-            cands.append((str(r["id"] + 1), (r["x"] + r["w"] / 2) * pps, (r["y"] + r["h"] / 2) * pps + pps * 0.3,
-                          max(10.0, pps * 0.55)))
+        cands = grid_labels(gj, pps, max(10.0, pps * 0.55))
         cands.insert(0, (rc["name"], W / 2, pps * 0.75, max(14.0, pps * 0.6)))
     if rc["kind"] == "battle":
         o, cands, H, lbox = battle_frame(o, cands, W, H, gj, st, pps)
@@ -2299,6 +2341,10 @@ def uvtt_bars(text):
 def regenerate(d, tmp):
     rc = load(d, "recipe.json")
     p = rc["params"]
+    if rc.get("import"):
+        import mpw_watabou
+        mpw_watabou.rebuild(d, tmp)
+        return
     if rc["kind"] == "city":
         par = rc.get("parent")
         ppath = None
@@ -2519,6 +2565,7 @@ def secret_only(gj):
     for e in (gj.get("graph") or {}).get("edges", []):
         if e.get("secret"):
             gaps |= {tuple(c) for c in e.get("gap") or [e["door"]]}
+    gaps |= {tuple(c) for c in gj.get("secrets") or ()}     # an imported dungeon lists its own
     if not gaps:
         return set(), gaps
     nb = nbrs_hex if gj["grid"] == "hex" else nbrs4
@@ -2534,6 +2581,11 @@ def secret_only(gj):
     return hidden, gaps
 
 
+def _hides(q, cells):
+    x, y = (q["x"], q["y"]) if isinstance(q, dict) else q
+    return (int(math.floor(x)), int(math.floor(y))) in cells
+
+
 def player_view(d, out):
     """Copy a dungeon recipe folder for players: secret doors become wall, the floor behind them is filled,
     and secret, treasure and hidden markers go. The copy is a handout, not a recipe check can regenerate."""
@@ -2547,6 +2599,9 @@ def player_view(d, out):
         g[y][x] = WALLC
     gj = dict(gj, cells=["".join(r) for r in g])
     gj["walls"] = [[list(a), list(b)] for a, b in wall_segments(g, w, h, border_walls=True)] if gj["grid"] == "square" else []
+    if gj.get("thin_walls"):
+        gj["thin_walls"] = [t for t in gj["thin_walls"] if any(tuple(p) in {tuple(q) for v in gj["walls"] for q in v} for p in t)]
+        gj["walls"] += gj["thin_walls"]
     gj["portals"] = door_portals(g, w, h) if gj["grid"] == "square" else []
     keep_room = [r for r in gj.get("rooms", []) if any(g[y][x] in PASS for x in range(r["x"], r["x"] + r["w"])
                                                        for y in range(r["y"], r["y"] + r["h"]))]
@@ -2564,6 +2619,8 @@ def player_view(d, out):
         k, geo = f["properties"]["kind"], f["geometry"]
         if k in ("secret door", "treasure", "door", "wall"):
             continue
+        if k == "note":
+            f = dict(f, properties=dict(kind="note", ref=f["properties"]["ref"]))
         if geo["type"] == "Point" and (int(geo["coordinates"][0]), int(geo["coordinates"][1])) in hidden:
             continue
         if k == "room" and f["properties"]["id"] not in {r["id"] for r in keep_room}:
@@ -2575,6 +2632,12 @@ def player_view(d, out):
     feats += [{"type": "Feature", "properties": dict(kind="wall"), "geometry": {"type": "LineString",
                                                                                  "coordinates": [a, b]}}
               for a, b in gj["walls"]]
+    for k in ("notes", "columns", "water", "doors"):     # an imported dungeon's own lists
+        if k in gj:
+            gj[k] = [q for q in gj[k] if not _hides(q, hidden | gaps)]
+    gj.pop("secrets", None)
+    rc.pop("story", None)
+    rc.pop("import", None)
     rc = dict(rc, player_view=dict(hidden_squares=len(hidden), secret_door_squares=len(gaps)))
     write_place(out, rc, feats, load(d, "names.json")["names"], gj, None)
     return dict(out=out, hidden=len(hidden), secret_squares=len(gaps))
@@ -2634,7 +2697,12 @@ def _grid_bars(d):
             for p in (tuple(a), tuple(b)):
                 deg[p] = deg.get(p, 0) + 1
         # a vertex on the open map edge of a battle map may end a wall
-        loose = [p for p, k in deg.items() if k % 2 and not (rc["kind"] == "battle" and (p[0] in (0, w) or p[1] in (0, h)))]
+        # a thin wall between two squares of an imported dungeon may end in a room, so its ends are not counted
+        thin = {}
+        for t in gj.get("thin_walls") or ():
+            for p in t:
+                thin[tuple(p)] = thin.get(tuple(p), 0) + 1
+        loose = [p for p, k in deg.items() if (k - thin.get(p, 0)) % 2 and not (rc["kind"] == "battle" and (p[0] in (0, w) or p[1] in (0, h)))]
         bars.append(("%s: walls closed (every wall end meets another)" % rc["kind"], not loose,
                      "%d wall runs, %d loose ends" % (len(gj["walls"]), len(loose))))
         with open(os.path.join(d, "map.png"), "rb") as f:
@@ -2813,7 +2881,11 @@ def _bytes(path):
 
 def check(d, determinism=True, labels=True):
     rc = load(d, "recipe.json")
-    bars = _city_bars(d) if rc["kind"] == "city" else _grid_bars(d)
+    if rc["kind"] == "city" and rc.get("import"):
+        import mpw_watabou
+        bars = mpw_watabou.city_bars(d)
+    else:
+        bars = _city_bars(d) if rc["kind"] == "city" else _grid_bars(d)
     if determinism:
         tmp = tempfile.mkdtemp(prefix="mpw-")
         try:

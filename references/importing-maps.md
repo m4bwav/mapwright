@@ -12,6 +12,8 @@
 | Heightmap (8 or 16-bit greyscale PNG) | Heights, and the coast at sea level | `--sea-value V` (the grey value at sea level), `--high-m M` (metres of the highest value) |
 | GeoJSON | Land polygons or closed coast lines, lake polygons, river lines, named points as settlements | `--bbox W,S,E,N` for the whole map; without it the data plus 5 percent |
 | Azgaar's Fantasy Map Generator `.map` | Heights, coast, lakes, towns with names and size, latitude, title, and rivers when the save holds the drawn layer | nothing |
+| One Page Dungeon JSON export | A dungeon folder: rooms, round rooms, door kinds, secret doors, notes, columns, water, title and story | `--pps` pixels per square |
+| Medieval Fantasy City Generator JSON export | A city folder: buildings, roads, walls, river, sea, piers, fields, greens, trees, named districts, in metres | `--title` (the export holds no city name; the file name is used) |
 
 The first file sets the frame. Later files add layers it lacks, for example `import dem.png rivers.geojson --sea-value 1000`. A GeoJSON added to an Azgaar save is placed by the save's own coordinates. Added to a picture or heightmap, it needs a world file beside the first one or `--gcp px,py,lon,lat` (three or more). A picture added to another is taken to cover the same frame.
 
@@ -54,8 +56,19 @@ On a finished map with labels, legend and title, land and sea agree on 96 percen
 - On a small picture a wide river reads as sea. Raise `--river-px`.
 - Large pictures are read at every second or third pixel, which can lose hairline rivers.
 
+## Dungeons and cities
+
+- The export is imported on its own, not combined with other files.
+- Door squares are doors, portcullises, double, barred and secret doors. Archways, stairs and the ways out are open squares; `features.geojson` names each one.
+- A round room keeps the squares whose middle lies inside the circle. Water outside the rooms is left out and counted.
+- Where two passages touch with only a wall line between them, the line is kept in `thin_walls` and in the VTT walls. `path` moves by squares and does not see it.
+- Room numbers are the note numbers of the export. The note texts are in `features.geojson`. `export --to player` drops the texts, the secret doors and what lies behind them.
+- City gates are worked out: a gate stands where a road meets the wall. The export closes the wall ring along the shore; that stretch is taken out.
+- A city has no blocks or lots, so the bars that need them are replaced by bars on the import: nothing lost, outlines closed, roads cross the wall only at gates.
+
 ## Sources
 
+- Watabou's [One Page Dungeon](https://watabou.itch.io/one-page-dungeon) and [Medieval Fantasy City Generator](https://watabou.itch.io/medieval-fantasy-city-generator). The JSON layouts are not documented; they were read from real exports on 2026-12-21. Door numbers follow the list in [one-page-dungeon-navigator](https://github.com/rendall/one-page-dungeon-navigator), `lib/dungeon.ts`. Each generator's own page states what you may do with its maps.
 - Azgaar's Fantasy Map Generator, `src/services/io/save.ts` (record order of the save file), `export.ts` (river export) and `src/model/units.ts` (height formula) and the MIT licence, [repository](https://github.com/Azgaar/Fantasy-Map-Generator), read 2026-12-21. Height in metres is (value - 18) ^ exponent above a sea level of 20.
 - Lowering river beds until they run downhill is stream burning, or breaching: Lindsay, J. B. (2016), The practice of DEM stream burning revisited, *Earth Surface Processes and Landforms* 41(5), 658-668.
 - Distance transform: Borgefors, G. (1986), Distance transformations in digital images, *Computer Vision, Graphics, and Image Processing* 34(3), 344-371.
