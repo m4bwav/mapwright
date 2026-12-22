@@ -282,7 +282,9 @@ def rank_of(i, count):
 
 
 # ------------------------------------------------------------------ world and child
-def human_world(m, thr):
+def human_world(m, thr, places=None, given=None):
+    """places: imported settlements in order of size, dicts with cell and name; none picks sites by score.
+    given: imported names of other features, dicts with kind, cell and name."""
     n = len(m["x"])
     nb = neighbours(m)
     ok = passable(m)
@@ -293,8 +295,10 @@ def human_world(m, thr):
     land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp
     count = max(1, int(round(land_km2 / AREA_WORLD)))
     spacing = max(SPACING_WORLD, 3.0 * sp)
-    cells = pick_sites(m, sc, spacing, count)
-    sets = [dict(id=i, cell=c, rank=rank_of(i, len(cells)), score=round(sc[c], 3)) for i, c in enumerate(cells)]
+    cells = [p["cell"] for p in places] if places else pick_sites(m, sc, spacing, count)
+    sets = [dict(id=i, cell=c, rank=rank_of(i, len(cells)), score=round(sc[c] or 0.0, 3)) for i, c in enumerate(cells)]
+    for s, p in zip(sets, places or ()):
+        s["name"] = p["name"]
     router = Router(m, nb, thr)
     roads = []
     by_land = {}
@@ -316,7 +320,7 @@ def human_world(m, thr):
             roads.append(dict(cells=p, kind="road", rank="major" if major else "minor", a=a["id"], b=b["id"]))
             router.road.update(p)
     connect_all(router, sets, land, roads)
-    return dict(nb=nb, land=land, lands=lands, sets=sets, roads=roads)
+    return dict(nb=nb, land=land, lands=lands, sets=sets, roads=roads, given=given or [])
 
 
 def _snap(m, ok, grid, x, y, reach, taken=()):
@@ -533,6 +537,19 @@ def name_features(m, hum, lang, parent=None):
                 return e
         return None
     claimed = set()
+    given = {}
+    for e in hum.get("given") or ():
+        given.setdefault(e["cell"], []).append(e)
+    namer.used.update(e["name"].lower() for es in given.values() for e in es)
+    spent = set()
+
+    def imported(kind_set, cells):
+        for c in sorted(given.keys() & set(cells)) if given else ():
+            for e in given[c]:
+                if e["kind"] in kind_set and e["name"].lower() not in spent:
+                    spent.add(e["name"].lower())
+                    return e["name"]
+        return None
 
     def assign(kind_set, kind, fid, cells, anchor, layer):
         e = inherit(kind_set, cells, layer) if parent else None
@@ -540,7 +557,8 @@ def name_features(m, hum, lang, parent=None):
             claimed.add((e["kind"], e["id"]))
             nm, kd, pid = e["name"], e["kind"], e["id"]
         else:
-            nm, kd, pid = namer.name(kind, qkey(X[anchor], Y[anchor])), kind, None
+            nm = imported(kind_set, cells) or namer.name(kind, qkey(X[anchor], Y[anchor]))
+            kd, pid = kind, None
         ent = dict(kind=kd, id=fid, name=nm, gloss=e.get("gloss", mpw_names.GLOSS.get(kd, kd)) if pid is not None
                    else mpw_names.GLOSS.get(kd, kd))
         if pid is not None:
@@ -553,6 +571,7 @@ def name_features(m, hum, lang, parent=None):
     for s in hum["sets"]:
         if s.get("name"):
             namer.used.add(s["name"].lower())
+            spent.add(s["name"].lower())
             nm = s["name"]
             pe = pset.get(s.get("parent_id"), {})
             gen, gloss = pe.get("generic"), pe.get("gloss", mpw_names.GLOSS["settlement"])

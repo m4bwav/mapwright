@@ -1,0 +1,38 @@
+# W1 scope: import a map made somewhere else
+
+Problem: a map drawn or generated elsewhere cannot be checked, restyled, zoomed or measured by the commands that work on a world mapwright grew.
+
+## Shape
+
+`mpw.py import INPUT [INPUT ...] --out DIR` writes an ordinary `world` recipe folder, so every world command runs on it. The first input sets the frame. Later inputs add layers it lacks (a picture plus a rivers GeoJSON).
+
+- Inputs, first release: a map picture, a greyscale heightmap, GeoJSON outlines, an Azgaar `.map`. Second release: Watabou JSON (a dungeon or a city, not a world).
+- Outputs: the eight files of a world recipe plus `import.json`, which holds the layers sampled on the mesh. `check` rebuilds the folder from it, so the original file is not needed again.
+- The recipe records each layer as imported, computed or filled in.
+
+## Small rulings
+
+- The longer side of the map is 1000 map units, as in a generated world. A map that is not square keeps its shape. Travel times and settlement spacing read those units as km until W7 adds a real scale.
+- Land may touch the map edge. Rivers leave there through edge outlets, as in a landlocked region.
+- Latitude defaults to 60 at the top and 0 at the bottom, as `gen world` does, unless the georeference is in degrees.
+- Without heights, land rises with distance from the coast plus noise. This is a stated placeholder; W6 replaces it.
+- Drawn rivers win over the heights: the bed is lowered until it runs downhill. The number of cells and the largest cut are reported.
+- Drawn rivers that stop on land are carried on to the sea or the nearest river, because `check` needs every river to reach water. The number is reported.
+- An enclosed water body under 2 percent of the map is a lake; larger ones are sea.
+- Azgaar saves hold river courses only as ids of cells the file does not store. Courses are read from the drawn river layer when the save has it; otherwise rivers are computed from the heights and the command says so.
+
+## Bars
+
+On generated worlds, exported and imported again at the same cell count:
+
+1. Land and sea agree on at least 98 percent of cells, from vectors and from a colour picture.
+2. At least 95 percent of the original river cells have an imported river within 1.5 cell spacings. The reverse holds for 90 percent from vectors and 80 percent from a picture. (First written as 95 percent both ways, before anything was measured. The measurements and the reasons for the extra cells are in TESTS.md T-20261221-1.)
+3. `check` passes on every import, and `render`, `gen region`, `gen tectonic`, `gen realms`, `path` and `travel` run.
+
+## State
+
+The first release shipped in 1.6.0. The Watabou reader is the second.
+
+## Not in W1
+
+Heights read from mountain symbols (W6), plates fitted to the land (W5: `gen tectonic` runs but draws plates from the seed), real distances (W7), names read from the picture, borders and cultures.

@@ -1,0 +1,59 @@
+# Importing a map made elsewhere
+
+`MPW` means `python scripts/mpw.py` from the plugin root. Loaded on demand from skills/mapwright/SKILL.md.
+
+`MPW import <file> [<file> ...] --out DIR` turns a finished map into a world recipe folder. After that every world command runs on it: `check`, `render`, `zoom`, `gen region`, `gen realms`, `gen tectonic`, `path`, `travel`, `label`, `export`.
+
+## What to give it
+
+| Input | What it reads | Say this |
+|---|---|---|
+| Picture (PNG; others need Pillow) | Sea and land by colour, rivers as thin water lines, enclosed water as lakes | `--sea-colour #rrggbb` when the sea is not blue, or `--land-colour` when the land is one flat colour |
+| Heightmap (8 or 16-bit greyscale PNG) | Heights, and the coast at sea level | `--sea-value V` (the grey value at sea level), `--high-m M` (metres of the highest value) |
+| GeoJSON | Land polygons or closed coast lines, lake polygons, river lines, named points as settlements | `--bbox W,S,E,N` for the whole map; without it the data plus 5 percent |
+| Azgaar's Fantasy Map Generator `.map` | Heights, coast, lakes, towns with names and size, latitude, title, and rivers when the save holds the drawn layer | nothing |
+
+The first file sets the frame. Later files add layers it lacks, for example `import dem.png rivers.geojson --sea-value 1000`. A GeoJSON added to an Azgaar save is placed by the save's own coordinates. Added to a picture or heightmap, it needs a world file beside the first one or `--gcp px,py,lon,lat` (three or more). A picture added to another is taken to cover the same frame.
+
+GeoJSON tags it knows (in `kind`, `type`, `class`, `natural`, `waterway`, `place`): lake or water polygons, `coast` lines, river, stream or canal lines, and points marked as a settlement, or as a sea, ocean, land or range to name one.
+
+## What it does with it
+
+- The longer side becomes 1000 map units and the shape is kept. Distances and travel times read those units as km, so they are only right when the real map is about 1000 km across.
+- `--lat-top` and `--lat-bottom` set the latitude, which drives the climate. The default is the georeference when it is in degrees, else 60 at the top and 0 at the bottom, as in `gen world`.
+- **Heights.** With none in the input, land rises with distance from the coast plus noise. This is a placeholder, not a reading of the mountains drawn on the map. Relief, rain shadow and any river that was not drawn follow from it.
+- **Rivers.** Drawn rivers win over the heights. The bed is lowered until it runs downhill, gaps of up to three cells are bridged, and a river that stops on land is carried on to the nearest water. The command prints how many of each and the deepest cut. A large cut means the heights and the rivers disagree.
+- **Lakes.** Enclosed water under 2 percent of the map is a lake; more is a sea.
+- **Settlements.** The largest 150 are kept (`--max-places`); the rest are counted. Roads are always computed.
+- **Edges.** Land may run off the map, and rivers may leave there.
+- Climate, biomes and roads are computed by the same rules of thumb as for a generated world.
+
+The last lines say which layers were imported, stated, computed or filled in, and recipe.json keeps the list under `import.layers`. Pass that on with the map.
+
+`import.json` holds the layers as sampled, so `check` can rebuild the folder without the original file. `names DIR --style S` renames only what was not imported.
+
+## How close it gets
+
+Measured on generated worlds exported and imported again at 16000 cells (TESTS.md T-20261221-1): land and sea agree on 98.5 to 99.6 percent of cells. All drawn river cells come back from vectors and 96 to 99 percent from a picture. Up to one imported river cell in six has no match in the original when the source is a picture, mostly narrow straits read as rivers.
+
+## What it does not do
+
+- It does not read mountain or forest symbols, borders, or names lettered on a picture.
+- `gen tectonic` on an import draws plates from the seed, not plates fitted to the land.
+- Newer Azgaar saves may hold no drawn river layer. The file stores river courses only as ids of cells it does not include, so rivers are then computed from the heights. To keep the originals, export the rivers as GeoJSON from the generator and give both files: `import my.map rivers.geojson`.
+- A coast line that does not close is refused, because its land side is unknown. Give land polygons.
+- The licence of the source map still applies to what you make from it.
+
+## Traps
+
+- Letters over the sea read as islands. Specks under `--min-px` are dropped; raise it for large lettering.
+- A picture with blue land tints reads as sea there. Name the sea with `--sea-colour` and lower `--tol`.
+- On a small picture a wide river reads as sea. Raise `--river-px`.
+- Large pictures are read at every second or third pixel, which can lose hairline rivers.
+
+## Sources
+
+- Azgaar's Fantasy Map Generator, `src/services/io/save.ts` (record order of the save file), `export.ts` (river export) and `src/model/units.ts` (height formula) and the MIT licence, [repository](https://github.com/Azgaar/Fantasy-Map-Generator), read 2026-12-21. Height in metres is (value - 18) ^ exponent above a sea level of 20.
+- Lowering river beds until they run downhill is stream burning, or breaching: Lindsay, J. B. (2016), The practice of DEM stream burning revisited, *Earth Surface Processes and Landforms* 41(5), 658-668.
+- Distance transform: Borgefors, G. (1986), Distance transformations in digital images, *Computer Vision, Graphics, and Image Processing* 34(3), 344-371.
+- Priority-Flood and the climate rules: [realistic-land.md](realistic-land.md).

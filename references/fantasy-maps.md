@@ -95,7 +95,7 @@ Mappa mundi colour varies, but water is blue or green and the Red Sea red (HW ch
 
 Notes:
 - The Universal VTT format (`.dd2vtt`, `.uvtt`) is the de-facto interchange for battle maps: JSON with `resolution` (map size, pixels per grid), `line_of_sight` wall polylines, `portals` (doors), `lights`, and a base64 `image` [S11]; keys `resolution` (with `map_origin`, `map_size`, `pixels_per_grid`), `line_of_sight`, `portals` (`position`, `bounds`, `rotation`, `closed`), `lights` (`position`, `range`, `intensity`, `color`) and `image` confirmed in the importer source (https://github.com/moo-man/FVTT-DD-Import/blob/master/ddimport.js). `.dd2vtt`, `.df2vtt` and `.uvtt` are the same format (https://dungeondraft-encyclopaedia.gitbook.io/guide/final-steps/exporting-your-map/universal-vtt). mapwright could export it for dungeon/battle scale.
-- Azgaar `.map` is the only richly structured open world format among these; importing it would let mapwright restyle FMG worlds without generating terrain itself [S12].
+- Azgaar `.map` is the only richly structured open world format among these; `import` reads it since 1.6.0, so FMG worlds can be restyled and measured here ([importing-maps.md](importing-maps.md)) [S12].
 - None of these tools' asset packs can be shipped inside mapwright. Generated output (FMG, Watabou) can be used as input by a user, not bundled.
 
 ## 5. Procedural symbol drawing in code
@@ -204,7 +204,7 @@ Bundle the OFL.txt with each font and keep its original name, or only ship the f
 
 - Default to procedurally drawn symbols (mountain, forest clump, ripple coast, hatching) so the plugin carries no third-party art; offer game-icons.net as an optional pack with an auto-generated CREDITS file.
 - Ship IM Fell and one or two other OFL fonts with their licence files.
-- Import Azgaar `.map`/GeoJSON and Watabou JSON as inputs; export SVG, PNG and Universal VTT.
+- Azgaar `.map`, GeoJSON, pictures and heightmaps import since 1.6.0 ([importing-maps.md](importing-maps.md)); Watabou JSON does not yet. Export SVG, PNG and Universal VTT.
 - Run the Section 6 rules as a lint on any input or generated map before rendering.
 
 ## Open questions

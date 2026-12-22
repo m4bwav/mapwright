@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-1 · 2026-12-21 · 1.6.0: import a map made elsewhere
+- because: the world commands only ran on worlds mapwright grew itself, so someone with a finished map could not check, restyle, zoom or measure it (wishlist W1).
+- files: scripts/mpw_import.py, scripts/mpw.py, scripts/mpw_gen.py, scripts/mpw_human.py, scripts/mpw_read.py, scripts/mpw_render.py, tests/test_import.py, references/importing-maps.md, references/fantasy-maps.md, references/cli-read-write.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+New `import`: a picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` becomes a `world` recipe plus import.json, from which `check` rebuilds it byte for byte. Drawn rivers and lakes are fitted to the heights; names and settlements are kept. The recipe records each layer as imported, computed or filled in. Land may touch the map edge and a map need not be square. `skeleton_lines` no longer splits a slanting line at every stair corner (`trace --mode lines` gets longer, fewer lines). The continentality bar leaves out land with no sea upwind on the map, where the climate model assumes one beyond the edge; generated worlds are ringed by sea and score as before. Generated worlds are byte-identical to 1.5.0.
+
 ### C-20261218-planetphys · 2026-12-18 · physical rules for whole-planet relief
 because: terrain harvest 2026-12-18 (100 sources plus Hesiod) built procwright planet.py; mapwright's planet section lacked the gravity, atmosphere and tectonic rules. files: references/scifi-maps.md. Added six rules to section 7 and a pointer to procwright planet.py for full heightmaps.
 

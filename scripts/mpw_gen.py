@@ -14,6 +14,7 @@ GeoJSON and the world file use a local metre CRS with y north (see recipe.json).
 import base64
 import hashlib
 import heapq
+import html
 import json
 import math
 import os
@@ -90,12 +91,15 @@ def fbm(seed, x, y, f, octaves=4):
 
 
 # ------------------------------------------------------------------ mesh
-def build_mesh(seed, x0, y0, x1, y1, sp, jit=0.4):
-    """World-keyed jittered grid; same world point + spacing -> same mesh point."""
+def build_mesh(seed, x0, y0, x1, y1, sp, jit=0.4, shape=None):
+    """World-keyed jittered grid; same world point + spacing -> same mesh point.
+    shape=(nx, ny): that many points, with the outer ones pinned to the rectangle (imported maps)."""
     gx0 = math.ceil(x0 / sp)
     gy0 = math.ceil(y0 / sp)
     nx = max(2, int(math.floor(x1 / sp)) - gx0 + 1)
     ny = max(2, int(math.floor(y1 / sp)) - gy0 + 1)
+    if shape:
+        nx, ny = shape
     lvl = int(round(math.log2(WORLD / sp) * 64))
     X = []
     Y = []
@@ -105,6 +109,9 @@ def build_mesh(seed, x0, y0, x1, y1, sp, jit=0.4):
             gj = gy0 + j
             X.append((gi + (u01(seed, 1, lvl, gi, gj) - 0.5) * 2 * jit) * sp)
             Y.append((gj + (u01(seed, 2, lvl, gi, gj) - 0.5) * 2 * jit) * sp)
+            if shape:
+                X[-1] = x0 if i == 0 else x1 if i == nx - 1 else X[-1]
+                Y[-1] = y0 if j == 0 else y1 if j == ny - 1 else Y[-1]
     nb = [[] for _ in range(nx * ny)]
     tris = []
 
@@ -321,20 +328,24 @@ def erode(H, upl, M, steps, kdt=0.0045, udt=0.004):
     return H
 
 
-def hydrology(H, nb, thr, inflow=None, outlets=()):
+def hydrology(H, nb, thr, inflow=None, outlets=(), forced=None, open_edge=False):
     """Final water routing: filled heights, receivers, accumulation, lakes, rivers.
 
     outlets: window-edge cells that drain out of the map; used only when the map
-    holds no sea, so water has somewhere to go (L-009)."""
+    holds no sea, so water has somewhere to go (L-009). open_edge: use them even with a sea.
+    forced: cell -> next cell along a drawn river, already strictly downhill (imported maps)."""
     n = len(H)
     ocean = [h < 0 for h in H]
-    outlets = set(outlets) if not any(ocean) else set()
+    outlets = set(outlets) if open_edge or not any(ocean) else set()
     F, parent = priority_flood(H, nb, ocean, outlets=outlets)
     raised = [(not ocean[c]) and F[c] > H[c] + 1e-12 for c in range(n)]
     rcv = receivers(F, nb, ocean, outlets)
     for c in range(n):
         if raised[c]:
             rcv[c] = parent[c]   # inside a filled flat, follow the flood tree to the spill
+    for c, t in (forced or {}).items():
+        if t >= 0 and not raised[c] and F[t] < F[c]:
+            rcv[c] = t
     # lakes: connected raised components deeper than LAKE_MIN somewhere
     lake = [-1] * n
     lakes = []
@@ -976,7 +987,8 @@ def harbour_ports(mesh, nb, sea, sets):
     cand.sort()
     return set(i for _, i in cand[:port_cap(len(sets))])
 
-def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=(), parent_ctx=None, trange=None):
+def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=(), parent_ctx=None, trange=None,
+                 places=None, given=None):
     import mpw_human
     os.makedirs(out, exist_ok=True)
     X, Y, tris = M["X"], M["Y"], M["tris"]
@@ -997,7 +1009,7 @@ def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=()
     if parent_ctx:
         hum = mpw_human.human_child(mesh, thr, parent_ctx, window)
     else:
-        hum = mpw_human.human_world(mesh, thr)
+        hum = mpw_human.human_world(mesh, thr, places, given)
     # ports only on open coast (row 21): a settlement touching a lake or enclosed sea is never a port
     popen = None
     if parent_ctx and parent_ctx.get("open_sea"):
@@ -1101,9 +1113,11 @@ def write_svg(path, recipe, X, Y, H, tris, hyd, rl, rings, window, rgb, human=()
                      % (sx, sy, r))
             o.append('<text x="%.1f" y="%.1f" font-family="Georgia,serif" font-size="%d" fill="#222" '
                      'stroke="#fff" stroke-width="2.5" paint-order="stroke">%s</text>'
-                     % (sx + r + 2, sy + fs * 0.35, fs, pr["name"]))
+                     % (sx + r + 2, sy + fs * 0.35, fs, html.escape(pr["name"])))
     o.append('<text x="20" y="34" font-family="Georgia,serif" font-size="22" fill="#222" stroke="#fff" '
-             'stroke-width="3" paint-order="stroke">%s seed %d</text>' % (recipe["kind"], recipe["seed"]))
+             'stroke-width="3" paint-order="stroke">%s seed %d</text>' % (recipe["kind"], recipe["seed"]) if not recipe.get("title") else
+             '<text x="20" y="34" font-family="Georgia,serif" font-size="22" fill="#222" stroke="#fff" '
+             'stroke-width="3" paint-order="stroke">%s</text>' % html.escape(recipe["title"]))
     o.append("</svg>")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(o) + "\n")
@@ -1204,7 +1218,7 @@ class Grid:
         return found[:k]
 
 
-def pick_window(pm, frac=0.25):
+def pick_window(pm, frac=0.25, extent=None):
     """Quarter-width tile of the parent with the most coast (prototype rule)."""
     X, Y, h, nx = pm["x"], pm["y"], pm["h"], pm["nx"]
     best = None
@@ -1213,6 +1227,8 @@ def pick_window(pm, frac=0.25):
     for wy in range(k):
         for wx in range(k):
             ax, ay = wx * size, wy * size
+            if extent and (ax + size > extent[2] + 1e-6 or ay + size > extent[3] + 1e-6):
+                continue
             cnt = 0
             for c in range(len(X)):
                 if ax <= X[c] < ax + size and ay <= Y[c] < ay + size:
@@ -1221,6 +1237,8 @@ def pick_window(pm, frac=0.25):
                         cnt += 1
             if best is None or cnt > best[0]:
                 best = (cnt, ax, ay)
+    if best is None:         # a strip narrower than one tile
+        raise ValueError("the map is too narrow for the default window; give --window x0,y0,x1,y1")
     _, ax, ay = best
     return (ax, ay, ax + size, ay + size)
 
@@ -1335,10 +1353,14 @@ def gen_region(parent, window, cells, out, detail=0.03, raster_px=512, version="
         place = dict(world_seed=int(seed), chunk=[col, row], chunk_km=km)
         seed = place_seed(seed, "region", ident)
     if window is None:
-        window = pick_window(pm)
+        window = pick_window(pm, extent=prec_["extent"])
     x0, y0, x1, y1 = window
     if not (0 <= x0 < x1 <= WORLD and 0 <= y0 < y1 <= WORLD):
         raise ValueError("window must lie inside 0..%g" % WORLD)
+    ex0, ey0, ex1, ey1 = prec_["extent"]
+    if x0 < ex0 - 1e-6 or y0 < ey0 - 1e-6 or x1 > ex1 + 1e-6 or y1 > ey1 + 1e-6:
+        raise ValueError("window %g,%g,%g,%g leaves the parent map, which covers %g,%g,%g,%g"
+                         % (x0, y0, x1, y1, ex0, ey0, ex1, ey1))
     psp = pm["sp"]
     sp = math.sqrt((x1 - x0) * (y1 - y0) / cells)
     if sp >= psp:
@@ -1643,7 +1665,10 @@ def open_sea_dir(d):
 def regenerate(d, tmp):
     rc = load(d, "recipe.json")
     p = rc["params"]
-    if rc["kind"] == "world":
+    if rc.get("import"):
+        import mpw_import
+        mpw_import.rebuild(d, tmp)
+    elif rc["kind"] == "world":
         gen_world(rc["seed"], p["cells"], tmp, p["plates"], p["erosion_steps"], p["lat_top"], p["lat_bottom"],
                   p["raster_px"], rc["tool_version"], language=rc.get("language"), climate_opts=p.get("climate"))
     else:
@@ -1910,7 +1935,7 @@ def climate_bars(rc, m):
         lat = lat_of(Y[c], lt, lb)
         dup = dw[c] if wind_dir(lat, *_cells(rc)) > 0 else de[c]   # the windward coast is the marine one
         b = int(abs(lat) // 5)
-        if dmin >= 1500 and dmin < 1e9:
+        if dmin >= 1500 and dup < 1e9:     # no sea upwind on the map: the model assumed one beyond the edge
             bands.setdefault(b, ([], []))[0].append(tr[c])
         elif dup <= 1.5 * m["sp"] * kmu:
             bands.setdefault(b, ([], []))[1].append(tr[c])

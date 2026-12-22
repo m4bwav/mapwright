@@ -4,7 +4,7 @@ This wishlist records what people requested in one r/mapmaking thread. Source: [
 
 The thread's point: map generators are plentiful. What people lack is help with a map they already have: bring it in, change it, and work out what follows from it.
 
-Nothing here is built or scheduled. This file records what was asked and how far mapwright is from it. "Today" was checked against the commands and references at 1.5.0.
+This file records what was asked and how far mapwright is from it. "Today" was checked against the commands and references at 1.5.0, and is updated as rows ship.
 
 11 requests in 5 groups. Status is one of: no, partly, or generated maps only (mapwright does it, but only on a world it grew itself).
 
@@ -12,7 +12,7 @@ Nothing here is built or scheduled. This file records what was asked and how far
 
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
-| W1 | Import a map made somewhere else, with as much of its information as possible. The named pain: tools that only analyse maps they generated themselves | Partly. `read` reports size, colour classes and text and fits a georeference from control points. `trace` turns a colour class or one colour into GeoJSON polygons or lines. `inspect` reads vector files and 16-bit heightmap PNGs with a world file | None of that becomes a recipe folder. So `check`, `render`, `gen region`, `gen tectonic`, `gen realms`, `path` and `travel` cannot run on an imported map. [fantasy-maps.md](../../references/fantasy-maps.md) section 9 already lists Azgaar `.map`, GeoJSON and Watabou JSON as inputs to accept; no reader exists yet |
+| W1 | Import a map made somewhere else, with as much of its information as possible. The named pain: tools that only analyse maps they generated themselves | Shipped in 1.6.0 for pictures, greyscale heightmaps, GeoJSON and Azgaar `.map`: `import` writes a world recipe folder and every world command runs on it ([importing-maps.md](../../references/importing-maps.md)). It keeps the coast, heights, rivers, lakes, settlements and names the source holds, and says what it filled in | Watabou JSON (cities and dungeons) has no reader yet. Borders, cultures, lettering on a picture and mountain symbols are not read. Newer Azgaar saves need their rivers exported beside them |
 | W2 | Edit an imported map and keep what it holds | No. A recipe grows from a seed. `names` can rename a world, and `lint` reads a hand-edited room plan or `sandbox.json` | No command moves a coast, raises a range or reroutes a river and then reruns the steps that depend on it (rivers, climate, settlements) |
 
 ## Analysis layers on an existing map

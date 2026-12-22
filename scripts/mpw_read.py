@@ -477,6 +477,14 @@ def skeleton_lines(skel, eps=1.0, min_len=5.0):
     """Polylines through pixel centres of a one-pixel skeleton, split at junctions and ends."""
     h, w = len(skel), len(skel[0])
     on = {(x, y) for y in range(h) for x in range(w) if skel[y][x]}
+    # a stair corner (two square neighbours that touch each other, nothing behind it) is not a junction: drop it,
+    # or a slanting line falls apart into pieces a pixel or two long
+    for x, y in sorted(on):
+        for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            if (x + dx, y) in on and (x, y + dy) in on and not any(
+                    q in on for q in ((x - dx, y), (x, y - dy), (x - dx, y - dy))):
+                on.discard((x, y))
+                break
 
     def nbrs(p):
         return [(p[0] + dx, p[1] + dy) for dx, dy in N8 if (p[0] + dx, p[1] + dy) in on]

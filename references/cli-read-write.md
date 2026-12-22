@@ -15,6 +15,10 @@ Reading a map picture (a scan, a screenshot, a fantasy map image): [references/r
 - `MPW read <image> --prompt` prints a checklist for your own vision (schema, "not sure" rules, a box for every item). Fill it, save it, then `MPW read <image> --answers a.json [--gcp ...]`: boxes outside the picture or missing are dropped, legend colours are checked against the swatch pixels, a scale bar is checked against the GCP fit (10 percent). Report only what comes back ok or unchecked, and say which.
 - `MPW trace <image> [--class water | --colour #rrggbb --tol 40] [--mode polygons|lines] [--epsilon 1] [-o out.geojson]`: masks by colour, then polygons with holes (pixel-edge contours) or centre lines (thinning), simplified by Douglas-Peucker. Coordinates in pixels, or georeferenced with `--gcp` or `--world auto`. Labels and legend boxes over the sea show as holes; `--fill-holes N` fills holes under N px but also fills islands that small.
 
+## Import: a map made elsewhere as a world folder
+
+`MPW import <file> [<file> ...] --out DIR`: see [importing-maps.md](importing-maps.md).
+
 ## Write: convert, measure, project
 
 - `MPW convert <in> <out>` between GeoJSON, GPX and KML; reads shapefiles and KMZ. GPX holds points and lines only, so polygons are skipped with a count. Shapefile outer rings are clockwise and GeoJSON's counter-clockwise; the converter reverses them.
