@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.35.0"
+VERSION = "1.36.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1824,6 +1824,9 @@ def cmd_import(a):
         peaks = [tuple(float(v) for v in b.split(",")) for b in a.mountain_box or ()]
         if any(len(b) != 4 for b in peaks):
             raise ValueError("--mountain-box wants x0,y0,x1,y1 in pixels")
+        seas = [tuple(float(v) for v in b.split(",")) for b in a.sea_at or ()]
+        if any(len(b) != 2 for b in seas):
+            raise ValueError("--sea-at wants x,y in pixels")
         import mpw_watabou
         kind, doc = mpw_watabou.read(a.inputs[0])
         if kind:
@@ -1836,7 +1839,7 @@ def cmd_import(a):
             raster_px=a.raster, version=VERSION, title=a.title, plates=a.plates, max_places=a.max_places, km=a.km,
             sea_value=a.sea_value, high_m=a.high_m, sea_colour=a.sea_colour, land_colour=a.land_colour, tol=a.tol,
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
-            polygons=a.polygons, ignore=boxes,
+            polygons=a.polygons, ignore=boxes, outline=a.outline, sea_at=seas, gap=a.gap,
             mountain_colour=a.mountain_colour, mountain_box=peaks,
             find_mountains=not a.no_find_mountains, border_colour=a.border_colour,
             height_colours=a.height_colours, height_bands=a.height_bands, shaded_relief=a.shaded_relief, biome_colours=a.biome_colours)
@@ -2978,6 +2981,11 @@ def build_parser():
     s.add_argument("--high-m", type=float, help="heightmap: metres above the sea of the highest value, or of the highest ground with --shaded-relief (default 3000)")
     s.add_argument("--sea-colour", help="picture: #rrggbb of the sea (default: any blue)")
     s.add_argument("--land-colour", help="picture: #rrggbb of the land; everything else is water")
+    s.add_argument("--outline", action="store_true",
+                   help="picture: the coast is a drawn line, and sea and land have the same colour, as in ink on paper")
+    s.add_argument("--sea-at", action="append", metavar="X,Y",
+                   help="with --outline: a pixel in the sea or a lake; name every one (default: what touches the picture's edge)")
+    s.add_argument("--gap", type=float, metavar="PX", help="with --outline: close gaps in the coast line up to this wide (default: found)")
     s.add_argument("--tol", type=float, default=40.0, help="RGB distance for the two colours")
     s.add_argument("--river-px", type=float, default=3.0, help="picture: water up to twice this wide is a river")
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")

@@ -6,6 +6,14 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-23 · 2026-12-22 · 1.36.0: `import --outline` reads maps drawn in lines
+- because: an ink map on paper has the same colour at sea and on land, and `import` finds the sea by its colour, so such a map was refused or came in wrong (a gap in wishlist W1).
+- files: scripts/mpw_outline.py (new), scripts/mpw_import.py, scripts/mpw.py, scripts/mpw_marks.py, scripts/data/marks.html, tests/test_outline.py (new), tests/test_marks.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `--outline` takes as sea what can be reached from the edge of the picture without crossing a line. Gaps in the coast are closed; how wide they are is found from the picture, and `--gap PX` sets it.
+- `--sea-at X,Y`, repeatable, names the seas and lakes when the land runs off the picture or a lake should count.
+- The marking page (`serve PICTURE --out NEW`) has a tick box for such maps and a Water tool.
+- Lakes that are not named are land, and rivers drawn as lines are not read. The output says so.
+
 ### C-20261222-22 · 2026-12-22 · 1.35.0: Azgaar maps keep their rivers, realms and biomes
 - because: newer saves of Azgaar's Fantasy Map Generator hold no drawn rivers or states, so an import lost them unless both were exported by hand, and its JSON export could not be read (gaps in wishlist W1).
 - files: scripts/mpw_azgaar.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_azgaar.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

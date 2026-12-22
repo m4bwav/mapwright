@@ -244,7 +244,15 @@ def read_picture(path, opts):
     img = R.load_image(path)
     w0, h0 = img.w, img.h
     k = max(1, int(math.ceil(max(w0, h0) / float(MAX_PX))))
-    if k > 1:
+    outline = opts.get("outline")
+    if outline and (opts.get("sea_colour") or opts.get("land_colour")):
+        raise ValueError("--outline finds the sea by the coast line; leave out --sea-colour and --land-colour")
+    if not outline and (opts.get("sea_at") or opts.get("gap") is not None):
+        raise ValueError("--sea-at and --gap go with --outline")
+    if k > 1 and outline:
+        import mpw_outline
+        img = mpw_outline.thinned(img, k)
+    elif k > 1:
         rows = []
         for y in range(k // 2, h0, k):
             r = img.rows[y]
@@ -258,7 +266,9 @@ def read_picture(path, opts):
     if k > 1:
         L.notes.append("picture read at every %dth pixel; thin rivers may be lost" % k)
     tol = opts.get("tol", 40.0)
-    if opts.get("land_colour"):
+    if outline:
+        water = [bytearray(w) for _ in range(h)]
+    elif opts.get("land_colour"):
         land = R.make_mask(img, colour=R.parse_hex(opts["land_colour"]), tol=tol)
         water = [bytearray(1 - v for v in r) for r in land]
     elif opts.get("sea_colour"):
@@ -268,12 +278,12 @@ def read_picture(path, opts):
     else:
         water = R.make_mask(img, cls="water")
     share = sum(map(sum, water)) / float(w * h)
-    if not 0.0 < share < 1.0:
+    if not outline and not 0.0 < share < 1.0:
         raise ValueError("%s: no %s found by colour; name the sea with --sea-colour #rrggbb or the land with "
-                         "--land-colour" % (os.path.basename(path), "water" if share == 0 else "land"))
-    ink = R.make_mask(img, cls="ink")
+                         "--land-colour, or say --outline when the coast is a drawn line" % (os.path.basename(path), "water" if share == 0 else "land"))
+    ink = [bytearray(w) for _ in range(h)] if outline else R.make_mask(img, cls="ink")
     light = R.make_mask(img, cls="light")
-    if any(map(any, light)) and any(map(any, ink)):
+    if not outline and any(map(any, light)) and any(map(any, ink)):
         for _ in range(2):          # the second time from the letters with their rims, which closes the gaps between them
             _rims(light, ink, w, h)
     left, top, right, bottom = _frame(img)
@@ -290,6 +300,21 @@ def read_picture(path, opts):
         for y in range(int(y0 // k), min(h, int(math.ceil(y1 / float(k))))):
             for x in range(int(x0 // k), min(w, int(math.ceil(x1 / float(k))))):
                 ink[y][x] = 1
+    if outline:
+        import mpw_outline
+        for x, y in opts.get("sea_at") or ():
+            if not (0 <= x < w0 and 0 <= y < h0):
+                raise ValueError("--sea-at %g,%g lies outside the %d x %d picture" % (x, y, w0, h0))
+        gap = opts.get("gap")
+        if gap is not None and not 0 <= gap <= max(w0, h0) / 10.0:
+            raise ValueError("--gap wants 0 to %d pixels" % (max(w0, h0) // 10))
+        try:
+            water, ink, gap = mpw_outline.read(img, ink, [(x / k, y / k) for x, y in opts.get("sea_at") or ()],
+                                               None if gap is None else gap / float(k))
+        except ValueError as e:
+            raise ValueError("%s: %s" % (os.path.basename(path), e))
+        L.notes.append("land and sea told apart by the coast line, with gaps in it up to %.0f pixels closed (--gap); a lake "
+                       "is land unless --sea-at points into it, and rivers drawn as lines are not read" % (gap * k))
     _vote_ink(water, ink, w, h)
     marks = [bytearray(w) for _ in range(h)]
     if opts.get("mountain_colour"):
@@ -313,7 +338,7 @@ def read_picture(path, opts):
     thin = [bytearray(1 if water[y][x] and near[y][x] > r + 1.5 else 0 for x in range(w)) for y in range(h)]
     keep = [bytearray(w) for _ in range(h)]
     rivers = 0
-    for comp in blobs(thin, w, h):
+    for comp in () if outline else blobs(thin, w, h):        # between two drawn lines it is a strait
         xs, ys = [p[0] for p in comp], [p[1] for p in comp]
         if max(max(xs) - min(xs), max(ys) - min(ys)) >= 4 * r:
             rivers += 1
@@ -326,15 +351,16 @@ def read_picture(path, opts):
                     for ln in R.skeleton_lines(R.thin(keep), 1.0, 2 * r)]
     # specks: letters over the sea, dots and halos on land
     least = opts.get("min_px") or max(12, int(w * h * 0.00005))
+    isle = opts.get("min_px") or (max(12, int(w * h * mpw_outline.LETTER)) if outline else least)
     dropped = 0
     for value in (0, 1):
         for comp in blobs(water, w, h, value, diagonal=False):
-            if len(comp) < least:
+            if len(comp) < (least if value else isle):
                 dropped += 1
                 for x, y in comp:
                     water[y][x] = 1 - value
     if dropped:
-        L.notes.append("%d specks under %d pixels dropped (--min-px)" % (dropped, least))
+        L.notes.append("%d specks under %d pixels dropped (--min-px)" % (dropped, max(least, isle)))
     L.water = water
     if opts.get("border_colour"):
         import mpw_regions

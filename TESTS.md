@@ -8,6 +8,14 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-24 · 2026-12-22 · unittest (tests/), one process per file, and line maps of six worlds · Windows · 691 passed, 2 skipped
+- Pictures: worlds of seeds 1, 5, 9, 14, 20 and 23 in the fantasy and the ink-and-parchment style, 1000 pixels wide, with legend, title, compass and scale bar boxed. Truth is the mesh of each world. Lakes count as land.
+- Land and sea agree on 97.3 to 99.3 percent of cells in the fantasy style and 98.2 to 99.7 percent in ink. Most of what is wrong is sea read as land, where a name lies across the coast.
+- Coast cut at 25 places (ink style, seeds 1, 5, 20, 23): 97.8 to 98.6 percent with gaps of 4 pixels, 96.8 to 98.3 percent with gaps of 8. Noise of 12 grey levels: 98.4 to 98.8 percent.
+- Rule for the gap: the land area leaps while a coast leaks and then holds. Asking for one step that holds failed on one case of 16 (15.2 percent wrong, seed 20, gaps of 8); two steps running passed all. Judging by the widest gap instead failed on one of 12, where two islands grew together.
+- Islets: the insides of letters at sea measure up to 160 pixels, one 228. Of 46 real islands under 3000 pixels, 15 are under 170 and are lost. The limit for islands on a line map is 170 pixels at that size; `--min-px` moves it.
+- The marking page was used in a browser on one of the pictures: two boxes, one click in the sea, import. No console errors.
+
 ### T-20261222-23 · 2026-12-22 · unittest (tests/), one process per file, and five real Azgaar maps · Windows · 685 passed, 2 skipped
 - Files: the four test saves of the generator's own repository (1.112.1, 1.139.4, 1.143.1, 1.154.0; MIT) and a full JSON export made in the browser with 1.163.2, seed 123456789. They are not kept in this repository.
 - Packed cells worked out from the grid: the number is right on all four maps that could be counted (7,462, 6,565, 7,227 and 4,343). Against the places in the JSON export 98.3 percent are exact and 99.8 percent lie within one cell; the furthest is 1.34 cells off. The rest are extra coast points of one grid cell in another order, which the save does not give.
