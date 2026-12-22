@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.15.0"
+VERSION = "1.16.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2443,7 +2443,7 @@ def _render_picture(a, r):
         if a.ink:
             _read().parse_hex(a.ink)
         svg, info = mpw_texture.draw(a.dir, {k: getattr(a, k) for k in TEXTURE}, seed=a.seed, size=a.symbol_size,
-                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol,
+                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol, avoid=a.avoid or (),
                                      over=hexed[1] if hexed else ())
         r.write_out(svg, a.out, clear=a.layer)
     except (ValueError, RuntimeError, OSError) as e:
@@ -3250,6 +3250,8 @@ def build_parser():
     s.add_argument("--symbol-size", type=float, default=1.0, help="picture: symbol size, 0.3 to 5 (default 1)")
     s.add_argument("--ink", help="picture: #rrggbb of the pen (default dark brown)")
     s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1", help="picture: pixel box to keep free of symbols")
+    s.add_argument("--avoid", action="append", metavar="#RRGGBB", help="picture: colour of roads or borders to keep free of "
+                                                                       "symbols (ink and water always are)")
     s.add_argument("--cover", action="store_true", help="picture: draw over lettering, lines and water too")
     s.add_argument("--tol", type=float, default=40.0, help="picture: RGB distance for a colour")
     s.add_argument("--seed", type=int, default=1, help="picture: another arrangement of the symbols")

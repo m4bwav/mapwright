@@ -8,11 +8,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import mpw  # noqa: E402
+import mpw_import as I  # noqa: E402
 import mpw_project as J  # noqa: E402
 import mpw_read as R  # noqa: E402
 
@@ -180,11 +182,36 @@ class Pictures(unittest.TestCase):
                            ((self.pic, "-o", self.out("x.jpg"), "--from", "equirectangular", "--to", "eqdc"), "PNG"),
                            ((self.pic, "-o", out, "--back"), "--back needs"),
                            ((self.pic, "-o", out, "--from", "eqdc", "--bounds=0,0,9,9", "--to", "laea"), "--gcp"),
-                           ((os.path.join(HERE, "fixtures", "heights.png"), "-o", out, "--from", "equirectangular", "--to", "eqdc"), "16-bit")):
+                           ((self.pic, "-o", out, "--from", "nowhere", "--to", "eqdc"), "nowhere")):
             r = cli("project", *args)
             self.assertNotEqual(r.returncode, 0, args)
             self.assertIn(word, r.stderr + r.stdout)
         self.assertFalse(os.path.exists(out))
+
+    def test_heights_keep_sixteen_bits(self):
+        src = os.path.join(HERE, "fixtures", "heights.png")
+        first = I.read_grey(src)
+        turned = {}
+        for numpy_off in ("", "1"):
+            with mock.patch.dict(os.environ, {"MAPWRIGHT_NO_NUMPY": numpy_off}):
+                for sample in ("nearest", "smooth"):
+                    out, back = self.out("h.png"), self.out("hb.png")
+                    r = J.run(src, out, "equirectangular", "eqdc", bounds=(-10, 30, 40, 65), sample=sample)
+                    self.assertTrue(r["heights"])
+                    turned[numpy_off, sample] = J.read_any(out)
+                    self.assertEqual(turned[numpy_off, sample][3], True)
+                    J.run(out, back, back=True, sample=sample)
+                    again = I.read_grey(back)
+                    self.assertEqual(again[0], 16)
+                    if sample == "nearest":
+                        self.assertEqual(again[1], first[1])
+                    else:
+                        span = max(map(max, first[1])) - min(map(min, first[1]))
+                        self.assertLess(r["round_trip"]["mean"], 0.01 * span)
+        for sample in ("nearest", "smooth"):            # numpy changes the speed, not the heights
+            a, b = turned["", sample], turned["1", sample]
+            self.assertLessEqual(max(abs(256 * (p[i] - q[i]) + p[i + 1] - q[i + 1]) for p, q in zip(a[2], b[2])
+                                     for i in range(0, 4 * a[0], 4)), 1)
 
     def test_command(self):
         r = cli("project", self.pic, "--from", "equirectangular", "--bounds=-10,35,40,70", "--to", CONIC, "-o", self.out("b.png"))

@@ -88,9 +88,9 @@ def _sheet(path, w0, h0, layer, lines):
     return "\n".join(o + lines + ["</svg>"]) + "\n"
 
 
-def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0, over=()):
+def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0, over=(), avoid=()):
     """SVG of the picture at `path` with symbols in the areas of `sources` (kind -> list). over: SVG lines laid on top, such as
-    a hex grid, on a sheet 1000 wide. Returns (svg, info)."""
+    a hex grid, on a sheet 1000 wide. avoid: colours of roads or borders that symbols keep clear of. Returns (svg, info)."""
     if not any(sources.values()) and not over:
         raise ValueError("say where symbols go: --mountains, --hills or --forest with a colour, a box or a GeoJSON file")
     if not 0.3 <= size <= 5:
@@ -127,6 +127,10 @@ def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cove
     # what a symbol must not cover, as a summed table
     shut = [[0] * (w + 1) for _ in range(h + 1)]
     boxes = [tuple(v / float(k) for v in b) for b in ignore]
+    lines = [R.make_mask(img, colour=R.parse_hex(c), tol=tol) for c in avoid]
+    for c, m in zip(avoid, lines):
+        if not any(map(any, m)):
+            raise ValueError("nothing of colour %s in the picture to avoid (--tol widens the match)" % c)
     known, any_ink = {}, not cover
     for y in range(h):
         r, run = img.rows[y], 0
@@ -135,7 +139,7 @@ def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cove
             v = known.get(c)
             if v is None:
                 v = known[c] = 1 if any_ink and R.classify(*c) in ("ink", "water") else 0
-            if not v and any(p <= x < q and s <= y < t for p, s, q, t in boxes):
+            if not v and (any(m[y][x] for m in lines) or any(p <= x < q and s <= y < t for p, s, q, t in boxes)):
                 v = 1
             run += v
             shut[y + 1][x + 1] = shut[y][x + 1] + run

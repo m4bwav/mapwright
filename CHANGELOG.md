@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-2 · 2026-12-22 · 1.16.0: heightmaps in another projection; symbols keep clear of coloured roads
+- because: `project` refused 16-bit heightmaps, and symbols drawn over a picture covered roads in any colour but ink or blue (gaps left in wishlist W9 and W8).
+- files: scripts/mpw_project.py, scripts/mpw_texture.py, scripts/mpw.py, tests/test_project_files.py, tests/test_texture.py, references/cli-read-write.md, references/cli-render.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`project` moves a 16-bit grey PNG and writes 16 bits, with the error in height steps. `render PICTURE --avoid "#8a5a3a"` keeps areas of a colour free of symbols. Runs without the option and with 8-bit pictures give the same bytes as before.
+
 ### C-20261222-1 · 2026-12-22 · 1.15.0: edit a world and keep the rest
 - because: one coast, range or river could not be changed without making the whole map again, with new towns and names (wishlist W2).
 - files: scripts/mpw_edit.py, scripts/mpw_gen.py, scripts/mpw_import.py, scripts/mpw_human.py, scripts/mpw.py, tests/test_edit.py, references/editing-worlds.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

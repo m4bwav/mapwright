@@ -12,6 +12,10 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-2 · 2026-12-22 · unittest (tests/), one process per file · Windows · 632 passed, 2 skipped
+- A 16-bit heightmap of 512 by 512 (metres), equirectangular to conic and back: `nearest` 0 of 262,144 heights changed, read from the written files; `smooth` mean 0.45 m, 232 m at most. With and without numpy the heights differ by 1 step at most.
+- `--avoid` on a road 6 pixels wide through a mountain area: more than 10 peaks stood on it before, 0 after.
+
 ### T-20261222-1 · 2026-12-22 · unittest (tests/), one process per file · Windows · 631 passed, 2 skipped
 - An empty list of edits: every file but the recipe byte for byte the same, for 2 generated worlds and 4 imports. Water computed again from the same ground: 0 of 5,041 to 16,129 cells differ.
 - 139 random edits over 17 worlds (12 generated, 5 imported), 7 to 9 in a row on each: raise and lower 300 to 2,500 m, land, sea, coasts moved by 10 to 40 units, rivers led to a random point. 0 failed bars in `check`, the new one included. Undoing them all gave every first file back, byte for byte, in 17 of 17. River lines that ended higher than they began were refused.
