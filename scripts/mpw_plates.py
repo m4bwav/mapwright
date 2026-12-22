@@ -208,7 +208,7 @@ def watershed(ev, nx, ny):
     return lab, k
 
 
-def merge(lab, k, ev, nx, ny, want):
+def merge(lab, k, ev, nx, ny, want, least=TINY):
     """Join plates across their weakest boundary until each pays its way (or `want` plates are left).
 
     A boundary is worth the average evidence along it, so a range with a long bare tail is dropped before a short one."""
@@ -228,7 +228,7 @@ def merge(lab, k, ev, nx, ny, want):
             mean[e] = sum(edge[e]) / len(edge[e])
         return mean[e]
     while alive > 2 and edge:
-        tiny = [p for p in range(k) if boss[p] == p and size[p] < TINY * n]
+        tiny = [p for p in range(k) if boss[p] == p and size[p] < least * n]
         if tiny:
             p = min(tiny, key=lambda t: (size[t], t))
             key = min((e for e in edge if p in e), key=lambda e: (worth(e), e))
@@ -410,12 +410,13 @@ def kinds_of(edges, vel):
     return kind, speeds
 
 
-def fit(m, seed, plates=None):
-    """Fitted plates for a world's mesh: plate per cell, plates, boundaries by type with their edges, volcanoes."""
+def fit(m, seed, plates=None, least=TINY):
+    """Fitted plates for a world's mesh: plate per cell, plates, boundaries by type with their edges, volcanoes.
+    least: share of the map below which a plate joins a neighbour."""
     nx, ny, sp = m["nx"], m["ny"], m["sp"]
     ev, belt, to_sea, to_land = evidence(m, seed)
     lab, k = watershed(ev, nx, ny)
-    lab, k = merge(lab, k, ev, nx, ny, plates)
+    lab, k = merge(lab, k, ev, nx, ny, plates, least)
     lab = whole(smooth(lab, nx, ny), nx, ny)
     count = max(lab) + 1
     edges = edges_of(lab, m)

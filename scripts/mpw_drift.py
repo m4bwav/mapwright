@@ -39,6 +39,7 @@ PLAIN = 0.3             # ... km, the height of a worn plain
 KM_MY = 10.0            # 1 cm a year is 10 km in a million years
 TOP_SPEED = 15.0        # cm a year
 TOWNS = 80              # most towns on a new world or on one from a generated map
+LEAST = 0.06            # share of the map a plate fitted to a drawn map needs; smaller ones would tear holes in the land
 
 
 def depth(age):
@@ -84,7 +85,8 @@ class Run:
         n = nx * ny
         self.who, self.thick, self.age = list(plate), [float(v) for v in thick], [float(v) for v in age]
         self.home, self.root = list(range(n)), list(plate)          # the cell and the plate it started on; -1: made since
-        self.fold, self.arc, self.when, self.pair = [0.0] * n, [0.0] * n, [-1.0] * n, [-1] * n
+        self.fold, self.arc, self.when = [0.0] * n, [0.0] * n, [-1.0] * n
+        self.pair, self.hold = [-1] * n, [0.0] * n                  # the event behind most of what stands in a cell, and by how much
         self.vel = [[u / km, v / km] for u, v in vel]
         self.at, self.off = [[0.0, 0.0] for _ in vel], [(0, 0) for _ in vel]
         self.t = 0.0
@@ -124,6 +126,18 @@ class Run:
         self.events[e]["end"] = round(self.t, 2)
         self.events[e]["cells"] += 1
         return e
+
+    def credit(self, c, e, add):
+        """Event e adds crust to cell c. The cell keeps the event behind most of what stands there now (a running majority, which
+        wears down with the ground)."""
+        if self.pair[c] == e:
+            self.hold[c] += add
+        elif self.hold[c] >= add:
+            self.hold[c] -= add
+        else:
+            self.pair[c], self.hold[c] = e, add - self.hold[c]
+        if add > 0.02:
+            self.when[c] = self.t
 
     def apart(self, p, q):
         """How far plate q has moved against plate p since the start, in cells."""
@@ -191,7 +205,8 @@ class Run:
         old = self.who, self.thick, self.age
         self.who, self.thick, self.age = pick(who, -1), pick(T, 0.0), pick(self.age, 0.0)
         self.home, self.root = pick(self.home, -1), pick(self.root, -1)
-        self.fold, self.arc, self.when, self.pair = pick(self.fold, 0.0), pick(self.arc, 0.0), pick(self.when, -1.0), pick(self.pair, -1)
+        self.fold, self.arc, self.when = pick(self.fold, 0.0), pick(self.arc, 0.0), pick(self.when, -1.0)
+        self.pair, self.hold = pick(self.pair, -1), pick(self.hold, 0.0)
         self.sink(under, old, self.fill(gaps, shift, old))
 
     def fill(self, gaps, shift, old):
@@ -208,10 +223,16 @@ class Run:
                     continue
                 c = min(nx - 1, max(0, a)) + min(ny - 1, max(0, b)) * nx
                 if who[c] == p:                     # the plate goes on beyond the edge of the map
+                    ox, oy = (i - self.off[p][0]) * self.km, (j - self.off[p][1]) * self.km
+                    k = G.vnoise(self.seed + 33, ox / 350.0, oy / 350.0)
+                    hop = nx if 0 <= b < ny else 1
+                    row = [o if 0 <= o < nx * ny and (hop == nx or o // nx == c // nx) and who[o] == p else c for o in (c - hop, c, c + hop)]
+                    c = row[0 if k < 0.4 else 2 if k > 0.6 else 1]          # what comes in wanders to one side, so no coast runs straight in
                     self.who[t], self.age[t] = p, min(OLD, age[c]) if T[c] < LIGHT else OLD
-                    if T[c] >= LIGHT:               # land at the edge runs out over a few hundred km
-                        ox, oy = i - self.off[p][0], j - self.off[p][1]
-                        v = T[c] - self.km * 0.012 * (0.2 + 1.6 * G.vnoise(self.seed + 31, ox * self.km / 300.0, oy * self.km / 300.0))
+                    if T[c] >= LIGHT:               # land at the edge runs out over a few hundred km, high ground sooner
+                        v = [T[o] for o in row if T[o] >= LIGHT]
+                        v = sum(v) / len(v)
+                        v -= self.km * 0.012 * (0.2 + 1.6 * G.vnoise(self.seed + 31, ox / 300.0, oy / 300.0)) * max(1.0, (v - 30.0) / 6.0)
                         if v >= SEA_T - 6.0:
                             self.thick[t] = v
                             self.flow["came"] += v
@@ -301,8 +322,7 @@ class Run:
                 T[c] += add
                 self.fold[c] += add
                 left -= add
-                if add > 0.02:
-                    self.when[c], self.pair[c] = self.t, e
+                self.credit(c, e, add)
             if left <= 1e-9 * vol:
                 break
         T[t] += left                                # no room anywhere: it stays where it is
@@ -340,8 +360,7 @@ class Run:
             T[c] += add
             self.arc[c] += add
             self.flow["arcs"] += add
-            if add > 0.02:
-                self.when[c], self.pair[c] = self.t, e
+            self.credit(c, e, add)
 
     def brake(self, p, q, k):
         """k more cells of continent stacked between two plates: they slow each other down, and join in the end."""
@@ -386,6 +405,7 @@ class Run:
             if v > low:
                 cut = (v - low) * k
                 T[c] = v - cut
+                self.hold[c] *= 1.0 - k
                 worn += cut
         self.flow["worn"] += worn
 
@@ -588,7 +608,7 @@ def from_map(folder, seed=None):
     elif end:
         plate, vel, how, speed = end["plate"], end["velocity"], "as the last run left them", 0.0
     elif given:
-        f = P.fit(m, seed)
+        f = P.fit(m, seed, least=LEAST)
         plate, vel, how = f["plate"], f["velocity"], "fitted to the land"
     else:
         _, _, plate, _, info = G.plate_uplift(rc["seed"], m["x"], m["y"], p["plates"])
@@ -787,23 +807,7 @@ def facts(d):
     by = {}
     for e in dj["events"]:
         by[(e["kind"],) + tuple(e["plates"])] = e
-    apart, met, under = [], [], []
-    for p in range(count):
-        for q in range(p + 1, count):
-            tear, hit, join = (by.get((k, p, q)) for k in ("tear", "collide", "join"))
-            join = join or by.get(("join", q, p))
-            opened, closed = tear["cells"] if tear else 0, hit["cells"] if hit else 0
-            if not (has_land[p] and has_land[q]) or max(opened, closed) < max(4, 0.0005 * n):
-                continue                            # along a crooked boundary the same two plates part here and close there
-            if opened > closed:
-                if tear["moved_km"] >= 2 * s["km"]:
-                    apart.append(dict(plates=[p, q], start=tear["start"], km=tear["moved_km"]))
-            else:
-                met.append(dict(plates=[p, q], start=hit["start"], end=hit["end"], joined=join and join["start"], cells=hit["cells"]))
-    for e in dj["events"]:
-        if e["kind"] == "under" and e["cells"] >= 0.004 * n:
-            under.append(dict(plates=e["plates"], start=e["start"], end=e["end"], mkm2=round(e["cells"] * area, 1)))
-    lands, ranges = [], []
+    lands, ranges, told = [], [], set()             # told: the meetings a range speaks of
     for i, cells in enumerate(mpw_human.components(n, nb, mpw_human.passable(m))[1]):
         votes = {}
         for c in cells:
@@ -815,17 +819,42 @@ def facts(d):
     for i, cells in enumerate(mpw_human.range_components(m, nb)[1]):
         if ("range", i) not in name:
             continue
+        top = max(m["h"][c] for c in cells)
+        cells = [c for c in cells if m["h"][c] >= 0.6 * top]        # what made its high part: a long belt can have several causes
         old = [was[end["home"][c]] if end["home"][c] >= 0 else 0.0 for c in cells]
         fold, arc = (sum(end[k][c] for c in cells) / RISE * 1000.0 for k in ("fold", "arc"))
-        votes = {}
+        votes = {}                                  # the event behind most of what stands there, by folding and by volcanoes
         for c in cells:
-            if end["event"][c] >= 0:
-                votes[end["event"][c]] = votes.get(end["event"][c], 0.0) + end["fold"][c] + end["arc"][c]
+            a, b = end["fold"][c], end["arc"][c]
+            if end["event"][c] >= 0 and a + b > 0:
+                v = votes.setdefault(end["event"][c], [0.0, 0.0])
+                v[0] += m["h"][c] * a / (a + b)
+                v[1] += m["h"][c] * b / (a + b)
         new = votes and fold + arc >= 0.35 * sum(old)
-        e = dj["events"][max(votes, key=lambda k: (votes[k], -k))] if new else {}
-        ranges.append(dict(name=name[("range", i)], m=round(max(m["h"][c] for c in cells) * G.ELEV_LAND), before_m=round(max(old)),
-                           why="old" if not new else "volcanoes" if arc > fold else "pushed up", old_ground=sum(old) > 0.5 * (fold + arc),
-                           plates=e.get("plates", []), end=max(end["when"][c] for c in cells) if new else 0.0))
+        k = max(votes, key=lambda k: (sum(votes[k]), -k)) if new else -1
+        e = dj["events"][k] if new else {}
+        why = "old" if not new else "pushed up" if e["kind"] == "collide" else "volcanoes" if votes[k][1] >= votes[k][0] else "scraped off"
+        ranges.append(dict(name=name[("range", i)], m=round(top * G.ELEV_LAND), before_m=round(max(old)),
+                           why=why, old_ground=sum(old) > 0.5 * (fold + arc),
+                           plates=e.get("plates", []), end=e.get("end", 0.0)))
+        if new:
+            told.add((e["kind"],) + tuple(e["plates"]))
+    apart, met, under = [], [], []
+    for p in range(count):
+        for q in range(p + 1, count):
+            tear, hit, join = (by.get((k, p, q)) for k in ("tear", "collide", "join"))
+            join = join or by.get(("join", q, p))
+            opened, closed, named = tear["cells"] if tear else 0, hit["cells"] if hit else 0, ("collide", p, q) in told
+            if not named and (not (has_land[p] and has_land[q]) or max(opened, closed) < max(4, 0.001 * n)):
+                continue                            # along a crooked boundary the same two plates part here and close there
+            if opened > closed and not named:
+                if tear["moved_km"] >= max(100.0, 2 * s["km"]):
+                    apart.append(dict(plates=[p, q], start=tear["start"], km=tear["moved_km"]))
+            else:
+                met.append(dict(plates=[p, q], start=hit["start"], end=hit["end"], joined=join and join["start"], cells=hit["cells"], named=named))
+    for e in dj["events"]:
+        if e["kind"] == "under" and (e["cells"] >= 0.004 * n or ("under",) + tuple(e["plates"]) in told):
+            under.append(dict(plates=e["plates"], start=e["start"], end=e["end"], mkm2=round(e["cells"] * area, 1), named=("under",) + tuple(e["plates"]) in told))
     return dict(apart=sorted(apart, key=lambda e: -e["km"]), met=sorted(met, key=lambda e: -e["cells"]), under=sorted(under, key=lambda e: -e["mkm2"]),
                 lands=sorted(lands, key=lambda e: -e["cells"]), ranges=sorted(ranges, key=lambda e: -e["m"]))
 
@@ -844,13 +873,15 @@ def tell(d):
     def begin(t):
         return "from " + first if early(t) else "since %s million years ago" % year(t) if past else "after %s million years" % year(t)
 
-    def span(a, b):
-        if b > myr - 3:
+    def span(a, b, shut=False):
+        if b > myr - 3 and not shut:
             return begin(a) + (", still going on" if past else ", still going on at the end")
         if early(a):
             return "from %s until %s million years %s" % (first, year(b), "ago" if past else "on")
+        if year(a) == year(b):
+            return "about %s million years %s" % (year(a), "ago" if past else "on")
         return ("%s to %s million years ago" if past else "%s to %s million years on") % (year(a), year(b))
-    out = []
+    out, most = [], lambda rows: [e for k, e in enumerate(rows) if k < 6 or e["named"]]     # the largest, and all a range speaks of
 
     def part(head, rows):
         if rows:
@@ -858,18 +889,19 @@ def tell(d):
             out.extend([head] + ["  %-*s  %s" % (wide, a, b) for a, b in rows])
     part("Lands that tore apart", [(pair(e, "and"), "%s km, %s" % (num(e["km"], 50), begin(e["start"])))
                                    for e in f["apart"]])
-    part("Continents that met", [(pair(e, "and"), span(e["start"], e["end"]) + (
-        "" if e["joined"] is None else ", then one plate")) for e in f["met"]])
-    part("Sea floor that went under", [(pair(dict(plates=e["plates"][::-1]), "under"), "%.1f million km2, %s" % (e["mkm2"], span(e["start"], e["end"])))
-                                       for e in f["under"][:6]])
+    part("Continents that met", [(pair(e, "and"), span(e["start"], e["end"]) if e["joined"] is None else
+                                  span(e["start"], e["joined"], True) + ", then one plate") for e in most(f["met"])])
+    part("Sea floor that went under", [(pair(dict(plates=e["plates"][::-1]), "under"), "%s million km2, %s" % (
+        "%.1f" % e["mkm2"] if e["mkm2"] >= 0.1 else "under 0.1", span(e["start"], e["end"])))
+                                       for e in most(f["under"])])
     part("Lands", [(e["name"], "land of " + " and ".join(", ".join(P.letter(p) for p in e["plates"]).rsplit(", ", 1))) for e in f["lands"]])
     rows = []
     for e in f["ranges"]:
         if e["why"] == "old":
             why = "old range, there from %s" % first + (", worn down from %s m" % num(e["before_m"], 100) if e["before_m"] > e["m"] + 100 else "")
         else:
-            why = "%s and %s pushed together" % tuple(P.letter(p) for p in e["plates"]) if e["why"] == "pushed up" else \
-                "volcanoes, sea floor of %s goes under %s" % (P.letter(e["plates"][1]), P.letter(e["plates"][0]))
+            why = {"pushed up": "{0} and {1} pushed together", "volcanoes": "volcanoes, sea floor of {1} goes under {0}",
+                   "scraped off": "islands scraped off the sea floor of {1} as it goes under {0}"}[e["why"]].format(*(P.letter(p) for p in e["plates"]))
             why += ("" if e["end"] > myr - 3 else ", until %s million years %s" % (year(e["end"]), "ago" if past else "on")) + (
                 ", on an old range" if e["old_ground"] else "")
         rows.append((e["name"], "%s m, %s" % (num(e["m"], 10), why)))
