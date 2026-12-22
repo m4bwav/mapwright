@@ -1329,6 +1329,8 @@ def _maze_bars(d):
 
 REALM_COL = ("#e6b8a2", "#b8d4e6", "#c9e6b8", "#e6dcb8", "#d4b8e6", "#b8e6d9", "#e6b8cf", "#d9d9a0",
              "#a0c4d9", "#d9a0a0", "#a0d9a8", "#c4a0d9")
+REALM_LAND = ("#e6b8a2", "#f0d08a", "#c9e6b8", "#e6dcb8", "#d4b8e6", "#b9ddb0", "#e6b8cf", "#d9d9a0",
+              "#cbb59a", "#d9a0a0", "#a0d9a8", "#c4a0d9")      # none that reads as sea
 
 
 def gen_realms(seed, out, parent, count=6, version="0"):
@@ -1395,8 +1397,79 @@ def gen_realms(seed, out, parent, count=6, version="0"):
                 unclaimed_land=unclaimed)
     params = dict(parent=data["parent"], count=count)
     _write(out, {"recipe.json": _js(_recipe("realms", seed, params, version)), "realms.json": _js(data),
-                 "map.svg": _realms_svg(data, m, caps)})
+                 "map.svg": (_realms_svg if _older(version, (1, 8)) else _realms_map)(data, m, caps)})
     return _done(dict(out=out, realms=len(realms), unclaimed=unclaimed), t0)
+
+
+def _older(version, than):
+    """True for a recipe made by a release before `than`: check must rebuild its picture as it was."""
+    v = [int(t) if t.isdigit() else 0 for t in str(version).split(".")]
+    return tuple(v[:len(than)]) < than
+
+
+def _realms_map(d, m, caps):
+    """Realms with the true coastline: every mesh triangle is shared out between its corners, then the sea is
+    laid over it along the coast."""
+    import mpw_gen as G
+    s = 0.8
+    X, Y, H, own, lake = m["x"], m["y"], m["h"], d["owner"], m["lake"]
+    W, Ht = max(X) * s, max(Y) * s
+    wet = [bool(v) for v in m["ocean"]]
+    nb = G._neighbours(m)
+    tone = list(own)
+    for c in range(len(X)):
+        if lake[c] >= 0:
+            tone[c] = "lake"
+        elif wet[c]:        # a sea corner takes the colour of the land beside it, so colour reaches the coast
+            near = [(math.hypot(X[q] - X[c], Y[q] - Y[c]), q) for q in nb[c] if not wet[q]]
+            tone[c] = None if not near else "lake" if lake[min(near)[1]] >= 0 else own[min(near)[1]]
+    fill, sea, border = {}, [], []
+
+    def P(p):
+        return "%.1f %.1f" % (p[0] * s, p[1] * s)
+
+    def path(ps):
+        return "M" + "L".join(map(P, ps)) + "Z"
+    tris = G._tris(m)
+    for t in tris:
+        if all(wet[c] for c in t):
+            continue
+        pts, tn = [(X[c], Y[c]) for c in t], [tone[c] for c in t]
+        if tn[0] == tn[1] == tn[2]:
+            fill.setdefault(tn[0], []).append(path(pts))
+        else:
+            mid = [((pts[i][0] + pts[(i + 1) % 3][0]) / 2, (pts[i][1] + pts[(i + 1) % 3][1]) / 2) for i in range(3)]
+            cen = (sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3)
+            for i in range(3):
+                fill.setdefault(tn[i], []).append(path((pts[i], mid[i], cen, mid[i - 1])))
+                a, b = tn[i], tn[(i + 1) % 3]
+                if a != b and "lake" not in (a, b) and None not in (a, b):
+                    border.append("M%sL%s" % (P(mid[i]), P(cen)))
+        if any(wet[c] for c in t):      # the part under sea level, cut along the coast
+            out = []
+            for i in range(3):
+                a, b = t[i], t[(i + 1) % 3]
+                if wet[a]:
+                    out.append((X[a], Y[a]))
+                if wet[a] != wet[b]:
+                    f = min(1.0, max(0.0, H[a] / (H[a] - H[b]))) if H[a] != H[b] else 0.5
+                    out.append((X[a] + f * (X[b] - X[a]), Y[a] + f * (Y[b] - Y[a])))
+            sea.append(path(out))
+    body = ['<rect width="%.1f" height="%.1f" fill="#9cc3dc"/>' % (W, Ht)]
+    for k in sorted((k for k in fill if k is not None), key=str):
+        col = "#9cc3dc" if k == "lake" else REALM_LAND[k % len(REALM_LAND)] if k >= 0 else "#ddd"
+        body.append('<path fill="%s" stroke="%s" stroke-width="0.7" d="%s"/>' % (col, col, "".join(fill[k])))
+    body.append('<path class="borders" fill="none" stroke="#5a4636" stroke-width="1.4" stroke-linecap="round" d="%s"/>'
+                % "".join(border))
+    body.append('<path class="sea" fill="#9cc3dc" stroke="#9cc3dc" stroke-width="0.7" d="%s"/>' % "".join(sea))
+    body.append('<path class="coast" fill="none" stroke="#39566b" stroke-width="1" d="%s"/>'
+                % "".join("M" + "L".join(map(P, ln)) for ln in G.coast_lines(X, Y, H, tris)))
+    for r, p in zip(d["realms"], caps):
+        x, y = X[p["cell"]] * s, Y[p["cell"]] * s
+        body.append('<circle cx="%.1f" cy="%.1f" r="5" fill="#222"/><text x="%.1f" y="%.1f" font-size="12" '
+                    'font-family="serif" text-anchor="middle" stroke="#fff" stroke-width="2.5" stroke-opacity="0.7" '
+                    'paint-order="stroke">%s</text>' % (x, y, min(W - 45, max(45, x)), max(14, y - 8), r["name"]))
+    return _svg(W, Ht, chr(10).join(body), "realms")
 
 
 def _realms_svg(d, m, caps):

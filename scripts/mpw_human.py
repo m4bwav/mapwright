@@ -96,6 +96,7 @@ def site_scores(m, nb, thr, ok):
                                                     m["ocean"], m["lake"], m["biome"])
     names = _bnames()
     n = len(X)
+    kmu = m.get("kmu") or 1.0
     up = [0] * n
     for c in range(n):
         r = rcv[c]
@@ -119,7 +120,7 @@ def site_scores(m, nb, thr, ok):
                 coast = True
             elif lake[q] >= 0:
                 shore = True
-            d = math.hypot(X[q] - X[c], Y[q] - Y[c]) * 1000.0 or 1.0
+            d = math.hypot(X[q] - X[c], Y[q] - Y[c]) * 1000.0 * kmu or 1.0
             g = max(g, abs(max(0.0, h[q]) - max(0.0, h[c])) * ELEV_LAND / d)
         if coast:
             s += 0.6
@@ -165,6 +166,7 @@ class Router:
     def __init__(self, m, nb, thr):
         self.m, self.nb, self.thr = m, nb, thr
         self.ok = passable(m)
+        self.kmu = m.get("kmu") or 1.0      # km per map unit of an imported map
         names = _bnames()
         self.tf = [TERRAIN.get(names[b], 1.0) for b in m["biome"]]
         self.road = set()
@@ -172,7 +174,7 @@ class Router:
     def step(self, a, b):
         m = self.m
         d = math.hypot(m["x"][b] - m["x"][a], m["y"][b] - m["y"][a])
-        g = abs(max(0.0, m["h"][b]) - max(0.0, m["h"][a])) * ELEV_LAND / (d * 1000.0 or 1.0)
+        g = abs(max(0.0, m["h"][b]) - max(0.0, m["h"][a])) * ELEV_LAND / (d * 1000.0 * self.kmu or 1.0)
         cost = d * (1.0 + 60.0 * g * g) * self.tf[b]
         if m["river"][b] and not m["river"][a] and b not in self.road:
             cost += d * min(6.0, 1.0 + 0.2 * m["acc"][b] / self.thr)   # bridge
@@ -282,9 +284,10 @@ def rank_of(i, count):
 
 
 # ------------------------------------------------------------------ world and child
-def human_world(m, thr, places=None, given=None):
+def human_world(m, thr, places=None, given=None, most=None):
     """places: imported settlements in order of size, dicts with cell and name; none picks sites by score.
-    given: imported names of other features, dicts with kind, cell and name."""
+    given: imported names of other features, dicts with kind, cell and name. most: the largest number of picked
+    sites, for a map whose real size would hold thousands."""
     n = len(m["x"])
     nb = neighbours(m)
     ok = passable(m)
@@ -292,9 +295,13 @@ def human_world(m, thr, places=None, given=None):
     big = [len(lands[land[c]]) >= 3 if land[c] >= 0 else False for c in range(n)]
     sc = site_scores(m, nb, thr, big)
     sp = m["sp"]
-    land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp
+    kmu = m.get("kmu") or 1.0
+    land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp * kmu * kmu
     count = max(1, int(round(land_km2 / AREA_WORLD)))
-    spacing = max(SPACING_WORLD, 3.0 * sp)
+    spacing = max(SPACING_WORLD / kmu, 3.0 * sp)
+    if most and count > most:       # spread the ones there is room for over the whole land
+        spacing = max(spacing, 0.7 * math.sqrt(land_km2 / most) / kmu)
+        count = most
     cells = [p["cell"] for p in places] if places else pick_sites(m, sc, spacing, count)
     sets = [dict(id=i, cell=c, rank=rank_of(i, len(cells)), score=round(sc[c] or 0.0, 3)) for i, c in enumerate(cells)]
     for s, p in zip(sets, places or ()):
@@ -418,9 +425,10 @@ def human_child(m, thr, parent, window):
     # new villages and tracks
     big = [len(lands[land[c]]) >= 3 if land[c] >= 0 else False for c in range(n)]
     sc = site_scores(m, nb, thr, big)
-    land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp
+    kmu = m.get("kmu") or 1.0
+    land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp * kmu * kmu
     count = max(0, int(round(land_km2 / (AREA_WORLD * sp / psp))))
-    spacing = max(3.0 * sp, SPACING_WORLD * sp / psp)
+    spacing = max(3.0 * sp, SPACING_WORLD / kmu * sp / psp)
     taken = [(X[s["cell"]], Y[s["cell"]]) for s in sets]
     for c in pick_sites(m, sc, spacing, count, taken):
         sets.append(dict(id=len(sets), cell=c, rank="village", score=round(sc[c], 3)))

@@ -261,6 +261,7 @@ class MeshGraph(Graph):
             return self.router.step(a, b)
         m = self.m
         d = math.hypot(m["x"][b] - m["x"][a], m["y"][b] - m["y"][a])
+        d *= self.router.kmu
         s = (self.elev(b) - self.elev(a)) / (d * 1000.0) if d else 0.0
         return d / tobler_kmh(s, self.cost)
 
@@ -270,11 +271,11 @@ class MeshGraph(Graph):
     def est(self, n, goals):
         X, Y = self.m["x"], self.m["y"]
         best = min(math.hypot(X[n] - X[g], Y[n] - Y[g]) for g in goals)
-        return best if self.cost == "road" else best / (6.0 * MODES[self.cost])
+        return best if self.cost == "road" else best * self.router.kmu / (6.0 * MODES[self.cost])
 
     def node(self, v):
         if len(v) != 2:
-            raise ValueError("worlds and regions take X,Y in map km (y south)")
+            raise ValueError("worlds and regions take X,Y in map units (y south)")
         X, Y = self.m["x"], self.m["y"]
         return min(self.nodes, key=lambda i: ((X[i] - v[0]) ** 2 + (Y[i] - v[1]) ** 2, i))
 

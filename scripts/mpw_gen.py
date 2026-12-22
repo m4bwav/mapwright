@@ -485,9 +485,12 @@ SNOWLINE = ((0.0, 5000.0), (45.0, 2700.0), (62.0, 900.0), (90.0, 0.0))   # book 
 ALPINE_BELOW_SNOW = 300.0   # alpine (rock and ice) starts this far below the snowline
 
 
-def climate_km_per_unit(lat_top, lat_bottom):
+def climate_km_per_unit(lat_top, lat_bottom, m=None):
     """Map units are 'km' on a 1000-unit square, but latitude spans lat_top..lat_bottom over it. Climate
-    distances use the latitude scale (111.2 km per degree) so 1500 km inland means the same on any world."""
+    distances use the latitude scale (111.2 km per degree) so 1500 km inland means the same on any world.
+    An imported map with a stated scale carries it in its mesh (kmu)."""
+    if m and m.get("kmu"):
+        return m["kmu"]
     span = abs(lat_top - lat_bottom)
     return max(1.0, span * 111.2 / WORLD)
 
@@ -630,7 +633,7 @@ def climate(seed, M, H, hyd, lat_top, lat_bottom, opts=None, edge=None, extra=No
     hd, fr = o["hadley"], o["ferrel"]
     ocean = hyd["ocean"]
     if v2:
-        kmu = climate_km_per_unit(lat_top, lat_bottom)
+        kmu = climate_km_per_unit(lat_top, lat_bottom, M)
         far = 1e9
         dup, dw, de = [0.0] * n, [far] * n, [far] * n
     for j in range(ny):
@@ -1000,6 +1003,8 @@ def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=()
                 river=[1 if v else 0 for v in hyd["river"]], ocean=[1 if v else 0 for v in hyd["ocean"]],
                 lake=hyd["lake"], temp=[rnd(v, 3) for v in temp], prec=[rnd(v, 2) for v in prec],
                 biome=biome, deltas=list(deltas))
+    if recipe["params"].get("km_per_unit"):
+        mesh["kmu"] = recipe["params"]["km_per_unit"]
     if trange is not None:
         mesh["trange"] = [rnd(v, 2) for v in trange]
     if hyd.get("outlets"):
@@ -1009,7 +1014,7 @@ def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=()
     if parent_ctx:
         hum = mpw_human.human_child(mesh, thr, parent_ctx, window)
     else:
-        hum = mpw_human.human_world(mesh, thr, places, given)
+        hum = mpw_human.human_world(mesh, thr, places, given, recipe["params"].get("max_places"))
     # ports only on open coast (row 21): a settlement touching a lake or enclosed sea is never a port
     popen = None
     if parent_ctx and parent_ctx.get("open_sea"):
@@ -1512,6 +1517,8 @@ def gen_region(parent, window, cells, out, detail=0.03, raster_px=512, version="
     if climate_opts is not None and climate_opts.get("upwind") == "parent":
         edge = _parent_edge(pm, pp, x0, x1, psp)
     ex = {}
+    if pp.get("km_per_unit"):
+        M["kmu"] = pp["km_per_unit"]
     temp, prc, biome = climate(seed, M, H, hyd, pp["lat_top"], pp["lat_bottom"], climate_opts, edge, ex)
     recipe = dict(kind="region", seed=seed, generator=GEN_VERSION, tool="mapwright", tool_version=version,
                   params=dict(cells=cells, cells_actual=n, spacing_km=sp, parent_spacing_km=psp, detail=detail,
@@ -1525,6 +1532,8 @@ def gen_region(parent, window, cells, out, detail=0.03, raster_px=512, version="
         recipe["place"] = place
     if climate_opts is not None:
         recipe["params"]["climate"] = climate_opts
+    if pp.get("km_per_unit"):
+        recipe["params"]["km_per_unit"] = pp["km_per_unit"]
     pnames = load(parent, "names.json").get("names") or []
     ctx = dict(mesh=pm, features=pfe, names=pnames, sp=psp, open_sea=lambda: open_sea_dir(parent))
     info = write_folder(out, recipe, M, H, hyd, temp, prc, biome, (x0, y0, x1, y1), raster_px, parent_ctx=ctx,
@@ -1806,7 +1815,7 @@ def check(d, determinism=True):
     lt, lb = rc["params"]["lat_top"], rc["params"]["lat_bottom"]
     coastal = None
     if rc["params"].get("climate") is not None:
-        coastal = coast_distances(m, climate_km_per_unit(lt, lb))
+        coastal = coast_distances(m, climate_km_per_unit(lt, lb, m))
     bands = {}
     for c in range(n):
         if ocean[c]:
@@ -1878,7 +1887,7 @@ def koppen_counts(rc, m):
     lt, lb = rc["params"]["lat_top"], rc["params"]["lat_bottom"]
     out, bad = {}, 0
     tr = m.get("trange") or []
-    dw, de = coast_distances(m, climate_km_per_unit(lt, lb))
+    dw, de = coast_distances(m, climate_km_per_unit(lt, lb, m))
     for c in range(len(m["x"])):
         if m["ocean"][c] or m["lake"][c] >= 0 or c >= len(tr):
             continue
@@ -1894,7 +1903,7 @@ def koppen_counts(rc, m):
 def climate_bars(rc, m):
     """Model 2 bars: current asymmetry, continentality, snowline, one Koppen class per land cell."""
     lt, lb = rc["params"]["lat_top"], rc["params"]["lat_bottom"]
-    kmu = climate_km_per_unit(lt, lb)
+    kmu = climate_km_per_unit(lt, lb, m)
     X, Y, ocean, lake, h, temp, prec = m["x"], m["y"], m["ocean"], m["lake"], m["h"], m["temp"], m["prec"]
     tr = m.get("trange") or [0.0] * len(X)
     strip = 3 * m["sp"] * kmu

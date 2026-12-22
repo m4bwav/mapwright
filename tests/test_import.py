@@ -288,7 +288,7 @@ def azgaar(rivers=True, modern=False):
     rec[0] = "1.%d.0|text|2026-1-1|7|600|400|1" % (154 if modern else 112)
     coords = {"latN": 50, "latS": 30, "lonW": -10, "lonE": 20}
     if modern:
-        rec[1] = json.dumps({"units": {"height": {"exponent": 2}}, "geography": {"coordinates": coords},
+        rec[1] = json.dumps({"units": {"height": {"exponent": 2}, "distance": {"unit": "mi", "scale": 2}}, "geography": {"coordinates": coords},
                              "lore": {"name": "Testland"}})
     else:
         rec[1] = "|".join(["km", "1", "square", "m", "2"] + [""] * 15 + ["Testland"])
@@ -315,7 +315,8 @@ class Azgaar(Base):
             self.assertEqual(rc["title"], "Testland")
             self.assertEqual(rc["params"]["lat_top"], 50)
             self.assertEqual({k for k, v in r["layers"].items() if v == "imported"},
-                             {"coast", "heights", "lakes", "rivers", "names", "settlements", "latitude"})
+                             {"coast", "heights", "lakes", "rivers", "names", "settlements", "latitude", "scale"})
+            self.assertAlmostEqual(r["km"], 600 * 2 * 1.609344 if modern else 600, places=1)
             self.assertEqual(names(out, "settlement"), {"First", "Second"})
             self.assertEqual(names(out, "river"), {"Silver"})
             sets = [f["properties"] for f in G.load(out, "features.geojson")["features"]

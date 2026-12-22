@@ -21,11 +21,11 @@ The thread asked for tools that lay these out on the user's own map, since most 
 
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
-| W3 | Biomes | Generated maps only. Worlds and regions get a climate (model 2: winds, rain shadow, continentality, snowline, Koppen class) and biomes. `render --style koppen` draws the classes | Needs W1: land, sea, heights and a latitude band from the imported map |
-| W4 | Ocean currents | Generated maps only. `render --currents` draws the currents climate model 2 applies: cold off west coasts and warm off east coasts at 15 to 35 degrees, warm off west coasts poleward of 30 degrees | These are rules by coast and latitude, not a circulation model with gyres. Azgaar 1.163 has one to learn from (RESEARCH.md, Azgaar 1.163). Needs W1 |
+| W3 | Biomes | Shipped for imports in 1.8.0. With heights, the Koppen group agrees with the original on 88 to 91 percent of the land | Without heights 53 to 68 percent, because heights are a placeholder (W6) |
+| W4 | Ocean currents | Shipped for imports in 1.8.0: 82 to 100 percent of the original currents come back with the same kind, from any input | Rules by coast and latitude, not a circulation model with gyres |
 | W5 | Tectonics | Generated maps only. `gen tectonic --parent WORLD` draws plates, boundaries, subduction teeth, arc volcanoes and plate motion, because the generator knows the plates it started from | Nothing proposes plates for a coastline and mountains drawn by someone else. See the open question below |
 | W6 | Topography | Generated maps only (plates, uplift, erosion, rivers, lakes). On an import, `inspect` reads a supplied heightmap and `trace --class relief` outlines relief colours | Nothing infers heights from a flat drawn map (coast, mountain marks, rivers) |
-| W7 | How civilisation would lay out: where towns, roads and borders would fall given the land | Generated maps only. Settlements ranked by site, least-cost roads, `gen realms --parent`, `travel` times, `path` routes | Needs W1 |
+| W7 | How civilisation would lay out: where towns, roads and borders would fall given the land | Shipped for imports in 1.8.0: towns, roads, `gen realms`, `travel` and `path` run at the map's real size (`--km`). With heights, 95 to 100 percent of the original cities and towns have a new one within 35 km | Realm borders were not measured. Without heights town sites agree less |
 
 Open question on W5, asked in the thread and not answered by the time it was read. "Lay out tectonics on my map" could mean any of four things:
 

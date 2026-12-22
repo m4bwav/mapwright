@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-4 · 2026-12-21 · 1.8.0: climate, currents and towns on an imported map, at its real size
+- because: an imported map was always taken to be 1000 km across, so travel times, town spacing and rain shadows were wrong for any other size, and nothing showed whether the analysis of an import could be trusted (wishlist W3, W4, W7).
+- files: scripts/mpw_import.py, scripts/mpw_gen.py, scripts/mpw_human.py, scripts/mpw_path.py, scripts/mpw_render.py, scripts/mpw_export.py, scripts/mpw_more.py, scripts/mpw.py, tests/test_import_analysis.py, tests/test_import.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`import --km WIDTH` states the real width. A georeference in degrees, `--units m` or an Azgaar save gives it without asking. Travel times, town count and spacing, climate distances, the scale bar and the ground size of heightmap exports follow it, and child maps inherit it. Without a latitude the band follows from the size. Picked towns stop at `--max-places`. `gen realms` draws the true coast, lakes and borders instead of squares; a folder made by an earlier release still checks. Measured bars now hold climate classes, currents and town sites of a reimported world to the original.
+
 ### C-20261221-3 · 2026-12-21 · 1.7.0: import Watabou dungeons and cities
 - because: a dungeon or city made in One Page Dungeon or Medieval Fantasy City Generator could not be checked, restyled or exported to a virtual tabletop (wishlist W1, second part).
 - files: scripts/mpw_watabou.py, scripts/mpw_places.py, scripts/mpw_tactical.py, scripts/mpw.py, tests/test_watabou.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

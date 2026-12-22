@@ -98,7 +98,8 @@ def load_heights(d):
     if depth != 16:
         raise ValueError("heights.png is not 16 bit")
     x0, y0, x1, y1 = rc["extent"]
-    return rc, [[v - G.PNG_OFFSET for v in r] for r in rows], ((x1 - x0) * 1000.0, (y1 - y0) * 1000.0)
+    k = 1000.0 * (rc["params"].get("km_per_unit") or 1.0)
+    return rc, [[v - G.PNG_OFFSET for v in r] for r in rows], ((x1 - x0) * k, (y1 - y0) * k)
 
 
 RESAMPLE = {
