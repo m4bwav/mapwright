@@ -6,6 +6,14 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-21 · 2026-12-22 · 1.34.0: lettering and page margins are no longer land
+- because: on a map with names across its coasts, `import` read the white rims of the letters as islets, and a white frame or page margin as land around the sea (a trap listed since 1.6.0; gap in wishlist W1).
+- files: scripts/mpw_import.py, tests/test_import.py, references/importing-maps.md, ai-docs/tools/gallery_run.py, AGENTS.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json, scripts/mpw.py, skills/mapwright/SKILL.md
+- The white rim of a letter, and whatever lies between the letter and its rim, now takes the side of the ground around it, as the letter itself did. White land, such as snow, stays land.
+- A band of one colour along all four sides that ends sharply is a frame or margin and is left out. The command says how wide it was.
+- Importing a picture again can give a cleaner coast than before. Folders imported earlier do not change and still pass `check`.
+- `ai-docs/tools/gallery_run.py` runs the commands of a wiki gallery page and lists those that fail.
+
 ### C-20261222-20 · 2026-12-22 · 1.33.0: a page to mark a picture before its import
 - because: a good import needed pixel boxes for the legend, a list of towns with their pixels, a border colour and the width in km, all typed (gap in wishlist W1).
 - files: scripts/mpw_marks.py, scripts/data/marks.html, scripts/data/page.css, scripts/data/draw.html, scripts/mpw_draw.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_marks.py, references/importing-maps.md, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

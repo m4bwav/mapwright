@@ -1,0 +1,26 @@
+"""Run the commands of a wiki gallery page in order, in a folder of its own: do they still work, and what do they draw now?
+
+    python ai-docs/tools/gallery_run.py WIKI_CLONE Gallery-Your-Own-Maps-Colours WORK_FOLDER
+
+Prints the commands that fail and writes out.json, {picture on the page: picture drawn now}. `serve` and exports of other tools are skipped."""
+import re,sys,os,subprocess,shlex,shutil,json
+K,page,work=sys.argv[1:4]; ROOT=os.getcwd(); os.makedirs(work,exist_ok=True)
+t=open(K+"/"+page+".md",encoding="utf-8").read()
+items=re.finditer(r"!\[[^\]]*\]\(gallery/([^)]+)\)|```(\w*)\n(.*?)```|`([\w-]+\.csv)`",t,re.S)
+img=None; seen=set(); out={}; names=re.findall(r"([\w-]+\.csv)",t)
+for m in items:
+    g,lang,body,_=(v or '' for v in m.groups())
+    if g: img=g; continue
+    if body.startswith("kind,"):
+        want=[n for n in re.findall(r"import [^\n]*?([\w-]+\.csv)",t[m.end():])]
+        open(work+"/"+want[0],"w",encoding="utf-8",newline="\n").write(body); continue
+    if lang not in ("sh",): continue
+    for l in body.strip().split("\n"):
+        a=shlex.split(l)
+        if a[:2]!=["python","scripts/mpw.py"] or l in seen or a[2]=="serve": continue
+        if a[2]=="import" and any(x.endswith((".json",".geojson")) for x in a) : print("SKIP",l[:80]); continue
+        seen.add(l); r=subprocess.run([sys.executable,ROOT+"/scripts/mpw.py"]+a[2:],cwd=work,capture_output=True,text=True,encoding="utf-8",errors="replace")
+        if r.returncode: print("FAIL",l[:120],(r.stderr or r.stdout).strip()[-200:])
+        if "-o" in a and a[a.index("-o")+1].endswith("png") and not r.returncode: out[img]=work+"/"+a[a.index("-o")+1]
+json.dump(out,open(work+"/out.json","w"))
+print(page,out)

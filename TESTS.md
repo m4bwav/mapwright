@@ -8,6 +8,24 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-22 · 2026-12-22 · unittest (tests/), one process per file, and lettering on 18 map pictures · Windows · 680 passed, 2 skipped
+- Measure: six generated worlds in the atlas, topographic and satellite styles, drawn at 1000 pixels with and without their names. The coast of the picture without names is the truth; legend, title, compass and scale are ignored. Mean wrong pixels of a million, sea read as land and land read as sea:
+
+| Style | 1.33.0 | 1.34.0 | On pictures without names, 1.34.0 |
+|---|---|---|---|
+| atlas | 11,448 and 104 | 1,472 and 1,145 | 39 |
+| topographic | 10,544 and 123 | 1,721 and 1,147 | 86 |
+| satellite | 4,158 and 344 | 1,528 and 939 | 285 |
+
+- What is left is mostly coast that runs under a word.
+- Against the cells of the worlds, sea read as land fell from 1.41 to 0.14 percent (atlas), 2.43 to 1.24 (topographic) and 1.25 to 0.08 (satellite, where a white frame of one pixel was most of it).
+- JPEG at quality 85, two maps: 12,240 to 2,762 and 8,190 to 4,128 wrong pixels.
+- White land in dark outline: strips 5 pixels wide and more stay whole, a strip of 3 pixels is lost.
+- Frame: found on a page with a margin of 76 pixels, as PNG and as JPEG. Not found on land that runs to all four edges, nor on four relief maps of real countries.
+- Tried and dropped: counting any grey as rim (land lost in the satellite style), and asking only whether the white is thin (dark forest was taken for lettering).
+- Five imports in the gallery: land and sea agree with the source on 97.0 to 98.0 percent of cells. The share of land in the right kingdom is unchanged at 98.4 percent with borders, and rose from 84.9 to 86.9 percent with names alone.
+- The rule adds about 3 seconds to a picture of 1000 by 1000 pixels.
+
 ### T-20261222-21 · 2026-12-22 · unittest (tests/), one process per file, and the marking page · Windows · 678 passed, 2 skipped
 - A picture marked through the page (a boxed corner, two towns, one with a comma in its name, a mountain outline, a sea colour, a line of 60 km) and the command the page prints give the same bytes in every file. A line of 100 pixels for 60 km on a picture 500 pixels wide gives 300 km.
 - Nine sets of bad marks (no name, unknown kind, outside the picture, two points for an outline, a line of no length, too much detail, a bad colour, a colour the picture does not have, not an object) are refused and leave no file. A wrong key is refused with 403.

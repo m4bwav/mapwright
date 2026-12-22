@@ -306,6 +306,45 @@ def azgaar(rivers=True, modern=False):
     return "\r\n".join(rec)
 
 
+class Lettering(unittest.TestCase):
+    SEA, LAND, WHITE, INK = (120, 170, 215), (225, 215, 170), (252, 252, 252), (20, 20, 20)
+
+    def read(self, boxes, w=600, h=400, ground=None):
+        rows = [bytearray(bytes(ground or self.SEA) * w) for _ in range(h)]
+        for x0, y0, x1, y1, c in boxes:
+            for y in range(y0, y1):
+                rows[y][3 * x0:3 * x1] = bytes(c) * (x1 - x0)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.png")
+            with open(path, "wb") as f:
+                f.write(R.png_rgb_bytes(w, h, rows))
+            L, _ = I.read_picture(path, {"find_mountains": False})
+        return L
+
+    def test_rims_of_letters_are_not_islands(self):
+        fringe = (190, 150, 110)
+        letters = []
+        for x in (400, 416, 432, 448):          # a stroke, its smoothed edge in another colour, and a white rim
+            letters += [(x - 2, 62, x + 6, 94, self.WHITE), (x - 1, 63, x + 5, 93, fringe), (x, 64, x + 4, 92, self.INK)]
+        land = [(60, 60, 300, 340, self.LAND), (360, 200, 560, 340, self.WHITE)]
+        on_land = [(a - 250, b + 60, c - 250, d + 60, e if e != fringe else (90, 120, 180)) for a, b, c, d, e in letters]
+        L = self.read(land + letters + on_land)
+        want = self.read(land)
+        self.assertEqual(sum(v == 0 for r in want.water for v in r), 240 * 280 + 200 * 140)       # a white country stays land
+        self.assertEqual([bytes(r) for r in L.water], [bytes(r) for r in want.water])
+
+    def test_frame_and_margin(self):
+        land = (200, 120, 400, 280, self.LAND)
+        for wide, line in ((1, 0), (20, 3)):
+            sea = [(wide, wide, 600 - wide, 400 - wide, self.INK), (wide + line, wide + line, 600 - wide - line, 400 - wide - line, self.SEA)]
+            L = self.read(sea + [land], ground=self.WHITE)
+            self.assertEqual(sum(v == 0 for r in L.water for v in r), 200 * 160)
+            self.assertEqual(any("frame or margin" in n for n in L.notes), wide > 2)
+        shore = [(20 + abs(y - 200) // 4, y, 580, y + 1, self.SEA) for y in range(20, 380)]       # land to every edge is no frame
+        L = self.read(shore, ground=self.LAND)
+        self.assertEqual((L.water[200][5], L.water[5][300]), (0, 0))
+
+
 class Azgaar(Base):
     def test_both_settings_formats(self):
         for modern in (False, True):
