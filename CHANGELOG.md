@@ -6,6 +6,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-14 · 2026-12-22 · 1.27.0: the colours of a legend, read off the picture
+- because: `import --height-colours` and `--biome-colours` want the exact colours of the legend, and `read` gave only the commonest colours of the whole picture: 2 or 3 of the 7 to 10 biomes on twelve test maps.
+- files: scripts/mpw_legend.py, scripts/mpw_read.py, scripts/mpw.py, tests/test_legend.py, references/importing-maps.md, references/reading-map-pictures.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `read PICTURE` finds the swatches of the legend and lists their colours, their places and a line to paste into `import`. `--legend x0,y0,x1,y1` looks closer inside a box.
+- Erosion after an edit was tried and left out: it changes a raised range by 3 to 5 percent (TESTS T-20261222-14).
+
 ### C-20261222-13 · 2026-12-22 · 1.26.0: biomes read from the colours of a picture
 - because: a map that paints its forests and deserts lost them on import, and computed ones took their place (gap in wishlist W3).
 - files: scripts/mpw_tints.py, scripts/mpw_import.py, scripts/mpw_gen.py, scripts/mpw_edit.py, scripts/mpw.py, tests/test_tints.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

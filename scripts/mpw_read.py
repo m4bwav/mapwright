@@ -660,7 +660,8 @@ def run_ocr(path, which=shutil.which, run=subprocess.run):
 
 
 # ------------------------------------------------------------------ read
-def read_report(path, gcps=None, units="deg", ocr=run_ocr, write_world=False):
+def read_report(path, gcps=None, units="deg", ocr=run_ocr, write_world=False, legend=None):
+    import mpw_legend
     img = load_image(path)
     shares, dom, step = colour_stats(img)
     rep = {"image": os.path.basename(path), "width": img.w, "height": img.h, "decoder": img.source,
@@ -687,7 +688,8 @@ def read_report(path, gcps=None, units="deg", ocr=run_ocr, write_world=False):
     else:
         rep["georeference"] = unsure("no control points given; pass --gcp px,py,lon,lat three or more times")
         rep["scale"] = unsure("no georeference and no measured scale bar")
-    rep["legend"] = unsure("legend entries need text recognition or an agent reading (read --prompt)")
+    found, why = mpw_legend.report(img, legend, t.get("words") or ())
+    rep["legend"] = found or unsure(why)
     rep["names"] = unsure("place names need text recognition or an agent reading (read --prompt)")
     return rep
 

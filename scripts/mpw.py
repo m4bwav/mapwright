@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.26.0"
+VERSION = "1.27.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1432,7 +1432,15 @@ def cmd_read(a):
             with open(a.answers, encoding="utf-8") as f:
                 out = R.validate_answers(a.image, json.load(f), g, a.units)
         else:
-            out = R.read_report(a.image, g, a.units, write_world=a.world)
+            box = None
+            if a.legend:
+                try:
+                    box = tuple(int(float(v)) for v in a.legend.split(","))
+                except ValueError:
+                    box = ()
+                if len(box) != 4:
+                    raise ValueError("--legend wants x0,y0,x1,y1 in pixels")
+            out = R.read_report(a.image, g, a.units, write_world=a.world, legend=box)
     except ValueError as e:
         die(str(e))
     print(R.dumps(out))
@@ -2905,11 +2913,13 @@ def build_parser():
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_project)
 
-    s = sub.add_parser("read", help="what a map picture shows: size, colour classes, text (OCR), georeference from GCPs")
+    s = sub.add_parser("read", help="what a map picture shows: size, colour classes, the colours of its legend, text (OCR), georeference from GCPs")
     s.add_argument("image")
     s.add_argument("--gcp", action="append", help="px,py,lon,lat (pixel from top-left corner); 3 or more fit an affine")
     s.add_argument("--units", choices=["deg", "m"], default="deg", help="GCP map units: degrees or metres")
     s.add_argument("--world", action="store_true", help="write a world file beside the image from the GCP fit")
+    s.add_argument("--legend", metavar="X0,Y0,X1,Y1", help="pixels around the legend, when it is not found or the picture is a "
+                                                             "poor JPEG; the colours of its swatches are listed")
     s.add_argument("--prompt", action="store_true", help="print the checklist for an agent's own vision to fill in")
     s.add_argument("--answers", help="JSON answers from --prompt to check against the picture")
     s.set_defaults(fn=cmd_read)
