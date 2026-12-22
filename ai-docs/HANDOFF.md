@@ -20,6 +20,16 @@ Status: finished (session 46, 2026-11-17: three more books distilled and applied
 
 Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-prompt.md)
 
+## Wishlist build
+
+Prompt: [plans/2026-12-21-wishlist-continue-prompt.md](plans/2026-12-21-wishlist-continue-prompt.md). This section is its state.
+
+- Status: not started (2026-12-21).
+- Shipped: none.
+- In flight: none.
+- Waiting on the owner: nothing.
+- Next: W1 import.
+
 ## Request (2026-11-14)
 
 "can you create a prompt for an evergreen mapmaking plugin? for reading, writing, finding, and generating life-like and fantasy maps and for science fiction"
