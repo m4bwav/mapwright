@@ -131,6 +131,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new: work on a map you already have
 
+- **Kingdoms from their names alone** (1.28.0). Does your map name its realms but draw no borders? List the names where they stand, and `gen realms` works out likely borders.
 - **The legend read for you** (1.27.0). `read` finds the swatches of a legend and lists their exact colours, ready to paste into `import`.
 - **Forests and deserts off a painted map** (1.26.0). Name the colours of its legend, and `import` keeps the biomes where they were painted.
 - **Heights off a tinted map** (1.25.0). Give the colours of its legend, and `import` reads the heights a green-to-brown map paints instead of guessing them.

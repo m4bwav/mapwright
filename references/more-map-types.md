@@ -67,6 +67,8 @@ Sources (verified 2026-12-13): Jamis Buck, Mazes for Programmers (Pragmatic Book
 
 ## 8. Political realms on a world (`gen realms`)
 
+An imported map that names its realms and draws no borders grows them from the names (1.28.0, [importing maps](importing-maps.md)).
+
 Source (verified 2026-12-13, corrected): Azgaar's Fantasy Map Generator ([repo](https://github.com/Azgaar/Fantasy-Map-Generator), [wiki](https://github.com/Azgaar/Fantasy-Map-Generator/wiki)) grows cultures and states over a cost surface rather than by straight-line distance. States start from a capital burg and expand through a priority queue; cost depends on biome (tundra, glacier and taiga dear, native biome cheap), culture match and expansionism, which divides the cost. Our rule takes only the idea (multi-source cheapest-cost growth from capitals); the memory version said "terrain, rivers", and the river penalty here is our own choice, not FMG's.
 
 - Capitals: cities first, then towns by score, at least 6 cell spacings apart, up to `--count`. Multi-source Dijkstra over 8 neighbours of land cells; step cost grows with height change and high ground, entering a river adds 3 spacings, each realm has a seeded reach of 0.85 to 1.15 so borders are not plain bisectors.
