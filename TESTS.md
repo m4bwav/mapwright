@@ -8,7 +8,7 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
-### T-20261222-29 · 2026-12-22 · unittest (tests/), one process per file, and worlds made by moving plates · Windows · 728 run, 726 passed, 2 skipped
+### T-20261222-29 · 2026-12-22 · unittest (tests/), one process per file, and worlds made by moving plates · Windows · 731 run, 729 passed, 2 skipped
 - New worlds, seeds 1 to 24, 16,000 cells, 50 million years: every bar passes on all 24 (34 s on 12 processes). Land goes from 34 to 40 percent of the map to 27 to 32. The highest points stand at 4,560 to 6,938 m.
 - Runs from maps, 12 generated worlds each as they are, as an imported heightmap, with plates fitted by `gen tectonic`, and run on a second time: every bar passes on all 48. Five cuts of worlds with land at up to 80 percent of the frame pass too.
 - Does the answer hold? Share of land and mean height of the land:
