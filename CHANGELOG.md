@@ -11,6 +11,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 - files: scripts/mpw_hexes.py, scripts/mpw_texture.py, scripts/mpw.py, tests/test_hexes.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
 `render MAP --hexes 10km` lays hexes of a stated size over a picture, a world, a region or a city, numbered like `gen hexcrawl`. The scale of a picture comes from `--km`, a world file or `--gcp`. `--hex-point`, `--hex-origin` and `--hex-table` turn the hexes, move the grid and list what each hex holds. Maps drawn without `--hexes` do not change.
 
+### C-20261221-30 · 2026-12-21 · A reused folder keeps nothing of the last map; lessons moved to where they are read
+- because: L-051 (hex map in a used folder), consolidation of 50 active lessons (limit 25).
+- files: scripts/mpw_places.py (`write_place`), tests/test_places.py, AGENTS.md (When you change a generator), references/cli-render.md, LEARNINGS.md, LEARNINGS-ARCHIVE.md
+A hex battle map generated into a folder that held a square one left the square map's `map.png` beside it, and `check` failed on it; a city left `grid.json`. `write_place` now clears both when the folder holds a recipe, and leaves a picture in a folder without one alone. LEARNINGS.md held every entry twice from an old merge. All 50 distinct lessons are in the archive, each with the place that now holds its rule. The rules for changing a generator were written nowhere else, so AGENTS.md has them.
+
 ### C-20261221-6 · 2026-12-21 · 1.10.0: mountains, hills and trees on your own map picture
 - because: the drawn symbols of the fantasy style could only be had by redrawing the whole map, so a finished flat-coloured map stayed flat (wishlist W8).
 - files: scripts/mpw_texture.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_texture.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

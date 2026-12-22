@@ -28,6 +28,8 @@
 - `MPW serve DIR [--port 8765]`: pan and zoom page on 127.0.0.1 only. Never bind it to 0.0.0.0.
 - `MPW sheet DIR [--styles a,b] [--seeds 1,2] [--cols N] -o pick.png`: variations side by side for a pick; send the pick to artwright-judge, then the owner on an askwright page.
 - `MPW check DIR` also runs the label bars (overlap, edge cut, OCR read-back). The OCR bar shows SKIP with the reason when tesseract is not installed; that is not a pass. `--no-labels` skips them.
+- Save a restyled copy under a name of its own. Written over the folder's `map.svg` (or a battle map's `map.png`), it makes `check` fail, because the recipe no longer gives that file.
+- Judge a style from a full-size render, not from a `sheet` cell: under about 6 px, thin letters and their halos run together.
 
 ### AI style pass (optional)
 
