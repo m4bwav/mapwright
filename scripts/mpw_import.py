@@ -32,11 +32,13 @@ GAP = 3                 # a drawn river may be bridged over this many cells to t
 MAX_PLACES = 150
 IMPORT_VERSION = "import-2"     # import-1 had a placeholder where import-2 estimates heights
 STEEP = (300.0, 200.0, 1500.0)  # metres per km at 1 km2 drained: no marks on the map; off the marks; on them
+HILLY = (500.0, 150.0)  # the same on hill symbols, and off all symbols on a map that has them
 SPARSE = 0.08           # marks on less of the land than this (a few labels) say nothing about the rest
 CONCAVE = 0.45          # how fast a river flattens as the land it drains grows
 TOP_M = 6000.0          # estimated heights level off below this
 MARK_LINE, MARK_POINT, MARK_INK = 20.0, 30.0, 6.0      # reach of a mountain mark, map units
 MARK_FOUND = 12.0       # and of a symbol found by its shape, wider because about half of them are missed
+MARK_HILL = 18.0        # and of a hill arc, beyond its own half width
 MOUNTAIN_WORDS = {"mountain", "mountains", "mountain_range", "range", "ridge", "peak", "volcano", "massif", "range/mtn"}
 KM_DEG = 111.2          # km per degree of latitude
 DISTANCE_UNITS = {"km": 1.0, "m": 0.001, "mi": 1.609344, "lg": 4.828032, "vr": 1.0668, "nmi": 1.852, "nlg": 5.556}
@@ -55,6 +57,8 @@ class Layers:
         self.realm = None              # rows, 0 = no realm, else a number of realm_names
         self.realm_names = {}
         self.biome = None              # rows, number of a biome of mpw_gen on land
+        self.hills = None              # rows, 1 = hill symbols found by shape
+        self.arcs = 0                  # how many
         self.found = 0                 # mountain symbols found by shape; 0 when the marks were given
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
@@ -431,8 +435,11 @@ def read_picture(path, opts):
             rows = [bytearray(1 if v == top and not u else 0 for v, u in zip(r, q)) for r, q in zip(L.biome, water)]
             L.mount = rows if any(map(any, rows)) else None
         L.notes.append("biomes read from the colours of %.0f%% of the land; the rest takes the biome beside it" % (100 * share))
-    if L.mount is None and L.z is None and opts.get("find_mountains", True):
-        find_mountains(img, L, [[v / float(k) for v in box] for box in opts.get("ignore") or ()])
+    if L.z is None and opts.get("find_mountains", True):
+        boxes = [[v / float(k) for v in box] for box in opts.get("ignore") or ()]
+        find_hills(img, L, boxes)
+        if L.mount is None:
+            find_mountains(img, L, boxes)
     return L, (w0, h0)
 
 
@@ -446,6 +453,19 @@ def _sea_floor(L, water):
                 L.z[y][x] = -0.4 * G.ELEV_SEA * (1 - math.exp(-deep[y][x] * L.w / w / 285.0))
             else:
                 L.z[y][x] = max(1.0, L.z[y][x])
+
+
+def find_hills(img, L, skip=()):
+    """Mark the hill arcs that stand on land."""
+    import mpw_symbols as S
+    w, h = img.w, img.h
+    arcs = [p for p in S.hills(img, skip) if not L.water[min(h - 1, p[1] + p[4])][int(p[0])]]
+    if len(arcs) < S.GROUP:
+        return
+    rows = [bytearray(w) for _ in range(h)]
+    for x, y, a, b, ht in arcs:
+        rows[min(h - 1, y + ht)][a:b + 1] = b"\1" * (b + 1 - a)
+    L.hills, L.arcs = spread(rows, w, h, MARK_HILL * w / L.w), len(arcs)
 
 
 def find_mountains(img, L, skip=()):
@@ -1103,6 +1123,10 @@ def sample(L, M):
     if L.mount is not None and L.z is None:
         out["mount"] = [c for c, (x, y) in enumerate(zip(M["X"], M["Y"])) if out["sd"][c] > 0
                         and L.mount[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))]]
+    if L.hills is not None and L.z is None:
+        high = set(out.get("mount") or ())
+        out["hills"] = [c for c, (x, y) in enumerate(zip(M["X"], M["Y"])) if out["sd"][c] > 0 and c not in high
+                        and L.hills[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))]]
     if L.realm is not None:
         out["realm"] = [L.realm[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))]
                         if out["sd"][c] > 0 and not out["lake"][c] else 0 for c, (x, y) in enumerate(zip(M["X"], M["Y"]))]
@@ -1158,7 +1182,7 @@ def estimate_heights(seed, M, H0, data):
     """Land heights guessed from the coast, the drawn rivers and the mountain marks (H0 gives sea and first guess).
 
     Every land cell drains to a drawn river or the coast by the shortest way; the ground then climbs upstream at
-    a slope k * area ** -CONCAVE, the usual river profile, with a larger k inside a mountain mark."""
+    a slope k * area ** -CONCAVE, the usual river profile, with a larger k inside a mountain mark and, on a map with hill symbols, a middle one on them."""
     X, Y, nb = M["X"], M["Y"], M["nb"]
     n, km = len(X), data.get("kmu") or 1.0
     ocean = [h < 0 for h in H0]
@@ -1200,12 +1224,12 @@ def estimate_heights(seed, M, H0, data):
     for c in reversed(todo):
         if rcv[c] >= 0 and not ocean[rcv[c]]:
             area[rcv[c]] += area[c]
-    marks = set(data.get("mount") or ())
+    marks, hills = set(data.get("mount") or ()), set(data.get("hills") or ())
     off = STEEP[0] if len(marks) < SPARSE * len(todo) else STEEP[1]
     z, out = [0.0] * n, H0[:]
     for c in todo:
         t = rcv[c]
-        k = STEEP[2] if c in marks else off
+        k = STEEP[2] if c in marks else HILLY[0] if c in hills else HILLY[1] if hills else off
         if not data["lake"][c]:
             z[c] = k * area[c] ** -CONCAVE * (dist(c, t) if t >= 0 else M["sp"]) * km
         if t >= 0:
@@ -1610,9 +1634,9 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
             else:
                 base.names = [q for q in base.names if q[0] != "river"]
         base.realm_names = {**L.realm_names, **base.realm_names} if base.realm is None else base.realm_names
-        for k in ("water", "z", "mount", "realm", "rivers", "places"):
+        for k in ("water", "z", "mount", "hills", "realm", "rivers", "places"):
             if getattr(base, k) is None and getattr(L, k) is not None:
-                if k in ("water", "z", "mount", "realm") and (L.pw, L.ph) != (base.pw, base.ph):
+                if k in ("water", "z", "mount", "hills", "realm") and (L.pw, L.ph) != (base.pw, base.ph):
                     rows = getattr(L, k)
                     setattr(base, k, [[rows[min(L.ph - 1, (2 * y + 1) * L.ph // (2 * base.ph))]
                                        [min(L.pw - 1, (2 * x + 1) * L.pw // (2 * base.pw))]
@@ -1620,6 +1644,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                 else:
                     setattr(base, k, getattr(L, k))
                 where[k] = k
+        base.arcs = base.arcs or L.arcs
         base.names += L.names
         base.pointed += L.pointed
         base.seats += L.seats
@@ -1682,6 +1707,10 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         if found:
             notes.append("%d mountain symbols found by their shape, used to estimate the heights "
                          "(--no-find-mountains leaves them out)" % found)
+    if s.get("hills"):
+        data["hills"], layers["hills"] = s["hills"], "found by shape"
+        notes.append("%d hill symbols found by their shape, used to estimate the heights (--no-find-mountains leaves them out)"
+                     % base.arcs)
     if any(s.get("realm") or ()):
         ids = sorted(set(s["realm"]) - {0})
         data["realms"] = [base.realm_names.get(i) or "Realm %d" % i for i in ids]

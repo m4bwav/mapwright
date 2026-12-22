@@ -8,6 +8,20 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-26 · 2026-12-22 · unittest (tests/), one process per file, and drawn hills on twelve worlds · Windows · 695 passed, 2 skipped
+- Worlds 1, 2, 3, 5, 7, 9, 12, 14, 16, 20, 21 and 23 in the fantasy style at 1000 pixels. Hill arcs: 1,168 drawn, 742 found (64 percent), 93 percent of the finds stand on a drawn one. The rest touch another symbol, a road or a name.
+- On 22 gallery pictures in other styles and six ink maps, none of which draws hills, none were found.
+- The same twelve imported with `--outline` at 6000 cells, before and after. Rank correlation of the land heights with those of the world drawn, on the finished folder:
+
+| Seed | 1 | 2 | 3 | 5 | 7 | 9 | 12 | 14 | 16 | 20 | 21 | 23 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| mountains only | 0.68 | 0.39 | 0.59 | 0.68 | 0.59 | 0.57 | 0.60 | 0.64 | 0.50 | 0.73 | 0.70 | 0.70 | 0.61 |
+| and hills | 0.81 | 0.53 | 0.70 | 0.78 | 0.74 | 0.65 | 0.74 | 0.67 | 0.67 | 0.79 | 0.79 | 0.78 | 0.72 |
+
+- Mean error of the estimate 560 m before, 536 m after. Biomes agree on 31 and 32 percent of the land: no real change.
+- Ten pairs of slopes were compared on the same worlds; from 400 to 800 on hills and 100 to 200 off them the mean correlation stays between 0.66 and 0.70, so the values are not delicate.
+- Outline fix: world 7 had 64 percent land where 42 is right; now 96.2 percent of its cells are on the right side. All twelve: 96.2 to 99.3 percent.
+
 ### T-20261222-25 · 2026-12-22 · unittest (tests/), one process per file, and rivers of six line maps · Windows · 692 passed, 2 skipped
 - Pictures: the six in the fantasy style of T-20261222-24, river colour #46607a, lines of 1 to 2 pixels.
 - Of the length read, 90 to 100 percent lies within 4 pixels of a river or a lake shore.

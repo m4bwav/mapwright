@@ -1,4 +1,5 @@
 """Find drawn mountain symbols on a map picture by their shape: a point with a stroke down each side, or a round hump.
+hills() finds hill arcs: a single shallow curve, open below.
 
 Rule based, standard library only. A stroke is a pixel darker than the paper around it. From each point
 the outer edge of the ink is followed down to the left and to the right; the two sides have to be long,
@@ -26,6 +27,13 @@ GROUP = 4               # points in one group, at least
 BESIDE, BARE = 0.12, 0.25  # share of ink beside a letter, and how much less there is above and below its line
 ALIKE = 3.0             # two points of one group differ at most this much in height
 REACH = 4.5             # two points belong together within this many of their heights
+
+THIN = 26               # a hill arc is a fine stroke, so it may be paler than DARK
+ARC_WIDE = (8, 60)      # px, foot to foot
+ARC_FLAT = (0.17, 0.45)  # height over width
+OFF = (0.75, 2.2)       # px, how far its upper edge strays from a parabola: on average, at most
+STROKE = 2.6            # px of ink under each px of its left part; the right one may carry a shadow line
+NEAR = 6                # hills of one group lie within this many of their widths
 
 
 def ink_mask(img, dark=DARK, r=AROUND):
@@ -276,6 +284,40 @@ def grouped(pts, least=GROUP, reach=REACH):
         if len(todo) >= least:
             keep += todo
     return [pts[i] for i in sorted(keep)]
+
+
+def hills(img, skip=()):
+    """Hill arcs, as points() gives them: a separate stroke that rises and falls evenly like a parabola, wider than high."""
+    from mpw_import import blobs
+    ink, w, h = ink_mask(img, THIN), img.w, img.h
+    for x0, y0, x1, y1 in skip:
+        a, b = max(0, int(x0)), min(w, int(math.ceil(x1)))
+        for y in range(max(0, int(y0)), min(h, int(math.ceil(y1)))):
+            ink[y][a:b] = bytes(max(0, b - a))
+    out = []
+    for c in blobs(ink, w, h):
+        if not ARC_WIDE[0] <= len(c) <= 5 * ARC_WIDE[1]:
+            continue
+        a, b = min(p[0] for p in c), max(p[0] for p in c)
+        t, ht, full = min(p[1] for p in c), max(p[1] for p in c) - min(p[1] for p in c), b - a + 1
+        if not ARC_WIDE[0] <= full <= ARC_WIDE[1] or len(c) > (STROKE + 0.8) * full:
+            continue
+        if not ARC_FLAT[0] * full <= ht + 1 <= ARC_FLAT[1] * full + 1.5:
+            continue
+        top = {}
+        for x, y in c:
+            top[x] = min(y, top.get(x, h))
+        if len(top) < full or min(top[a], top[b]) - t < 0.6 * ht:
+            continue
+        off = [abs(top[x] - t - ht * ((2 * x - a - b) / float(full)) ** 2) for x in range(a, b + 1)]
+        if sum(off) > OFF[0] * full or max(off) > OFF[1]:
+            continue
+        if sum(1 for x, y in c if x < a + 0.4 * full) > STROKE * 0.4 * full:
+            continue
+        out.append(((a + b) / 2.0, t, a, b, ht))
+    wide = lambda p: p[3] - p[2]        # noqa: E731
+    return [p for p in out if sum(math.hypot(p[0] - q[0], p[1] - q[1]) <= NEAR * max(wide(p), wide(q)) and max(wide(p), wide(q)) <= 2 * min(wide(p), wide(q))
+                                  for q in out) >= GROUP]
 
 
 def find(img, skip=(), humps=True):
