@@ -11,6 +11,7 @@
 | Input | What it reads | Say this |
 |---|---|---|
 | Picture (PNG; others need Pillow) | Sea and land by colour, rivers as thin water lines, enclosed water as lakes | `--sea-colour #rrggbb` when the sea is not blue, or `--land-colour` when the land is one flat colour |
+| Picture drawn in lines, sea and land the same colour (ink on paper) | Sea and land by the coast line, mountain symbols | `--outline`; `--sea-at X,Y` for each sea and lake when land runs off the picture or a lake matters |
 | Heightmap (8 or 16-bit greyscale PNG) | Heights, and the coast at sea level | `--sea-value V` (the grey value at sea level), `--high-m M` (metres of the highest value) |
 | GeoJSON | Land polygons or closed coast lines, lake polygons, river lines, named points as settlements, country polygons | `--bbox W,S,E,N` for the whole map; without it the data plus 5 percent |
 | List of places (`.csv`), after a picture or heightmap | Names read off the picture by eye: towns, capitals, realms, rivers, lakes, seas, land, ranges | nothing; see Names on a picture |
@@ -53,6 +54,18 @@ The last lines say which layers were imported, stated, computed, estimated or fi
 Measured on generated worlds exported and imported again at 16000 cells (TESTS.md T-20261221-1): land and sea agree on 98.5 to 99.6 percent of cells. All drawn river cells come back from vectors and 96 to 99 percent from a picture. Up to one imported river cell in six has no match in the original when the source is a picture, mostly narrow straits read as rivers.
 
 On a finished map with labels, legend and title, land and sea agree on 97 to 98 percent of cells once the boxes are ignored (1.34.0), and 77 percent of the original river cells are found, since lettering and roads cut the rivers.
+
+With `--outline` (1.36.0) land and sea agree on 97 to 99 percent of cells on pictures 1000 pixels wide, and on 97 percent with 25 gaps of 8 pixels cut in the coast (TESTS.md T-20261222-24).
+
+## Maps drawn in lines
+
+`--outline` takes as sea what can be reached from the edge of the picture without crossing a line, and everything else as land.
+
+- Box the legend and the title with their border lines included. What is left of a border counts as a coast.
+- Gaps in the coast are closed by themselves. The output says how wide a gap was closed. If land is missing or the import finds no closed coast, raise `--gap PX`. If two islands grew together, lower it.
+- Land that runs off the picture: the largest area along the edge is taken as sea, which can be the land. Name a pixel in every sea with `--sea-at X,Y`. Once one point is given, only the named waters are water, so name the lakes too.
+- Rivers drawn as lines are not told from roads and borders. They are computed from the estimated heights.
+- Islands under 170 pixels (on a picture 1000 wide) are dropped, because the inside of a letter at sea looks like one. Lower `--min-px` when the map has real islets and no lettering at sea.
 
 ## What it does not do
 

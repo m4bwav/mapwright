@@ -52,3 +52,12 @@ Problem: a good import needs pixel boxes for the legend, a CSV of towns, a colou
 - `import PICTURE marks.geojson` takes GeoJSON in pixels of the picture when the file says so (`"mapwright": {"coordinates": "pixel"}`, as `trace` writes).
 
 Bars: the folder made by the page and the one made by the printed command have the same bytes; refusals change nothing; the same guards on the server as the drawing page.
+
+## Maps drawn in lines (second pass, 1.36.0)
+
+Problem: on an ink map the sea has the colour of the land, and the import finds the sea by colour.
+
+- `scripts/mpw_outline.py`: flood from the edge or from `--sea-at` over what is not a line, held away from the lines by half a gap, then grown back to them. Widths are tried from narrow to wide until the land area holds twice running.
+- Not done: rivers drawn as lines, lakes nobody named, hatching thick enough to close a sea.
+
+Bar: at least 95 percent of cells on the right side for line maps 1000 pixels wide, with gaps up to 8 pixels. Met: 96.8 percent at worst (TESTS.md T-20261222-24).

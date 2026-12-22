@@ -79,6 +79,13 @@ class Marks:
         for x0, y0, x1, y1 in q.get("ignore") or ():
             a, b = self._at(x0, y0), self._at(x1, y1)
             args += ["--ignore", "%g,%g,%g,%g" % (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))]
+        water = [self._at(*p) for p in q.get("water") or ()]
+        if q.get("outline"):
+            args.append("--outline")
+            for p in water:
+                args += ["--sea-at", "%g,%g" % (min(p[0], self.w - 1), min(p[1], self.h - 1))]
+        elif water:
+            raise ValueError("points in the water go with a coast that is a drawn line")
         for k in ("sea", "border"):
             if q.get(k):
                 args += ["--%s-colour" % k, R.hexc(R.parse_hex(str(q[k])))]

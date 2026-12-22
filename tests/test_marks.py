@@ -89,6 +89,15 @@ class Marks(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(files(out), first)
 
+    def test_a_drawn_coast_and_points_in_the_water(self):
+        out, _, _ = self.start("line")
+        m = K.Marks(self.png, out, "atlas")
+        args, files_ = m.command(dict(outline=True, water=[[20, 30], [m.w, m.h]]))
+        self.assertEqual(args[1:6], ["--outline", "--sea-at", "20,30", "--sea-at", "%d,%d" % (m.w - 1, m.h - 1)])
+        self.assertEqual(files_, {})
+        with self.assertRaisesRegex(ValueError, "drawn line"):
+            m.command(dict(water=[[20, 30]]))
+
     def test_bad_marks_change_nothing(self):
         out, url, key = self.start("bad")
         for q, why in ((dict(places=[dict(kind="town", x=5, y=5, name=" ")]), "no name"), (dict(places=[dict(kind="cow", x=5, y=5, name="A")]), "not a kind"),

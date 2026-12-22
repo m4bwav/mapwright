@@ -32,6 +32,9 @@
   <ul id="list"></ul>
   <p id="none" class="soft">None yet. Start with a box around the legend and the title: they would read as land.</p>
 
+  <h2>Coast</h2>
+  <label class="check"><input id="outline" type="checkbox"> <span>The coast is a drawn line, and the sea has the colour of the land</span></label>
+
   <h2>Mountains</h2>
   <label class="check"><input id="shaded" type="checkbox"> <span>The picture shows relief by light and shadow</span></label>
   <div class="row" id="high-row" hidden><label for="high">Highest ground</label><input id="high" type="number" min="100" step="100" value="3000"> <span>m</span></div>
@@ -57,6 +60,7 @@ const TOOLS = {
   place: { name: "Place", how: "Click the dot of a town, or anywhere inside a realm, then type its name in the list." },
   mountains: { name: "Mountains", how: "Drag an outline around a range." },
   sea: { name: "Sea colour", how: "Click the sea if it is not blue." },
+  water: { name: "Water", how: "Click once in every sea and lake. For a map drawn in lines." },
   border: { name: "Borders", how: "Click a border line between realms. Zoom in to hit it." },
   scale: { name: "Scale", how: "Drag along the scale bar, or between two towns, and give the length." }
 };
@@ -80,6 +84,7 @@ function draw() {
     if (m.t === "ignore") both("rect", { x: Math.min(m.a[0], m.b[0]), y: Math.min(m.a[1], m.b[1]), width: Math.abs(m.a[0] - m.b[0]), height: Math.abs(m.a[1] - m.b[1]) }, "#444444");
     if (m.t === "mountains") both("polygon", { points: m.p.map(p => p.join(",")).join(" "), "stroke-linejoin": "round" }, "#a3341f");
     if (m.t === "scale") both("polyline", { points: m.a.join(",") + " " + m.b.join(",") }, "#1f5f7a");
+    if (m.t === "water") add("circle", { cx: m.a[0], cy: m.a[1], r: 7 * u, fill: "#1f5f7a", stroke: "#fff", "stroke-width": 2 * u });
     if (m.t === "place") {
       add("circle", { cx: m.a[0], cy: m.a[1], r: 6 * u, fill: "#a3341f", stroke: "#fff", "stroke-width": 2 * u });
       add("text", { x: m.a[0] + 10 * u, y: m.a[1] - 8 * u, fill: "#7c1f0e", style: "font-size:" + 14 * u + "px;stroke-width:" + 3 * u + "px" }, m.name || m.kind);
@@ -132,6 +137,7 @@ $("sheet").addEventListener("pointerdown", ev => {
   ev.preventDefault();
   const p = spot(ev);
   if (tool === "place") put({ t: tool, kind: $("kind").value, name: "", a: p });
+  else if (tool === "water") { $("outline").checked = true; put({ t: tool, a: p }); }
   else if (tool === "sea" || tool === "border") put({ t: tool, colour: colour(p) });
   else { $("sheet").setPointerCapture(ev.pointerId); line = [p]; }
 });
@@ -165,7 +171,7 @@ $("style").onchange = () => { if (result) flip(true); };
 $("go").onclick = async () => {
   const of = t => marks.filter(m => m.t === t), sc = of("scale")[0];
   const q = { ignore: of("ignore").map(m => [...m.a, ...m.b]), places: of("place").map(m => ({ kind: m.kind, name: m.name, x: m.a[0], y: m.a[1] })),
-    mountains: of("mountains").map(m => m.p), sea: (of("sea")[0] || {}).colour, border: (of("border")[0] || {}).colour,
+    outline: $("outline").checked, water: of("water").map(m => m.a), mountains: of("mountains").map(m => m.p), sea: (of("sea")[0] || {}).colour, border: (of("border")[0] || {}).colour,
     scale: sc && { a: sc.a, b: sc.b, km: sc.km }, shaded: $("shaded").checked, high_m: Number($("high").value) || null, cells: Number($("cells").value) };
   busy = true; $("go").disabled = true; $("sheet").classList.add("busy"); say(["Reading the picture. This takes a few seconds, longer in fine detail."]);
   try {
