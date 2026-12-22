@@ -8,6 +8,28 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-15 · 2026-12-22 · unittest (tests/), one process per file, and legends read from pictures · Windows · 662 passed, 2 skipped
+- Legends of 4 to 12 random colours in six layouts (plain, outlined, rounded, in rows, in two columns, touching) on a map with patches of the same colours. Tuned on 72 pictures; held out, 72 others with 552 swatches. Found with each channel within 6:
+
+| Picture | PNG | JPEG 90 | JPEG 75 | JPEG 50 | scaled 1.6 | scaled 0.7 |
+|---|---|---|---|---|---|---|
+| found by itself | 545 | 507 | 308 | 110 | 520 | 545 |
+| with a box around the legend | 548 | 543 | 471 | 356 | 546 | 548 |
+
+- Colours reported that are in no swatch: 0 by itself, 7 over the six columns with a box.
+- Of 109 gallery and test pictures, 24 were said to have a legend; 2 of those had none there (a hex map and an aerial photo).
+
+### T-20261222-14 · 2026-12-22 · erosion after an edit, tried and left out · Windows · no code
+- A range of 2,500 m raised on lowland of seeds 4, 7 and 23 at 12000 cells, then the erosion of the generator run again on the raised cells alone. Slope against drained area (log-log; ground cut by rivers has a clear negative slope):
+
+| Seed | Generated mountains | Raised | Raised, 15 steps (as a new world gets) | 40 steps |
+|---|---|---|---|---|
+| 4 | -0.05 | -0.22 | -0.20 | -0.30 |
+| 7 | -0.06 | -0.93 | -0.97 | -1.13 |
+| 23 | -0.10 | -0.58 | -0.57 | -0.64 |
+
+- 15 steps lower the range by 3 to 5 percent and leave the pattern as it is. A raised range already drains as well as a generated one, so no option was added.
+
 ### T-20261222-13 · 2026-12-22 · unittest (tests/), one process per file, and biomes read from colours · Windows · 656 passed, 2 skipped
 - Worlds drawn in the atlas style at 1000 px with 9 to 11 biomes, imported at about 5000 cells, compared cell by cell with the nearest original cell. Tuned on seeds 1, 4 and 7; held out:
 
