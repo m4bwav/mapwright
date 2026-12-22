@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-3 · 2026-12-22 · 1.17.0: draw the shapes of an edit
+- because: the shape of a new coast or island had to be typed point by point (gap left in wishlist W2).
+- files: scripts/mpw_edit.py, scripts/mpw.py, tests/test_edit.py, references/editing-worlds.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`edit WORLD ACTION plan.geojson` takes points, lines and outlines drawn over the world's `features.geojson`, one edit for each. A file in degrees or pixels is refused.
+
 ### C-20261222-2 · 2026-12-22 · 1.16.0: heightmaps in another projection; symbols keep clear of coloured roads
 - because: `project` refused 16-bit heightmaps, and symbols drawn over a picture covered roads in any colour but ink or blue (gaps left in wishlist W9 and W8).
 - files: scripts/mpw_project.py, scripts/mpw_texture.py, scripts/mpw.py, tests/test_project_files.py, tests/test_texture.py, references/cli-read-write.md, references/cli-render.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

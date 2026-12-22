@@ -12,6 +12,9 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-3 · 2026-12-22 · unittest (tests/), one process per file · Windows · 633 passed, 2 skipped
+- An outline and a point from one GeoJSON file give the same 8 files, byte for byte, as the same two edits typed.
+
 ### T-20261222-2 · 2026-12-22 · unittest (tests/), one process per file · Windows · 632 passed, 2 skipped
 - A 16-bit heightmap of 512 by 512 (metres), equirectangular to conic and back: `nearest` 0 of 262,144 heights changed, read from the written files; `smooth` mean 0.45 m, 232 m at most. With and without numpy the heights differ by 1 step at most.
 - `--avoid` on a road 6 pixels wide through a mountain area: more than 10 peaks stood on it before, 0 after.

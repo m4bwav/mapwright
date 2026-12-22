@@ -513,8 +513,53 @@ def place(d, text):
     raise ValueError("%r is neither a point x,y in map units nor a place on this map" % text)
 
 
+def shapes(d, path):
+    """[(points in map units, is it an outline)] from a GeoJSON file in the coordinates of the world's features.geojson."""
+    with open(path, encoding="utf-8-sig") as f:
+        g = json.load(f)
+    x0, y0, x1, y1 = G.load(d, "recipe.json")["extent"]
+    out = []
+
+    def add(pts, ring):
+        if all(abs(p[0]) < 2000 and abs(p[1]) < 2000 for p in pts):
+            raise ValueError("%s: these look like degrees or pixels; draw over the world's own features.geojson, whose unit is the metre"
+                             % os.path.basename(path))
+        pts = [[p[0] / 1000.0, G.WORLD - p[1] / 1000.0] for p in pts]
+        if ring and len(pts) > 1 and pts[0] == pts[-1]:
+            pts.pop()
+        if not any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in pts):
+            raise ValueError("%s: a shape lies outside the map; draw over the world's own features.geojson, whose unit is the metre"
+                             % os.path.basename(path))
+        out.append((pts, ring))
+
+    def walk(g):
+        t, c = (g or {}).get("type"), (g or {}).get("coordinates")
+        if t == "FeatureCollection":
+            for f in g["features"]:
+                walk(f)
+        elif t == "Feature":
+            walk(g["geometry"])
+        elif t == "GeometryCollection":
+            for q in g["geometries"]:
+                walk(q)
+        elif t == "Point":
+            add([c], False)
+        elif t in ("LineString", "MultiPoint"):
+            for part in [c] if t == "LineString" else [[p] for p in c]:
+                add(part, False)
+        elif t == "Polygon":
+            add(c[0], True)
+        elif t in ("MultiLineString", "MultiPolygon"):
+            for part in c:
+                add(part if t == "MultiLineString" else part[0], t == "MultiPolygon")
+    walk(g)
+    if not out:
+        raise ValueError("%s holds no point, line or polygon" % os.path.basename(path))
+    return out
+
+
 def run(d, out, entry=None, undo=0):
-    """Add one edit to a world folder, or take the last ones off. Returns the report."""
+    """Add one edit, or a list of them, to a world folder, or take the last ones off. Returns the report."""
     rc = G.load(d, "recipe.json")
     if rc.get("kind") != "world":
         raise ValueError("edit works on a world folder, not a %s%s" % (
@@ -525,7 +570,7 @@ def run(d, out, entry=None, undo=0):
             raise ValueError("this world has %d edits to undo" % len(edits))
         edits = edits[:-undo]
     else:
-        edits.append(entry)
+        edits += entry if isinstance(entry, list) else [entry]
     before = _state(d)
     tmp = tempfile.mkdtemp(prefix="mpw-new-", dir=os.path.dirname(os.path.abspath(out)) if os.path.isdir(
         os.path.dirname(os.path.abspath(out))) else None)

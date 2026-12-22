@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.16.0"
+VERSION = "1.17.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1780,7 +1780,11 @@ def cmd_edit(a):
         if a.action == "undo":
             r = E.run(a.dir, a.out or a.dir, undo=int(a.points[0]) if a.points else 1)
         else:
-            e = E.make_edit(a.action, [E.place(a.dir, p) for p in a.points], a.by, a.reach, a.fill, a.lakes, a.keep_rivers)
+            if len(a.points) == 1 and a.points[0].lower().endswith((".geojson", ".json")):
+                todo = E.shapes(a.dir, a.points[0])
+            else:
+                todo = [([E.place(a.dir, p) for p in a.points], a.fill)]
+            e = [E.make_edit(a.action, pts, a.by, a.reach, ring, a.lakes, a.keep_rivers) for pts, ring in todo]
             r = E.run(a.dir, a.out or a.dir, e)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
@@ -2840,7 +2844,8 @@ def build_parser():
     s.add_argument("action", choices=("raise", "lower", "land", "sea", "coast", "river", "undo", "list"),
                    help="raise or lower ground; make land or sea; move a coast; reroute or add a river; take the last edit off; "
                         "list the edits")
-    s.add_argument("points", nargs="*", metavar="POINT", help="x,y in map units (0 to 1000, y down), or the name of a place on the map; "
+    s.add_argument("points", nargs="*", metavar="POINT", help="x,y in map units (0 to 1000, y down), or the name of a place on the map, "
+                                                               "or one GeoJSON file drawn over the world's features.geojson; "
                                                                "two or more make a line. undo: how many edits (default 1)")
     s.add_argument("--by", type=float, help="raise, lower: metres at the crest. coast: map units, plus is out to sea, minus is inland")
     s.add_argument("--reach", type=float, help="map units on each side of the points (default: raise and lower 60, coast 80, land and sea 30)")

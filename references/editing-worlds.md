@@ -4,6 +4,8 @@
 
 A point is `x,y` in map units, 0 to 1000 along the longer side, y down, as in `zoom --window`. It can also be the name of a place on the map. Several points make a line. With `--fill` they are an outline.
 
+A GeoJSON file can stand in for the points: `edit world land plan.geojson --reach 20 --out world2` (1.17.0). Open the world's `features.geojson` in QGIS or another GIS, draw points, lines or outlines over it without reprojecting, and save them. Every shape becomes one edit; an outline is filled.
+
 | Action | `--by` | `--reach`, each side of the points | What it does |
 |---|---|---|---|
 | `raise` | metres at the crest | 60 | A range or a hill. Land only. `--keep-rivers`: rivers cut through instead of being turned |
