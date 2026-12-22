@@ -288,8 +288,8 @@ def rank_of(i, count):
 def human_world(m, thr, places=None, given=None, most=None, near=()):
     """places: imported settlements in order of size, dicts with cell and name; none picks sites by score.
     given: imported names of other features, dicts with kind, cell and name. most: the largest number of picked
-    sites, for a map whose real size would hold thousands. near: cells of new land; when the land has room for more
-    towns than there are places, new ones go there."""
+    sites, for a map whose real size would hold thousands; below 0 nobody lives there yet. near: cells of new land;
+    when the land has room for more towns than there are places, new ones go there."""
     n = len(m["x"])
     nb = neighbours(m)
     ok = passable(m)
@@ -301,7 +301,9 @@ def human_world(m, thr, places=None, given=None, most=None, near=()):
     land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp * kmu * kmu
     count = max(1, int(round(land_km2 / AREA_WORLD)))
     spacing = max(SPACING_WORLD / kmu, 3.0 * sp)
-    if most and count > most:       # spread the ones there is room for over the whole land
+    if most and most < 0:
+        count = 0
+    elif most and count > most:     # spread the ones there is room for over the whole land
         spacing = max(spacing, 0.7 * math.sqrt(land_km2 / most) / kmu)
         count = most
     cells = [p["cell"] for p in places] if places else pick_sites(m, sc, spacing, count)

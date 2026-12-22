@@ -1,7 +1,7 @@
 """mapwright strips: one map at several times, and its plates at the end with the sea floor by age. Standard library only.
 
-Used by `gen drift`. Every stage is a small shaded picture of the heights with the plate boundaries over it; the letters lie on
-the land each plate started with, so a piece of land can be followed from stage to stage."""
+Used by `gen drift`, forward and back. Every stage is a small shaded picture of the heights with the plate boundaries over it; the
+letters lie on the land each plate started with, so a piece of land can be followed from stage to stage."""
 import base64
 import html
 import math
@@ -77,22 +77,37 @@ def _grid(dj, z):
     return M, dict(nx=M["nx"], ny=M["ny"], sp=M["sp"], gx0=M["gx0"], gy0=M["gy0"], x=M["X"], y=M["Y"], ocean=[v < 0 for v in z], h=H)
 
 
+def when(t):
+    """A time in words, in million years from today."""
+    near = lambda v: "%g million years" % round(v, 1 if v < 10 else 0)      # noqa: E731
+    return "today" if abs(t) < 0.05 else "in " + near(t) if t > 0 else near(-t) + " ago"
+
+
 def label(dj, t):
     """The time of a stage in words."""
-    if not dj["from"]:
-        left = dj["start"]["myr"] - t
-        return "today" if left < 0.05 else "%g million years ago" % round(left, 1 if left < 10 else 0)
-    t += dj["from"]["before"]
-    return "today" if t < 0.05 else "in %g million years" % round(t, 1 if t < 10 else 0)
+    return when(t + dj["from"]["before"] if dj["from"] else t - dj["start"]["myr"])
 
 
 def strip(dj, stages, m, title):
-    """All stages on one page."""
+    """The page of a run forward."""
+    def lines(f):
+        edges, groups = P.edges_of(f["who"], m), {}
+        for (a, b, _, _, _), kind in zip(edges, P.kinds_of(edges, f["vel"])[0]):
+            groups.setdefault(kind, []).append((a, b, 0))
+        return [(kind, P.INK[kind] if kind != "divergent" else "#fff", "1.5" if kind != "transform" else "1", "", groups[kind]) for kind in sorted(groups)]
+    return page(stages, m, title, lines, lambda f: label(dj, f["t"]), [(P.INK["convergent"], "", "plates close"), ("#fff", "", "plates part"),
+                                                                       (P.INK["transform"], "", "plates slide past")], "letters: the land each plate started with")
+
+
+def page(stages, m, title, lines, said, key, foot, more=""):
+    """All stages on one page. lines(stage): [(kind, colour, width, dashes, edges)]. said(stage): its time in words. key: [(colour,
+    dashes, text)]. foot: a note at the right of the key. more: a line below it."""
     nx, ny, sp = m["nx"], m["ny"], m["sp"]
     s = WIDE / (nx * sp)
     high, gap = ny * sp * s, 12.0
     rows = -(-len(stages) // COLUMNS)
-    W, H = COLUMNS * WIDE + (COLUMNS + 1) * gap, 54 + rows * (high + gap) + 40
+    W, H = COLUMNS * WIDE + (COLUMNS + 1) * gap, 54 + rows * (high + gap) + 40 + (20 if more else 0)
+    dash = lambda v: ' stroke-dasharray="%s"' % v if v else ""      # noqa: E731
     o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="%s">' % (
         W, H, W, H, html.escape("stages of " + title, quote=True)),
         '<rect width="100%" height="100%" fill="#fff"/>',
@@ -102,15 +117,10 @@ def strip(dj, stages, m, title):
         png = base64.b64encode(picture(nx, ny, f["z"])).decode("ascii")
         o.append('<svg class="stage" x="%.1f" y="%.1f" width="%.1f" height="%.1f" viewBox="0 0 %.2f %.2f"><image href="data:image/png;base64,%s" '
                  'width="%.2f" height="%.2f" preserveAspectRatio="none"/>' % (x, y, WIDE, high, WIDE, high, png, WIDE, high))
-        edges = P.edges_of(f["who"], m)
-        groups = {}
-        for (a, b, _, _, _), kind in zip(edges, P.kinds_of(edges, f["vel"])[0]):
-            groups.setdefault(kind, []).append((a, b, 0))
-        for kind in sorted(groups):
+        for kind, ink, thick, dashes, edges in lines(f):
             d = "".join("M" + "L".join("%.1f %.1f" % ((px - m["gx0"] * sp) * s, (py - m["gy0"] * sp) * s) for px, py in line)
-                        for line in P.lines_of(groups[kind], m))
-            o.append('<path class="%s" d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-opacity="0.85"/>' % (
-                kind, d, P.INK[kind] if kind != "divergent" else "#fff", "1.5" if kind != "transform" else "1"))
+                        for line in P.lines_of(edges, m))
+            o.append('<path class="%s" d="%s" fill="none" stroke="%s" stroke-width="%s"%s stroke-opacity="0.85"/>' % (kind, d, ink, thick, dash(dashes)))
         spots = {}
         for c, (h, v) in enumerate(zip(f["z"], f["root"])):
             if h >= 0 and v >= 0:
@@ -123,14 +133,14 @@ def strip(dj, stages, m, title):
             o.append('<text class="plate" x="%.1f" y="%.1f" font-size="15" font-weight="bold" text-anchor="middle" stroke="#fff" stroke-width="3" '
                      'paint-order="stroke">%s</text>' % ((c % nx + 0.5) * sp * s, (c // nx + 0.5) * sp * s + 5, P.letter(p)))
         o.append('<text class="when" x="8" y="19" font-size="14" stroke="#fff" stroke-width="3.4" paint-order="stroke">%s</text>'
-                 '<rect width="%.2f" height="%.2f" fill="none" stroke="#555"/></svg>' % (label(dj, f["t"]), WIDE, high))
-    x, y = gap, H - 18
-    for ink, text in ((P.INK["convergent"], "plates close"), ("#fff", "plates part"), (P.INK["transform"], "plates slide past")):
-        o.append('<path d="M%.1f %.1fh34" stroke="#7fa9c4" stroke-width="7"/><path d="M%.1f %.1fh34" stroke="%s" stroke-width="2"/>'
-                 '<text x="%.1f" y="%.1f" font-size="13">%s</text>' % (x, y - 4, x, y - 4, ink, x + 42, y, text))
+                 '<rect width="%.2f" height="%.2f" fill="none" stroke="#555"/></svg>' % (said(f), WIDE, high))
+    x, y = gap, H - (38 if more else 18)
+    for ink, dashes, text in key:
+        o.append('<path d="M%.1f %.1fh34" stroke="#7fa9c4" stroke-width="7"/><path d="M%.1f %.1fh34" stroke="%s" stroke-width="2"%s/>'
+                 '<text x="%.1f" y="%.1f" font-size="13">%s</text>' % (x, y - 4, x, y - 4, ink, dash(dashes), x + 42, y, text))
         x += 60 + 7.0 * len(text)
-    o.append('<text x="%.1f" y="%.1f" font-size="13" text-anchor="end" fill="#666">letters: the land each plate started with</text></g></svg>'
-             % (W - gap, y))
+    o.append('<text x="%.1f" y="%.1f" font-size="13" text-anchor="end" fill="#666">%s</text>%s</g></svg>' % (
+        W - gap, y, foot, '<text x="%.1f" y="%.1f" font-size="13">%s</text>' % (gap, y + 20, html.escape(more)) if more else ""))
     return "\n".join(o) + "\n"
 
 
@@ -149,7 +159,8 @@ def plates(dj, m):
             boss = [e["plates"][0] if b == e["plates"][1] else b for b in boss]
     top = max([math.hypot(*end["velocity"][p]) for p in old] + [1e-9])
     vel = [[end["velocity"][p][0] / top, end["velocity"][p][1] / top] for p in old]
-    belt = [min(1.0, min(f + a, max(0.0, t - SEA_T)) / RISE / 4.0) for f, a, t in zip(end["fold"], end["arc"], end["thick"])]
+    belt = [min(1.0, min(f + a, max(0.0, t - SEA_T)) / RISE / 4.0) for f, a, t in zip(end["fold"], end["arc"], end["thick"])] if "fold" in end else [
+        min(1.0, max(0.0, t - SEA_T) / RISE / 4.0) for t in end["thick"]]           # a run back in time knows no belts, only high ground
     to_land, _ = P.spread([c for c, wet in enumerate(m["ocean"]) if not wet], nx, ny, m["sp"])
     f = P.finish(m, dj["start"]["seed"], lab, P.edges_of(lab, m), vel, belt, to_land)
     under = {}
@@ -170,6 +181,8 @@ def plates(dj, m):
 def volcanoes(dj, m, gap=30.0):
     """Where the arcs still grew in the last three million years, the strongest first and some way apart."""
     end, out = dj["end"], []
+    if "arc" not in end:
+        return out
     live = [c for c, (v, t) in enumerate(zip(end["arc"], end["when"])) if v > 1.5 and t > dj["start"]["myr"] - 3.0 and v > end["fold"][c]]
     for c in sorted(live, key=lambda c: (-end["arc"][c], c)):
         if all(math.hypot(m["x"][c] - m["x"][o], m["y"][c] - m["y"][o]) >= gap for o in out):
