@@ -1,4 +1,4 @@
-"""Heights read off a map that paints them: green lowland, brown upland, or whatever its legend says.
+"""Heights or biomes read off a map that paints them: green lowland and brown upland, or whatever its legend says.
 
 Each pixel is matched to the scale of colours, allowing for a hillshade that makes it lighter or darker. Pixels that
 fit no colour of the scale (lettering, roads, rivers) take the heights around them.
@@ -28,6 +28,32 @@ def parse(text):
     out.sort()
     if len(out) < 2 or len({m for m, _ in out}) < len(out):
         raise ValueError("--height-colours wants two or more colours, each with a height of its own")
+    return out
+
+
+ALIAS = {"desert": "subtropical desert", "forest": "temperate seasonal forest", "woods": "temperate seasonal forest",
+         "grassland": "temperate grassland", "grass": "temperate grassland", "steppe": "temperate grassland",
+         "jungle": "tropical rainforest", "rainforest": "tropical rainforest", "taiga": "boreal forest",
+         "pine forest": "boreal forest", "snow": "ice", "mountains": "alpine", "rock": "alpine"}
+
+
+def parse_kinds(text, known):
+    """'#e6d29a=desert,#5f7f5a=taiga' to [(biome, colour), ...]; two colours may name one biome."""
+    out = []
+    for part in text.split(","):
+        c, _, name = part.strip().partition("=")
+        c, name = c.strip().lstrip("#"), name.strip().lower()
+        name = ALIAS.get(name, name)
+        try:
+            rgb = tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) if len(c) == 6 else None
+        except ValueError:
+            rgb = None
+        if rgb is None or not name:
+            raise ValueError("--biome-colours wants #rrggbb=biome,#rrggbb=biome,...; %r is not that" % part.strip())
+        if name not in known:
+            raise ValueError("--biome-colours: no biome %r; there are %s; also %s" % (
+                name, ", ".join(known), ", ".join(sorted(ALIAS))))
+        out.append((name, rgb))
     return out
 
 
@@ -89,13 +115,13 @@ def _fill(rows, W, H):
     return True
 
 
-def read(img, water, stops, tol, bands=False):
-    """(rows of metres at full size, share of the land that matched). water: rows, 1 = water; its heights are filled in."""
+def _blocks(img, water, f, pick):
+    """Squares of BLOCK pixels: pick(values) of the land pixels that match, None where too few do; and the share."""
     w, h = img.w, img.h
     W, H = (w + BLOCK - 1) // BLOCK, (h + BLOCK - 1) // BLOCK
     from mpw_import import chamfer
     from mpw_symbols import ink_mask
-    f, off, pen = matcher(stops, tol, bands), chamfer(water, w, h), chamfer(ink_mask(img), w, h)
+    off, pen = chamfer(water, w, h), chamfer(ink_mask(img), w, h)
     rows, land, hit = [], 0, 0
     for j in range(H):
         line = []
@@ -110,9 +136,30 @@ def read(img, water, stops, tol, bands=False):
                         if v is not None and v is not False:
                             vals.append(v)
             land, hit = land + n, hit + len(vals)
-            vals.sort()
-            line.append(vals[len(vals) // 2] if len(vals) * 3 >= max(1, n) and vals else None)
+            line.append(pick(vals) if len(vals) * 3 >= max(1, n) and vals else None)
         rows.append(line)
+    return rows, W, H, hit / float(land or 1)
+
+
+def read_kinds(img, water, palette, tol):
+    """(rows of 1 and up, a number in palette, and share of the land that matched). palette: [(name, colour), ...]."""
+    f = matcher([(float(i), c) for i, (_, c) in enumerate(palette)], tol, True)
+    rows, W, H, share = _blocks(img, water, f, lambda v: max(sorted(set(v)), key=v.count))
+    todo = [(x, y) for y in range(H) for x in range(W) if rows[y][x] is not None]
+    if not todo:
+        return None, 0.0
+    for x, y in todo:                           # empty squares take the kind of the nearest filled one
+        for a, b in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= a < W and 0 <= b < H and rows[b][a] is None:
+                rows[b][a] = rows[y][x]
+                todo.append((a, b))
+    return [[int(rows[y // BLOCK][x // BLOCK]) + 1 for x in range(img.w)] for y in range(img.h)], share
+
+
+def read(img, water, stops, tol, bands=False):
+    """(rows of metres at full size, share of the land that matched). water: rows, 1 = water; its heights are filled in."""
+    w, h = img.w, img.h
+    rows, W, H, share = _blocks(img, water, matcher(stops, tol, bands), lambda v: sorted(v)[len(v) // 2])
     if not _fill(rows, W, H):
         return None, 0.0
 
@@ -141,7 +188,7 @@ def read(img, water, stops, tol, bands=False):
             d, s = min(W - 1, c + 1), max(0.0, min(1.0, u - c))
             row.append(line[c] + (line[d] - line[c]) * s)
         out.append(row)
-    return out, hit / float(land or 1)
+    return out, share
 
 
 def _between(rows, W, H, marks):

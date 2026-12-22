@@ -52,6 +52,7 @@ class Layers:
         self.mount = None              # rows, 1 = marked as mountains
         self.realm = None              # rows, 0 = no realm, else a number of realm_names
         self.realm_names = {}
+        self.biome = None              # rows, number of a biome of mpw_gen on land
         self.found = 0                 # mountain symbols found by shape; 0 when the marks were given
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
@@ -346,6 +347,20 @@ def read_picture(path, opts):
                 else:
                     L.z[y][x] = max(1.0, L.z[y][x])
         L.notes.append("heights read from the colours of %.0f%% of the land; the rest is filled in from around it" % (100 * share))
+    if opts.get("biome_colours"):
+        import mpw_tints
+        known = [b for b, _ in G.BIOMES if b not in ("ocean", "lake")]
+        pal = mpw_tints.parse_kinds(opts["biome_colours"], known)
+        L.biome, share = mpw_tints.read_kinds(img, water, pal, opts.get("tol", 40.0))
+        if share < 0.2:
+            raise ValueError("%s: only %.0f%% of the land has a colour of --biome-colours" % (os.path.basename(path), 100 * share))
+        ids = [0] + [G.BIOME_ID[b] for b, _ in pal]
+        L.biome = [[ids[v] for v in r] for r in L.biome]
+        if L.mount is None and L.z is None and any(b == "alpine" for b, _ in pal):      # painted rock is high ground
+            top = G.BIOME_ID["alpine"]
+            rows = [bytearray(1 if v == top and not u else 0 for v, u in zip(r, q)) for r, q in zip(L.biome, water)]
+            L.mount = rows if any(map(any, rows)) else None
+        L.notes.append("biomes read from the colours of %.0f%% of the land; the rest takes the biome beside it" % (100 * share))
     if L.mount is None and L.z is None and opts.get("find_mountains", True):
         find_mountains(img, L, [[v / float(k) for v in box] for box in opts.get("ignore") or ()])
     return L, (w0, h0)
@@ -911,6 +926,9 @@ def sample(L, M):
                         for q in M["nb"][c] if out["realm"][q])
             if by:
                 out["realm"][c] = by[0][1]
+    if L.biome is not None:
+        out["biome"] = [L.biome[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))] if out["sd"][c] > 0 else -1
+                        for c, (x, y) in enumerate(zip(M["X"], M["Y"]))]
     # a lake smaller than a cell keeps the nearest land cell, so it is not lost
     grid = None
     for comp in blobs(L.lake, pw, ph, diagonal=False):
@@ -1314,6 +1332,7 @@ def build(data, out, version, language=None, keep=None):
     ex = {}
     climate = dict(G.CLIMATE_DEFAULT)
     temp, prec, biome = G.climate(seed, M, H, hyd, top, low, climate, extra=ex)
+    drawn_biomes(data, biome, ocean, hyd["lake"])
     lang = language or mpw_names.make_language(seed)
     recipe = dict(kind="world", seed=seed, generator=data["version"], tool="mapwright", tool_version=version,
                   title=data["title"],
@@ -1332,6 +1351,8 @@ def build(data, out, version, language=None, keep=None):
         recipe["projection"].update(units="1/1000 map unit", scale="one map unit is %.6g km" % kmu)
     recipe["import"] = dict(file="import.json", sources=data["sources"], layers=data["layers"], rivers=rep)
     fixed = None
+    if data.get("biome"):
+        recipe["params"]["biomes"] = "drawn"
     if data["places"]:
         ok = [not ocean[c] and hyd["lake"][c] < 0 for c in range(n)]
         fixed, left = place_cells(M, data["places"], ok, p["max_places"])
@@ -1347,6 +1368,13 @@ def build(data, out, version, language=None, keep=None):
     G.dump(os.path.join(out, "import.json"), data)
     return dict(out=out, cells=n, land_fraction=round(sum(1 for o in ocean if not o) / float(n), 3), fit=rep,
                 places_left_out=recipe["import"].get("places_left_out", 0), **info)
+
+
+def drawn_biomes(data, biome, ocean, lake):
+    """Put the biomes of the picture over the computed ones, on dry land."""
+    for c, v in enumerate(data.get("biome") or ()):
+        if v >= 0 and not ocean[c] and lake[c] < 0:
+            biome[c] = v
 
 
 def rebuild(d, tmp, language=None, keep=None):
@@ -1462,6 +1490,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         data["realm"] = [ids.index(v) if v else -1 for v in s["realm"]]
         layers["borders"] = "read from the picture" if opts.get("border_colour") else "imported"
         notes.append("%d realms with their borders kept; `gen realms --parent %s` draws them" % (len(ids), out))
+    if s.get("biome"):
+        data["biome"], layers["biomes"] = s["biome"], "read from the picture"
     if kmu:
         data["kmu"] = round(kmu, 9)
     r = build(data, out, version)

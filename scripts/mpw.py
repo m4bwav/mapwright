@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.25.0"
+VERSION = "1.26.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1831,7 +1831,7 @@ def cmd_import(a):
             polygons=a.polygons, ignore=boxes,
             mountain_colour=a.mountain_colour, mountain_box=peaks,
             find_mountains=not a.no_find_mountains, border_colour=a.border_colour,
-            height_colours=a.height_colours, height_bands=a.height_bands)
+            height_colours=a.height_colours, height_bands=a.height_bands, biome_colours=a.biome_colours)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -2959,6 +2959,7 @@ def build_parser():
     s.add_argument("--mountain-colour", help="picture: #rrggbb the mountains are drawn in, to estimate heights")
     s.add_argument("--border-colour", help="picture: #rrggbb of the lines between realms, solid or dashed")
     s.add_argument("--height-colours", metavar="#RRGGBB=M,...", help="picture: heights in metres by colour, as in its legend")
+    s.add_argument("--biome-colours", metavar="#RRGGBB=BIOME,...", help="picture: biomes by colour, as in its legend")
     s.add_argument("--height-bands", action="store_true", help="each of those colours is a flat band that starts at its height")
     s.add_argument("--no-find-mountains", action="store_true",
                    help="picture: do not look for mountain symbols by their shape")

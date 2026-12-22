@@ -9,6 +9,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+import mpw_edit as E  # noqa: E402
 import mpw_gen as G  # noqa: E402
 import mpw_import as I  # noqa: E402
 import mpw_read as R  # noqa: E402
@@ -68,6 +69,50 @@ class Tints(unittest.TestCase):
                     for a in [hill(x * 0.6, y * 0.6)] if 330 < x * 0.6 < 420 and 240 < y * 0.6 < 254]
             self.assertLess(max(name), 400)                     # the pale halo is not snow
             self.assertEqual([b for b in G.check(out) if b[2] is False], [])
+
+    def test_biomes_come_back_and_stay(self):
+        w, h, rows = 600, 400, []
+        for y in range(h):
+            row = bytearray()
+            for x in range(w):
+                c = (150, 195, 225)
+                if 60 <= x < 540 and 40 <= y < 360:             # forest, desert and rock side by side, unevenly lit
+                    c = [(95, 127, 90), (230, 210, 154), (185, 178, 166)][min(2, (x - 60) // 160)]
+                    c = [int(v * (0.92 if (y // 20) % 2 else 1.0)) for v in c]
+                row += bytes(c)
+            rows.append(row)
+        p = os.path.join(self.tmp, "k.png")
+        with open(p, "wb") as f:
+            f.write(R.png_rgb_bytes(w, h, rows))
+
+        def share(d, scale=0.6):
+            with open(os.path.join(d, "mesh.json"), encoding="utf-8") as f:
+                m = json.load(f)
+            ok = n = 0
+            for x, y, b, o, lake in zip(m["x"], m["y"], m["biome"], m["ocean"], m["lake"]):
+                x, y = x * scale, y * scale
+                if not o and lake < 0 and 80 < x < 520 and 60 < y < 340 and abs((x - 60) % 160 - 80) < 60:
+                    n += 1
+                    ok += G.BIOMES[b][0] == ("boreal forest", "subtropical desert", "alpine")[int((x - 60) // 160)]
+            return ok / float(n)
+        out = os.path.join(self.tmp, "k")
+        pal = "#5f7f5a=taiga,#e6d29a=desert,#b9b2a6=rock"
+        r = I.run_import([p], out, cells=3000, biome_colours=pal)
+        self.assertEqual((r["layers"]["biomes"], r["layers"]["mountains"]), ("read from the picture", "imported"))
+        self.assertGreater(share(out), 0.99)
+        with open(os.path.join(out, "mesh.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        mean = [[z for x, z, o in zip(m["x"], m["h"], m["ocean"]) if not o and a < x * 0.6 < a + 120] for a in (80, 400)]
+        self.assertGreater(sum(mean[1]) / len(mean[1]), 1.5 * sum(mean[0]) / len(mean[0]))      # painted rock is high
+        kid, new = os.path.join(self.tmp, "kid"), os.path.join(self.tmp, "new")
+        G.gen_region(out, (300, 200, 700, 500), 1500, kid, raster_px=128, version="1.26.0")
+        E.run(out, new, E.make_edit("raise", [(250, 300), (300, 350)], by=300))
+        self.assertGreater(share(kid), 0.97)
+        self.assertGreater(share(new), 0.99)
+        for d in (out, kid, new):
+            self.assertEqual([b for b in G.check(d) if b[2] is False], [])
+        with self.assertRaisesRegex(ValueError, "no biome 'swampland'"):
+            I.run_import([p], out + "2", cells=1000, biome_colours="#5f7f5a=swampland")
 
     def test_a_scale_that_does_not_fit_is_refused(self):
         p = self.picture(False)

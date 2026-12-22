@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-13 · 2026-12-22 · 1.26.0: biomes read from the colours of a picture
+- because: a map that paints its forests and deserts lost them on import, and computed ones took their place (gap in wishlist W3).
+- files: scripts/mpw_tints.py, scripts/mpw_import.py, scripts/mpw_gen.py, scripts/mpw_edit.py, scripts/mpw.py, tests/test_tints.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import PICTURE --biome-colours "#rrggbb=desert,..."` keeps the painted biomes, in regions and through edits too (recipe key `params.biomes`). Painted rock marks high ground. A folder without the key keeps every byte.
+
 ### C-20261222-12 · 2026-12-22 · 1.25.0: heights read from the tints of a picture
 - because: a map painted in height tints states its heights, and the import threw them away and guessed (gap in wishlist W6).
 - files: scripts/mpw_tints.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_tints.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
