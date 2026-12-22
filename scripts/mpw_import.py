@@ -332,7 +332,21 @@ def read_picture(path, opts):
         L.realm_names = {i: "Realm %d" % i for i in range(1, n + 1)}
         L.notes.append("%d areas read from the border lines; look at them, a gap in a line can join two and a narrow neck "
                        "can split one" % n)
-    if L.mount is None and opts.get("find_mountains", True):
+    if opts.get("height_colours"):
+        import mpw_tints
+        L.z, share = mpw_tints.read(img, water, mpw_tints.parse(opts["height_colours"]), opts.get("tol", 40.0),
+                                    opts.get("height_bands"))
+        if share < 0.2:
+            raise ValueError("%s: only %.0f%% of the land has a colour of --height-colours" % (os.path.basename(path), 100 * share))
+        deep = chamfer([bytearray(1 - v for v in r) for r in water], w, h)
+        for y in range(h):
+            for x in range(w):
+                if water[y][x]:                 # the sea floor is a guess, as it is without heights
+                    L.z[y][x] = -0.4 * G.ELEV_SEA * (1 - math.exp(-deep[y][x] * L.w / w / 285.0))
+                else:
+                    L.z[y][x] = max(1.0, L.z[y][x])
+        L.notes.append("heights read from the colours of %.0f%% of the land; the rest is filled in from around it" % (100 * share))
+    if L.mount is None and L.z is None and opts.get("find_mountains", True):
         find_mountains(img, L, [[v / float(k) for v in box] for box in opts.get("ignore") or ()])
     return L, (w0, h0)
 
@@ -1417,7 +1431,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
     if not (-90 <= lat_bottom <= 90 and -90 <= lat_top <= 90) or lat_top == lat_bottom:
         raise ValueError("latitudes run from 90 to -90 and must differ")
     lakes = any(s["lake"])
-    layers = dict(coast="imported", heights="imported" if s["z"] is not None else "estimated",
+    layers = dict(coast="imported", heights="estimated" if s["z"] is None else "read from the picture"
+                  if opts.get("height_colours") else "imported",
                   lakes="imported" if lakes else "computed" if s["z"] is not None else "none",
                   rivers="imported" if base.rivers else "computed",
                   names="imported" if base.names or base.pointed else "computed",

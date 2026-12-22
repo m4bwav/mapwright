@@ -8,6 +8,19 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-12 · 2026-12-22 · unittest (tests/), one process per file, and heights read from tints · Windows · 655 passed, 2 skipped
+- Worlds drawn in the topographic style at 1000 px (tints, hillshade, lettering, roads), imported at about 5000 cells, land heights compared cell by cell outside the legend. Tuned on seeds 1, 4, 7 and 12; seeds 2, 3, 8, 9, 13, 16, 20 and 21 were held out.
+
+| Held out, mean of 8 | Correlation | Mean error, m |
+|---|---|---|
+| estimated from coast and rivers | 0.25 | 735 |
+| `--height-colours` | 0.95 | 198 |
+| the same scale in flat bands, `--height-bands` | 0.95 | 227 |
+
+- Steps that mattered on the tuning seeds, mean error: 381 m at first, 335 m without 4 px along the shore, 226 m without 3 px beside ink, 177 m once a hillshade costs a pixel less (90 to 20). 2, 3 and 4.5 px beside ink agree within 5 m on maps; 4.5 also clears the corners of a wide halo.
+- One smooth hill, 3,600 m, drawn for the test: 21 m without shading, 59 m with; 318 m before the shading was made cheaper. Bars 100 m (bands 260 m, measured 205 m) and 400 m under a name in a pale halo (measured 281 m, 1,455 m when the halo is read as snow).
+- The largest error left is ground above the top colour of the scale (seeds 4 and 21).
+
 ### T-20261222-11 · 2026-12-22 · unittest (tests/), one process per file, and the gyre model · Windows · 653 passed, 2 skipped
 - Closed basin against the exact solution, largest error over the largest value: 0.079 at 30 cells, 0.047 at 60, 0.034 at 90.
 - The Earth at 3 degrees, 18 named currents written down with their directions before the first run: 17 right. Wrong: the flow through Drake Passage. A first run gave 16, on a coast that was missing Eurasia through a fault in the reader, and is not counted.

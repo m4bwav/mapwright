@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.24.0"
+VERSION = "1.25.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1830,7 +1830,8 @@ def cmd_import(a):
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
             polygons=a.polygons, ignore=boxes,
             mountain_colour=a.mountain_colour, mountain_box=peaks,
-            find_mountains=not a.no_find_mountains, border_colour=a.border_colour)
+            find_mountains=not a.no_find_mountains, border_colour=a.border_colour,
+            height_colours=a.height_colours, height_bands=a.height_bands)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -2957,6 +2958,8 @@ def build_parser():
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
     s.add_argument("--mountain-colour", help="picture: #rrggbb the mountains are drawn in, to estimate heights")
     s.add_argument("--border-colour", help="picture: #rrggbb of the lines between realms, solid or dashed")
+    s.add_argument("--height-colours", metavar="#RRGGBB=M,...", help="picture: heights in metres by colour, as in its legend")
+    s.add_argument("--height-bands", action="store_true", help="each of those colours is a flat band that starts at its height")
     s.add_argument("--no-find-mountains", action="store_true",
                    help="picture: do not look for mountain symbols by their shape")
     s.add_argument("--mountain-box", action="append", metavar="X0,Y0,X1,Y1",

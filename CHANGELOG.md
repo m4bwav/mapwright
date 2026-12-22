@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-12 · 2026-12-22 · 1.25.0: heights read from the tints of a picture
+- because: a map painted in height tints states its heights, and the import threw them away and guessed (gap in wishlist W6).
+- files: scripts/mpw_tints.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_tints.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import PICTURE --height-colours "#rrggbb=metres,..."` reads heights by colour, smooth or in flat bands (`--height-bands`), through a hillshade and past lettering. Without the option an import keeps every byte.
+
 ### C-20261222-11 · 2026-12-22 · 1.24.0: ocean gyres
 - because: currents were a rule by coast and latitude, so a map showed arrows at the coasts and no circulation (gap in wishlist W4).
 - files: scripts/mpw_gyres.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_gyres.py, references/cli-render.md, references/realistic-land.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
