@@ -104,9 +104,9 @@ def strip(dj, stages, m, title):
                                                                        (P.INK["transform"], "", "plates slide past")], "letters: the land each plate started with")
 
 
-def page(stages, m, title, lines, said, key, foot, more=""):
+def page(stages, m, title, lines, said, key, foot, more="", clear=False):
     """All stages on one page. lines(stage): [(kind, colour, width, dashes, edges)]. said(stage): its time in words. key: [(colour,
-    dashes, text)]. foot: a note at the right of the key. more: a line below it."""
+    dashes, text)]. foot: a note at the right of the key. more: a line below it. clear: letters keep off the edge and the time."""
     nx, ny, sp = m["nx"], m["ny"], m["sp"]
     s = WIDE / (nx * sp)
     high, gap = ny * sp * s, 12.0
@@ -134,6 +134,8 @@ def page(stages, m, title, lines, said, key, foot, more=""):
             if len(cells) < 0.004 * nx * ny:
                 continue
             a, b = sum(c % nx for c in cells) / len(cells), sum(c // nx for c in cells) / len(cells)
+            free = lambda c: 10 < (c % nx + 0.5) * sp * s < WIDE - 10 and (34 if (c % nx + 0.5) * sp * s < 24 + 7 * len(said(f)) else 12) < (c // nx + 0.5) * sp * s < high - 10      # noqa: B023, E731, E501
+            cells = [c for c in cells if free(c)] or cells if clear else cells
             c = min(cells, key=lambda c: ((c % nx - a) ** 2 + (c // nx - b) ** 2, c))
             o.append('<text class="plate" x="%.1f" y="%.1f" font-size="15" font-weight="bold" text-anchor="middle" stroke="#fff" stroke-width="3" '
                      'paint-order="stroke">%s</text>' % ((c % nx + 0.5) * sp * s, (c // nx + 0.5) * sp * s + 5, P.letter(p)))

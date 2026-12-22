@@ -214,6 +214,14 @@ class Worlds(unittest.TestCase):
         dj = load(self.past, "drift.json")
         when = texts(os.path.join(self.past, "history.svg"), "when")
         self.assertEqual((len(when), when[0], when[-1]), (6, "%d million years ago" % dj["myr"], "today"))
+        for g in ET.parse(os.path.join(self.past, "history.svg")).getroot().iter(SVG + "svg"):       # no letter under the time or over the edge
+            if g.get("class") == "stage":
+                said = next(t.text for t in g.iter(SVG + "text") if t.get("class") == "when")
+                for t in g.iter(SVG + "text"):
+                    if t.get("class") == "plate":
+                        x, y = float(t.get("x")), float(t.get("y"))
+                        self.assertTrue(8 < x < float(g.get("width")) - 8 and 12 < y < float(g.get("height")) - 4, (said, t.text, x, y))
+                        self.assertFalse(x < 20 + 7 * len(said) and y < 36, (said, t.text, x, y))
         cut = texts(os.path.join(self.past, "plates.svg"))
         self.assertEqual(cut[:1] + [t for t in cut if t == "today"], ["World seed 3, %d million years ago" % dj["myr"], "today"])
         root = ET.parse(os.path.join(self.past, "plates.svg")).getroot()
@@ -368,6 +376,13 @@ class Words(unittest.TestCase):
         names = [dict(kind="land", name="Oru", cells=[c for c, k in enumerate(lab) if k >= 0])]
         self.assertEqual(B.called(names, lab, 2, nx), ["Oru (west)", "Oru (east)"])
         self.assertEqual(B.called([], lab, 2, nx), ["land A", "land B"])
+        west, east = 5 * nx + 2, 5 * nx + 17                            # the source of the map wrote a name on each of them
+        self.assertEqual(B.called(names, lab, 2, nx, [(west, "Oru"), (east, "Ama")]), ["Oru", "Ama"])
+        self.assertEqual(B.called(names, lab, 2, nx, [(west, "Oru")]), ["Oru (west)", "Oru (east)"])
+        self.assertEqual(B.called(names, lab, 2, nx, [(west, "Old"), (east, "Ama")]), ["Oru (west)", "Oru (east)"])      # renamed since
+        M = dict(nx=20, ny=10, sp=50.0)
+        self.assertEqual(D._marked(dict(names=[["land", 7, "Oru"], ["sea", 9, "Deep"]], pointed=[dict(kind="land", x=120.0, y=60.0, name="Ama")]), M),
+                         [(7, "Oru"), (22, "Ama")])
 
 
 if __name__ == "__main__":

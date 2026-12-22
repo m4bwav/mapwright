@@ -29,7 +29,8 @@ _C = [
      "ODbL-1.0", "© OpenStreetMap contributors", 1.0, ["nominatim.openstreetmap.org"],
      "https://nominatim.openstreetmap.org/search", None, "1 req/s max, no autocomplete, no systematic queries, no private addresses"),
     ("natural-earth", "Natural Earth", "world country coast border river lake small scale atlas place",
-     "public domain", "Made with Natural Earth", 5, ["naciscdn.org", "www.naturalearthdata.com"],
+     "public domain", "Made with Natural Earth", 5, ["naciscdn.org", "www.naturalearthdata.com", "github.com/nvkelso/natural-earth-vector",
+                                                     "raw.githubusercontent.com/nvkelso/natural-earth-vector"],
      "https://www.naturalearthdata.com/downloads/", None, "bulk zips at 1:10m, 1:50m, 1:110m"),
     ("gadm", "GADM administrative areas", "border admin province county district",
      "non-commercial, no redistribution", "GADM 4.1, gadm.org", 5, ["geodata.ucdavis.edu", "gadm.org"],
@@ -37,7 +38,8 @@ _C = [
     ("geoboundaries", "geoBoundaries", "border admin province county district place",
      "per file: boundaryLicense in the API answer (often CC BY 4.0, some ODbL-1.0)",
      "geoBoundaries (Runfola et al. 2020), https://www.geoboundaries.org", 2,
-     ["www.geoboundaries.org", "github.com"], "https://www.geoboundaries.org/api.html", None,
+     ["www.geoboundaries.org", "github.com/wmgeolab", "raw.githubusercontent.com/wmgeolab", "media.githubusercontent.com/media/wmgeolab"],
+     "https://www.geoboundaries.org/api.html", None,
      "fetch the API answer (api/current/gbOpen/ISO/ADMn/) first: fetch records its boundaryLicense for each file"),
     ("geonames-dump", "GeoNames dump", "place name gazetteer city town",
      "CC BY 4.0", "GeoNames, CC BY 4.0", 86400, ["download.geonames.org"],
@@ -70,7 +72,8 @@ _C = [
      "CC BY 4.0", "© ESA WorldCover project / Contains modified Copernicus Sentinel data processed by ESA WorldCover consortium",
      2, ["esa-worldcover.s3.eu-central-1.amazonaws.com"], "https://esa-worldcover.org/", None, "3x3 deg tiles"),
     ("historical-basemaps", "Historical Basemaps (aourednik)", "history historical empire border ancient medieval time",
-     "GPL-3.0", "A. Ourednik, Historical Basemaps", 2, ["raw.githubusercontent.com", "github.com"],
+     "GPL-3.0", "A. Ourednik, Historical Basemaps", 2, ["raw.githubusercontent.com/aourednik/historical-basemaps",
+                                                        "github.com/aourednik/historical-basemaps"],
      "https://github.com/aourednik/historical-basemaps", None, "world borders by year"),
     ("cshapes", "CShapes 2.0", "history historical border country 1886 time",
      "CC BY-NC-SA 4.0", "Schvitz et al. 2022, CShapes 2.0", 5, ["icr.ethz.ch"], "https://icr.ethz.ch/data/cshapes/", None,
@@ -88,14 +91,14 @@ _C = [
      "public domain", "USGS Astrogeology Science Center and the mission team", 2,
      ["astrogeology.usgs.gov", "planetarymaps.usgs.gov"], "https://astrogeology.usgs.gov/search", None, ""),
     ("lola", "Moon LOLA", "moon lunar elevation planetary space",
-     "public domain", "NASA/GSFC/LOLA Science Team", 2, ["pds-geosciences.wustl.edu"],
+     "public domain", "NASA/GSFC/LOLA Science Team", 2, ["pds-geosciences.wustl.edu/missions/lro"],
      "https://pds-geosciences.wustl.edu/missions/lro/lola.htm", None, ""),
     ("mola", "Mars MOLA", "mars elevation planetary space",
-     "public domain", "NASA/JPL/GSFC MOLA Science Team", 2, ["pds-geosciences.wustl.edu"],
+     "public domain", "NASA/JPL/GSFC MOLA Science Team", 2, ["pds-geosciences.wustl.edu/missions/mgs"],
      "https://pds-geosciences.wustl.edu/missions/mgs/mola.html", None, ""),
     ("hyg", "HYG star database", "star stars galaxy sci-fi space catalogue",
-     "CC BY-SA 4.0", "HYG Database, David Nash (astronexus)", 2, ["raw.githubusercontent.com", "github.com",
-                                                                   "codeberg.org"],
+     "CC BY-SA 4.0", "HYG Database, David Nash (astronexus)", 2, ["raw.githubusercontent.com/astronexus", "github.com/astronexus",
+                                                                   "codeberg.org/astronexus"],
      "https://codeberg.org/astronexus/hyg", None, ""),
     ("gaia-dr3", "Gaia DR3", "star stars galaxy space catalogue",
      "CC BY-NC 3.0 IGO", "This work has made use of data from the ESA mission Gaia, processed by the Gaia DPAC", 2,
@@ -176,10 +179,12 @@ def check_url(url):
 
 
 def source_for(url):
-    h = _host(url)
+    """The source of the catalogue a file belongs to. On a host that many share, a source names its part of the address too."""
+    h, path = _host(url), urllib.parse.urlsplit(url).path.lower().rstrip("/") + "/"
     for s in CATALOGUE:
         for host in s["hosts"]:
-            if h == host or h.endswith("." + host):
+            host, _, part = host.lower().partition("/")
+            if (h == host or h.endswith("." + host)) and (not part or path.startswith("/" + part + "/")):
                 return s
     return None
 

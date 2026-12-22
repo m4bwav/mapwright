@@ -833,9 +833,10 @@ def drained(M, f, lakes):
     return z
 
 
-def called(names, lab, count, nx):
-    """What to call each piece: the name of the land most of it belongs to, with its side when several pieces share the name."""
-    votes, spot = {}, [[0, 0.0, 0.0] for _ in range(count)]
+def called(names, lab, count, nx, marks=()):
+    """What to call each piece: the name of the land most of it belongs to, with its side when several pieces share the name.
+    marks: [(cell, name)] as the source of the map wrote them; where one land carries two names, each piece has its own."""
+    votes, spot, own = {}, [[0, 0.0, 0.0] for _ in range(count)], {}
     for c, k in enumerate(lab):
         if k >= 0:
             spot[k] = [spot[k][0] + 1, spot[k][1] + c % nx, spot[k][2] + c // nx]
@@ -843,10 +844,15 @@ def called(names, lab, count, nx):
         for c in e["cells"] if e["kind"] == "land" else ():
             if lab[c] >= 0:
                 votes[(lab[c], i)] = votes.get((lab[c], i), 0) + 1
+        if e["kind"] == "land" and marks:
+            on = set(e["cells"])
+            here = [(c, v) for c, v in marks if c in on]
+            for c, v in here if e["name"] in [v for _, v in here] else ():
+                own.setdefault(lab[c], v)
     out = []
     for k in range(count):
         n, i = max(((v, -i) for (p, i), v in votes.items() if p == k), default=(0, 0))
-        out.append(names[-i]["name"] if n >= 0.3 * spot[k][0] else "")
+        out.append(own[k] if k in own else names[-i]["name"] if n >= 0.3 * spot[k][0] else "")
     for name in sorted(set(v for v in out if v and out.count(v) > 1)):
         same = [k for k, v in enumerate(out) if v == name]
         x, y = (sum(spot[k][i] for k in same) / sum(spot[k][0] for k in same) for i in (1, 2))
@@ -886,7 +892,7 @@ def start(parent, seed=None, myr=None, speed=None, guess=1):
             close[pair] = close.get(pair, 0) + (e["edges"] if e["type"] == "convergent" else -e["edges"])
         hold = [[i, j] for i in range(count) for j in range(i + 1, count) if close.get(tuple(sorted((of[i], of[j]))), 1) <= 0]
     s = dict(seed=w["seed"], myr=myr, speed=speed, guess=guess, hold=hold, km=round(M["sp"] * w["km"], 6), nx=M["nx"], ny=M["ny"], mesh=w["mesh"], band=list(w["band"]),
-             called=called(w["names"], lab, count, M["nx"]), lakes=w["lakes"], plate=w["plate"], z=z)
+             called=called(w["names"], lab, count, M["nx"], w["marks"]), lakes=w["lakes"], plate=w["plate"], z=z)
     return s, w
 
 
@@ -1216,7 +1222,7 @@ def strip(dj, stages, title):
     show = [dict(f, z=[v / 1000.0 for v in f["z"]], root=[p if t == LAND else -1 for p, t in zip(f["who"], f["what"])]) for f in stages]
     return mpw_strip.page(show, m, title, lines, lambda f: mpw_strip.when(dj["from"]["before"] - f["t"]),
                           [(TEAR, "5 3", "will tear here"), ("#fff", "", "new sea floor comes up here")], "letters: the lands of today",
-                          ", ".join("%s %s" % (P.letter(i), p["name"]) if p["name"] != "land " + P.letter(i) else p["name"] for i, p in enumerate(dj["pieces"])))
+                          ", ".join("%s %s" % (P.letter(i), p["name"]) if p["name"] != "land " + P.letter(i) else p["name"] for i, p in enumerate(dj["pieces"])), True)
 
 
 def write(out, dj, stages, title):

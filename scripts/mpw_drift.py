@@ -633,7 +633,16 @@ def from_map(folder, seed=None, back=False):
                 band=(q["lat_top"], q["lat_bottom"]), raster=q["raster_px"], places=q.get("max_places", TOWNS),
                 lakes=[c for c, o in enumerate(near) if m["lake"][o] >= 0], bounds=plates["boundaries"] if plates else [], plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
                 before=old["before"] + old["myr"] if "before" in old else 0.0,
-                sources=given["sources"] if given else [], names=_named(folder, m, near), folder=folder)
+                sources=given["sources"] if given else [], names=_named(folder, m, near), marks=_marked(given, M), folder=folder)
+
+
+def _marked(given, M):
+    """Where the source of an imported map wrote the names of lands: [(cell, name)]. Two of them may stand on one land."""
+    if not given:
+        return []
+    nx, ny, sp = M["nx"], M["ny"], M["sp"]
+    spot = lambda p: min(ny - 1, int(p["y"] / sp)) * nx + min(nx - 1, int(p["x"] / sp))        # noqa: E731
+    return [(c, v) for k, c, v in given["names"] if k == "land"] + [(spot(p), p["name"]) for p in given.get("pointed", []) if p["kind"] == "land"]
 
 
 def _named(folder, m, near):
