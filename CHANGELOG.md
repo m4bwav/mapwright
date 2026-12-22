@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-4 · 2026-12-22 · 1.18.0: maps made from a world follow its edits
+- because: after `edit`, regions, realm maps and plate maps still showed the old world, and each had to be made again with its first options (gap left in wishlist W2).
+- files: scripts/mpw.py, tests/test_edit.py, references/editing-worlds.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`remake DIR` makes a folder again from its recipe and says which files changed. `--parent` makes it from another folder.
+
 ### C-20261222-3 · 2026-12-22 · 1.17.0: draw the shapes of an edit
 - because: the shape of a new coast or island had to be typed point by point (gap left in wishlist W2).
 - files: scripts/mpw_edit.py, scripts/mpw.py, tests/test_edit.py, references/editing-worlds.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

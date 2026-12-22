@@ -12,6 +12,9 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-4 · 2026-12-22 · unittest (tests/), one process per file · Windows · 634 passed, 2 skipped
+- A region, a realm map and a plate map of a world: `remake` changes nothing while the world is the same, and after an edit each passes `check`. The remade region is byte for byte the one a new `zoom` of the edited world gives.
+
 ### T-20261222-3 · 2026-12-22 · unittest (tests/), one process per file · Windows · 633 passed, 2 skipped
 - An outline and a point from one GeoJSON file give the same 8 files, byte for byte, as the same two edits typed.
 
