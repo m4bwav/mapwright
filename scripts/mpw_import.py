@@ -23,6 +23,8 @@ import mpw_read as R
 LONG = G.WORLD
 FILL_PX = 700           # working raster for vector and point inputs, long side
 MAX_PX = 1400           # pictures larger than this are thinned by whole steps
+FRAME = 8               # a frame or margin takes at most this part of the longer side, on each side
+RIM, RIM_INNER, RIM_OWN = 3.5, 3.0, 0.5       # the white rim of lettering, in pixels of a picture 1000 wide (T-20261222-22)
 LAKE_SHARE = 0.02       # enclosed water under this share of the map is a lake, not a sea
 STEP = 2e-5             # least drop per cell along a drawn river, height units (6 cm)
 LAKE_DEPTH = 0.01       # depth given to a drawn lake, height units (30 m)
@@ -269,6 +271,18 @@ def read_picture(path, opts):
         raise ValueError("%s: no %s found by colour; name the sea with --sea-colour #rrggbb or the land with "
                          "--land-colour" % (os.path.basename(path), "water" if share == 0 else "land"))
     ink = R.make_mask(img, cls="ink")
+    light = R.make_mask(img, cls="light")
+    if any(map(any, light)) and any(map(any, ink)):
+        for _ in range(2):          # the second time from the letters with their rims, which closes the gaps between them
+            _rims(light, ink, w, h)
+    left, top, right, bottom = _frame(img)
+    if left:
+        if left * k > 2:
+            L.notes.append("the frame or margin around the map (left %d, top %d, right %d, bottom %d pixels) is left out"
+                           % tuple(v * k for v in (left, top, right, bottom)))
+        for y in range(h):
+            for x in range(w) if y < top or y >= h - bottom else list(range(left)) + list(range(w - right, w)):
+                ink[y][x] = 1
     for x0, y0, x1, y1 in opts.get("ignore") or ():        # legend, title, scale bar: take the side around the box
         if not (0 <= x0 < x1 <= w0 and 0 <= y0 < y1 <= h0):
             raise ValueError("--ignore %g,%g,%g,%g lies outside the %d x %d picture" % (x0, y0, x1, y1, w0, h0))
@@ -398,6 +412,64 @@ def find_mountains(img, L, skip=()):
             for q in range(max(0, a), min(w, b + 1)):
                 marks[y + j][q] = 1
     L.mount, L.found = spread(marks, w, h, MARK_FOUND * w / L.w), len(pts)
+
+
+def _frame(img, tol=40.0):
+    """Width of the frame or page margin around the map on each side (left, top, right, bottom), in pixels. A frame is a band
+    of one colour, not blue, along all four sides, and it ends at once on each; land that reaches the edge ends bit by bit."""
+    w, h, most = img.w, img.h, max(img.w, img.h) // FRAME
+    a = [0, 0, 0, 0]
+
+    def share(side, i, c):
+        """How much of the i-th line from that side has colour c, between the frame found so far."""
+        if side % 2:
+            row = img.rows[i if side == 1 else h - 1 - i]
+            px = [row[3 * x:3 * x + 3] for x in range(a[0], w - a[2])]
+        else:
+            x = 3 * (i if side == 0 else w - 1 - i)
+            px = [img.rows[y][x:x + 3] for y in range(a[1], h - a[3])]
+        return sum(1 for p in px if (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2 <= tol * tol) / float(len(px))
+
+    while True:
+        x, y = a[0], (a[1] + h - a[3]) // 2
+        c = tuple(img.rows[y][3 * x:3 * x + 3])
+        if R.classify(*c) == "water":
+            return a
+        ends = []
+        for side in range(4):
+            i = a[side]
+            while i < most and share(side, i, c) >= 0.98:
+                i += 1
+            if i == a[side] or i >= most or share(side, i + 2, c) > 0.5:
+                return a
+            ends.append(i)
+        a = ends
+
+
+def _rims(white, ink, w, h):
+    """Add to the ink the white rim of lettering, and what lies between a letter and its rim (smoothed edges take any colour).
+    White ground that a disc of RIM pixels fits into, such as snow or paper, stays, and dark ground is no lettering."""
+    r, inner = (v * max(w, h) / 1000.0 for v in (RIM, RIM_INNER))
+    deep = chamfer([bytearray(1 - v for v in row) for row in ink], w, h)       # dark ground is no lettering
+    dark = [bytearray(1 if v > r else 0 for v in row) for row in deep]
+    if any(map(any, dark)):
+        dark = chamfer(dark, w, h)
+        by = chamfer([bytearray(1 if v and q > r + 0.5 else 0 for v, q in zip(a, b)) for a, b in zip(ink, dark)], w, h)
+    else:
+        by = chamfer(ink, w, h)
+    d = chamfer([bytearray(0 if a or v <= 1.5 else 1 for a, v in zip(p, q)) for p, q in zip(white, by)], w, h)
+    own = chamfer([bytearray(1 - v for v in row) for row in white], w, h)
+    core = [bytearray(1 if a > r and b > r * RIM_OWN else 0 for a, b in zip(p, q)) for p, q in zip(d, own)]
+    wide = chamfer(core, w, h) if any(map(any, core)) else None
+    rim = [bytearray(1 if white[y][x] and by[y][x] <= r + 1 and (wide is None or wide[y][x] > r + 0.5) else 0 for x in range(w))
+           for y in range(h)]
+    if not any(map(any, rim)):
+        return
+    to = chamfer(rim, w, h)
+    for y in range(h):
+        for x in range(w):
+            if rim[y][x] or by[y][x] <= inner and to[y][x] <= inner:
+                ink[y][x] = 1
 
 
 def _vote_ink(water, ink, w, h):
