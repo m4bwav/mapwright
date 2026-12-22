@@ -337,6 +337,9 @@ def dungeon_svg(rc, gj, st, markers, labels_after):
     if smooth:
         o += cave_depth(g, w, h, pps, seed, fpath, st, floor, look)
     cells = cave.get("cells")
+    pools = {tuple(c) for c in gj.get("water") or ()}
+    if pools:       # water squares of an imported dungeon
+        cells = ["".join("~" if (x, y) in pools else "." for x in range(w)) for y in range(h)]
     if cells:
         wet = loops(lambda x, y: cells[y][x] == "~", w, h)
         if wet:
@@ -385,20 +388,26 @@ def dungeon_svg(rc, gj, st, markers, labels_after):
     o.append("</g>")
     o.append('<path class="walls" d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" '
              'stroke-linecap="round"/>' % (fpath, st["wall"], _f(max(4.0, pps * 0.14))))
-    secret = set()
+    if gj.get("thin_walls"):
+        o.append('<path class="thin-walls" d="%s" fill="none" stroke="%s" stroke-width="%s"/>'
+                 % ("".join("M%d %dL%d %d" % (a[0] * pps, a[1] * pps, b[0] * pps, b[1] * pps)
+                            for a, b in gj["thin_walls"]), st["wall"], _f(max(4.0, pps * 0.14))))
+    if gj.get("columns"):
+        o.append('<g class="columns" fill="%s">' % st["wall"])
+        o.extend('<circle cx="%s" cy="%s" r="%s"/>' % (_f(x * pps), _f(y * pps), _f(pps * 0.2)) for x, y in gj["columns"])
+        o.append("</g>")
+    secret = {tuple(c) for c in gj.get("secrets") or ()}
     gr = gj.get("graph")
     if gr:
-        secret = {tuple(e["door"]) for e in gr["edges"] if e.get("secret")}
+        secret |= {tuple(e["door"]) for e in gr["edges"] if e.get("secret")}
     o += door_svg(g, w, h, pps, st, secret)
     if gj.get("rooms") and gj.get("entrance"):
         ex, ey = gj["entrance"]
         o += stairs_svg(ex, ey - 1 if ey > 0 and g[ey - 1][ex] == FLOOR else ey, pps, st["wall"])
     if gj.get("goal"):
         o.append(markers(gj, pps))
-    cands = []
-    for r in gj.get("rooms", []):
-        cands.append((str(r["id"] + 1), (r["x"] + r["w"] / 2) * pps, (r["y"] + r["h"] / 2) * pps + pps * 0.3,
-                      max(12.0, pps * 0.6)))
+    import mpw_places
+    cands = mpw_places.grid_labels(gj, pps, max(12.0, pps * 0.6))
     size = max(16.0, pps * 0.66)
     ty = pps * 0.75 + size * 0.2
     import mpw_render as R

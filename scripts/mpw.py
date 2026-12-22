@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.6.1"
+VERSION = "1.7.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1651,6 +1651,26 @@ def cmd_gen_geo(a):
             "%s %s" % (k, v) for k, v in r.items() if k not in ("out", "times")), r["times"]["total"]))
 
 
+def _print_place(r, as_json):
+    if as_json:
+        print(json.dumps(r, indent=1))
+        return
+    if r["kind"] == "dungeon":
+        print("wrote %s: dungeon %s, %dx%d squares, %d rooms, %d doors (%d secret), %d notes in %.1f s"
+              % (r["out"], r["name"], r["w"], r["h"], r["rooms"], r["doors"], r["secret_doors"], r["notes"], r["seconds"]))
+        if r["thin_walls"]:
+            print("note: %d walls between touching squares kept as lines; path does not see them"
+                  % r["thin_walls"])
+        if r["water_off"]:
+            print("note: %d water squares outside the rooms left out" % r["water_off"])
+        return
+    print("wrote %s: city %s in %.1f s" % (r["out"], r["name"], r["seconds"]))
+    print("imported: " + ", ".join("%d %s" % (n, k) for k, n in r["counts"].items() if k not in ("district", "gate")))
+    print("computed: %d gates, where a road meets the wall" % r["counts"].get("gate", 0))
+    if r["dropped"]:
+        print("note: %d outlines without area left out" % r["dropped"])
+
+
 def cmd_import(a):
     _gen()
     import mpw_import
@@ -1663,6 +1683,13 @@ def cmd_import(a):
         boxes = [tuple(float(v) for v in b.split(",")) for b in a.ignore or ()]
         if any(len(b) != 4 for b in boxes):
             raise ValueError("--ignore wants x0,y0,x1,y1 in pixels")
+        import mpw_watabou
+        kind, doc = mpw_watabou.read(a.inputs[0])
+        if kind:
+            if len(a.inputs) > 1:
+                raise ValueError("a Watabou %s export is imported on its own" % kind)
+            r = mpw_watabou.run(a.inputs[0], kind, doc, a.out, seed=a.seed, title=a.title, pps=a.pps, version=VERSION)
+            return _print_place(r, a.json)
         r = mpw_import.run_import(
             a.inputs, a.out, seed=a.seed, cells=a.cells, lat_top=a.lat_top, lat_bottom=a.lat_bottom,
             raster_px=a.raster, version=VERSION, title=a.title, plates=a.plates, max_places=a.max_places,
@@ -2537,7 +2564,7 @@ def build_parser():
     s.set_defaults(fn=cmd_read)
 
     s = sub.add_parser("import", help="turn a map made elsewhere (picture, heightmap, GeoJSON, Azgaar .map) into a "
-                                      "world recipe folder")
+                                      "world recipe folder, or a Watabou JSON export into a dungeon or city")
     s.add_argument("inputs", nargs="+", help="the first sets the frame; later ones add layers it lacks")
     s.add_argument("--out", required=True)
     s.add_argument("--seed", type=int, default=1, help="for what is filled in or computed: mesh, names, plates")
@@ -2554,6 +2581,7 @@ def build_parser():
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
     s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1",
                    help="picture: a box in pixels to skip, such as a legend or title (repeat for more)")
+    s.add_argument("--pps", type=int, help="Watabou dungeon: pixels per square of map.png (default 70)")
     s.add_argument("--polygons", choices=["land", "water"], default="land", help="GeoJSON: what a plain polygon is")
     s.add_argument("--bbox", help="GeoJSON: W,S,E,N of the map (default: the data plus 5 percent)")
     s.add_argument("--gcp", action="append", help="picture or heightmap: px,py,lon,lat (3 or more)")

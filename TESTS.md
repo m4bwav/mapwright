@@ -12,6 +12,10 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-3 · 2026-12-21 · unittest (tests/), one process per file · Windows · 549 passed, 2 skipped
+- `import` of 14 real One Page Dungeon exports (versions 1.1.1 and 1.2.4b) and 2 real city exports (0.12.3, one on a coast with a castle, one on a river), not kept here: no failing check bar on any. The floor squares equal the squares of the export on all 14, apart from the corners cut from round rooms. All 939 buildings keep their coordinates exactly.
+- One of the 14 has two passages side by side with only a wall line between them. The line is kept for drawing and for Universal VTT; `path` moves by squares and does not see it.
+
 ### T-20261221-2 · 2026-12-21 · unittest (tests/), one process per file · Windows · 543 passed, 2 skipped
 - `import` of a finished picture: world seed 7 rendered in the topographic style with labels, roads, legend, title, scale bar and north arrow (1000 px). Land and sea agree on 93.1 percent of cells, 96.0 with the four boxes ignored. 76.6 percent of the original river cells are found, 62.6 percent of the imported ones match; lettering and roads cut the rivers.
 

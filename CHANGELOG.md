@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-3 · 2026-12-21 · 1.7.0: import Watabou dungeons and cities
+- because: a dungeon or city made in One Page Dungeon or Medieval Fantasy City Generator could not be checked, restyled or exported to a virtual tabletop (wishlist W1, second part).
+- files: scripts/mpw_watabou.py, scripts/mpw_places.py, scripts/mpw_tactical.py, scripts/mpw.py, tests/test_watabou.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`import` reads the JSON export of either generator. A dungeon keeps its rooms, round rooms, door kinds, secret doors, notes, columns and water. A city keeps its buildings, roads, walls, river, sea, piers, fields, greens and named districts; gates are worked out where a road meets the wall, and the wall is left open along the shore. The renderers draw water, columns, walls between touching squares, fields, piers and shorelines when a recipe holds them. The player copy also drops note text and hidden notes. Generated cities and dungeons are byte-identical to 1.6.1.
+
 ### C-20261221-2 · 2026-12-21 · 1.6.1: skip the legend when importing a picture
 - because: a legend, title, scale bar or compass on a finished map came in as land.
 - files: scripts/mpw_import.py, scripts/mpw.py, tests/test_import.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

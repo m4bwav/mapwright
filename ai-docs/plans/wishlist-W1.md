@@ -31,7 +31,13 @@ On generated worlds, exported and imported again at the same cell count:
 
 ## State
 
-The first release shipped in 1.6.0. The Watabou reader is the second.
+The first release shipped in 1.6.0, `--ignore` in 1.6.1 and the Watabou reader in 1.7.0. W1 is done.
+
+## Second release: Watabou exports
+
+- `scripts/mpw_watabou.py`. One Page Dungeon JSON becomes a `dungeon` recipe, Medieval Fantasy City Generator JSON a `city` recipe. import.json holds the used parts and `check` rebuilds from it.
+- Bars: the floor squares equal the export's (round rooms lose their corners), every city shape keeps its coordinates, every check bar passes on real exports, generated places stay byte-identical. All met (TESTS.md T-20261221-3).
+- The village and other Watabou generators were not tried. No real export was looked at, so they are not claimed.
 
 ## Not in W1
 
