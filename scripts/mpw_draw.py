@@ -79,15 +79,19 @@ class Table:
         return self.state(E.report(r))
 
 
-def make_server(src, out, style="topographic", port=0):
+def make_server(src, out, style="topographic", port=0, plates=None):
     """HTTP server of a page to draw on, bound to 127.0.0.1. Only the page it serves holds the key its commands want.
-    src: a world folder to edit, or a picture to mark and import."""
+    src: a world folder to edit, or a picture to mark and import.
+    plates: the version to write, for a page that draws plate boundaries on the world."""
     if style not in D.STYLES:
         raise ValueError("unknown style %r (%s)" % (style, ", ".join(D.STYLES)))
     flat, key = os.path.isfile(src), secrets.token_urlsafe(24)
     if flat:
         import mpw_marks
         table, name = mpw_marks.Marks(src, out, style), mpw_marks.PAGE
+    elif plates:
+        import mpw_sketch
+        table, name = mpw_sketch.Sketch(src, out, style, plates), mpw_sketch.PAGE
     else:
         table, name = Table(src, out, style), PAGE
         table.picture(style)
@@ -121,11 +125,11 @@ def make_server(src, out, style="topographic", port=0):
                 self.send(200, page, "text/html")
             elif path == "/map.svg":
                 want = next((v[6:] for v in query.split("&") if v.startswith("style=")), style).replace("%20", " ").replace("+", " ")
-                if want not in D.STYLES:
+                if want not in D.STYLES and not (plates and want == "plates"):
                     return self.send(404, dict(error="no such style"))
                 try:
                     self.send(200, table.picture(want), "image/svg+xml")
-                except ValueError as e:
+                except (ValueError, OSError) as e:
                     self.send(400, dict(error=str(e)))
             elif path == "/picture" and flat:
                 self.send(200, table.raw, table.mime)

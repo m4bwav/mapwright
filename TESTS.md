@@ -8,6 +8,23 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-28 · 2026-12-22 · unittest (tests/), one process per file, and drawn plate boundaries on twelve worlds · Windows · 708 run, 706 passed, 2 skipped
+- Worlds 1, 2, 3, 5, 7, 9, 12, 14, 16, 20, 21 and 23. The boundaries of seven fitted plates were taken as drawn lines, both ends of every line longer than 2.6 gaps plus 20 units cut off by half to a whole gap, and every point moved by 2 units at random. Share of the cells in the right plate:
+
+| Gap, units of 1000 | mean | worst | right number of plates |
+|---|---|---|---|
+| 0 | 99.2% | 98.9% | 12 of 12 |
+| 15 | 99.1% | 98.7% | 12 of 12 |
+| 30 | 98.1% | 87.5% | 11 of 12 |
+| 45 | 97.2% | 85.3% | 9 of 12 |
+
+- Before two fixes, a gap of 30 lost a plate on five of the twelve: an end near the map edge went to the end of its neighbour, and a short line that touched another at its start counted as done at its end.
+- The plates each world grew from, drawn with their true kinds (22 to 26 lines): 98 percent of the length has the kind asked for on average, 96 at worst.
+- Are the reports true? Four plates with kinds drawn at random, against 1,500 sets of motions tried at random. A least squares answer alone fell behind them on 10 of 12, by up to 32 points. The search that replaced it is at most 3 points behind (World 20: 86 against 89 percent) and up to 15 ahead. So a report says that no motion was found, not that none exists. A line round one plate is the exception: it cannot be one kind on every side.
+- Old folders: the fit on worlds 2, 7 and 14 has the same bytes in 1.39.0 and here.
+- 25 lines around 14 plates take 2.6 s, five lines half a second.
+- The page was tried in Chrome: lines drawn, a folder opened again, plates fitted as a start. Changing the kind of a line there was not tried by hand. No console errors.
+
 ### T-20261222-27 · 2026-12-22 · unittest (tests/), one process per file, and the dots of towns on worlds drawn in four styles · Windows · 702 run, 700 passed, 2 skipped
 - Generated worlds drawn at 1000 pixels, legend and title boxed. A find is right within 3 pixels of a town of the world. Villages without a dot on the map, or under a label, count as missed.
 

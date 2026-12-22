@@ -11,6 +11,7 @@ How mapwright draws geologic maps, and what a reader expects from one. Load this
 | Stratigraphic column | `gen geology` | right of `map.svg` | Units oldest at the bottom, symbol, period, rock and thickness |
 | Block diagram | `gen geology` | `block.svg`, `block.obj` | The land surface coloured by unit with two cut faces showing the layers |
 | Plate tectonic map | `gen tectonic --parent WORLD` | `map.svg` | Plates, convergent, divergent and transform boundaries, subduction teeth, arc volcanoes, plate motion |
+| Plates drawn by hand | `gen tectonic --parent WORLD --boundary "KIND:X,Y X,Y"`, or `serve WORLD --plates` | `map.svg`, `tectonic.json` | The same, from lines you draw (1.40.0) |
 | Plates fitted to a map | `gen tectonic --parent IMPORTED [--plates N]`, or `--fit` on a generated world | `map.svg`, `tectonic.json` | The same, but worked out from the land as drawn (1.14.0) |
 
 ## How the geology is made
@@ -49,7 +50,7 @@ Because of that, the map obeys the rules a geologist reads:
 
 ## Plates fitted to the land (1.14.0)
 
-An imported map has no plates of its own. `gen tectonic` then finds plates that would explain what is drawn:
+Plates drawn by hand are the third way (1.40.0), see Plates drawn by hand below. An imported map has no plates of its own. `gen tectonic` then finds plates that would explain what is drawn:
 
 1. Mountain belts, coasts with mountains behind them, curved island chains and the middle of open seas count as signs of a boundary.
 2. Plates grow between those signs. Boundaries with few signs along them are dropped.
@@ -62,3 +63,13 @@ An imported map has no plates of its own. `gen tectonic` then finds plates that 
 - A map without heights and without marked mountains gives little to go on: 0.37 to 0.50 against 0.30 to 0.35. Mark the mountains at import (`--mountain-colour`, `--mountain-box`) first: 0.66 to 0.69.
 - Peaks drawn on a picture are found by shape since 1.19.0, and that is enough: over 22 worlds the fit scores 0.31 to 0.32 within 40 units against 0.19 to 0.22 by chance, better than chance on 18. A bare coast stays near chance. Taking the middle of the land for high ground won on 12 worlds (0.29 against 0.19) and not on 10 others (0.21 against 0.22), so it was left out.
 - The map is taken as flat, plates shift but do not turn, and nothing is said about the past.
+
+## Plates drawn by hand
+
+`MPW gen tectonic --parent WORLD --out DIR --boundary "closing:640,40 650,200 530,560" --boundary "parting:30,480 490,600"` (1.40.0), or `--lines FILE.geojson` with LineStrings or rings whose `kind` is closing, parting or sliding. Coordinates are map units, y down; a GeoJSON uses the metres of features.geojson. Without a kind the land decides, as in the fit. `MPW serve WORLD --plates --out DIR --open` is the same with a mouse, and it can start from fitted plates.
+
+- An end within 60 units of another line or the edge is joined to it. One further off is carried straight on until it meets something. The command names each stretch it added: pass that on.
+- A tail that has run over another line stays loose and parts nothing. Enclosed scraps under 0.3 percent of the map join the plate beside them.
+- Each plate gets one motion, searched for so that most of the lines are the kind asked for. The kinds on the map follow from the motions, never the other way round.
+- A line that is another kind along more than 30 percent of its length is reported. "It turns too much" is certain: a plate moves one way, so a ring cannot close on every side. "No motion was found" is the result of a search and not a proof. The usual cure is one more line, so that the plate on the far side is a plate of its own.
+- Plates shift and do not turn, the land does not change, and which side goes under follows from where land lies by the boundary.

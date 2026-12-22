@@ -376,16 +376,9 @@ def motions(edges, want, count):
     return [[v[0] / big, v[1] / big] for v in vel]
 
 
-def fit(m, seed, plates=None):
-    """Fitted plates for a world's mesh: plate per cell, plates, boundaries by type with their edges, volcanoes."""
+def asked(m, edges, belt, to_land):
+    """What the land asks of each edge, as (closing speed, weight): a range close by closes, the open sea parts."""
     nx, ny, sp = m["nx"], m["ny"], m["sp"]
-    ev, belt, to_sea, to_land = evidence(m, seed)
-    lab, k = watershed(ev, nx, ny)
-    lab, k = merge(lab, k, ev, nx, ny, plates)
-    lab = whole(smooth(lab, nx, ny), nx, ny)
-    count = max(lab) + 1
-    edges = edges_of(lab, m)
-    # what the land says at each edge: the strongest range close by (closing), or open sea (opening)
     r = max(1, int(round(90.0 / sp)))
     want = []
     for a, b, _, _, _ in edges:
@@ -402,14 +395,38 @@ def fit(m, seed, plates=None):
             want.append((-0.5, 0.35 * min(1.0, d / 120.0)))
         else:
             want.append((0.0, 0.1))
-    vel = motions(edges, want, count)
+    return want
+
+
+def kinds_of(edges, vel):
+    """The kind each edge has under these motions, and its closing speed against the fastest boundary."""
     top = max([math.hypot(vel[p][0] - vel[q][0], vel[p][1] - vel[q][1]) for _, _, (p, q), _, _ in edges] + [1e-9])
-    groups = {}
-    for a, b, (p, q), u, v in edges:
+    kind, speeds = [], []
+    for _, _, (p, q), u, v in edges:
         rx, ry = vel[p][0] - vel[q][0], vel[p][1] - vel[q][1]
         close, speed = rx * u + ry * v, math.hypot(rx, ry)
-        t = "transform" if speed < 0.06 * top or abs(close) < 0.45 * speed else "convergent" if close > 0 else "divergent"
-        groups.setdefault((p, q, t), []).append([a, b, close / top])
+        kind.append("transform" if speed < 0.06 * top or abs(close) < 0.45 * speed else "convergent" if close > 0 else "divergent")
+        speeds.append(close / top)
+    return kind, speeds
+
+
+def fit(m, seed, plates=None):
+    """Fitted plates for a world's mesh: plate per cell, plates, boundaries by type with their edges, volcanoes."""
+    nx, ny, sp = m["nx"], m["ny"], m["sp"]
+    ev, belt, to_sea, to_land = evidence(m, seed)
+    lab, k = watershed(ev, nx, ny)
+    lab, k = merge(lab, k, ev, nx, ny, plates)
+    lab = whole(smooth(lab, nx, ny), nx, ny)
+    count = max(lab) + 1
+    edges = edges_of(lab, m)
+    return finish(m, seed, lab, edges, motions(edges, asked(m, edges, belt, to_land), count), belt, to_land)
+
+
+def finish(m, seed, lab, edges, vel, belt, to_land):
+    """Boundaries by kind, what goes under, and volcanoes, for plates with their motions."""
+    count, groups = len(vel), {}
+    for (a, b, (p, q), _, _), t, close in zip(edges, *kinds_of(edges, vel)):
+        groups.setdefault((p, q, t), []).append([a, b, close])
     total = {}
     for (p, q, _), e in groups.items():
         total[(p, q)] = total.get((p, q), 0) + len(e)
@@ -608,7 +625,7 @@ def along(line, gap):
         run += d
 
 
-def draw(m, f, coast, title):
+def draw(m, f, coast, title, head="Plates that would explain %s", foot="one plausible answer among many; arrows show relative motion"):
     """The plate map: as wide and high as the world, with a key below. coast: coast lines in map units."""
     nx, ny, sp, ox, oy = m["nx"], m["ny"], m["sp"], m["gx0"], m["gy0"]
     W, H = nx * sp, ny * sp
@@ -689,8 +706,8 @@ def draw(m, f, coast, title):
     o.append("</g>")
     t = title.replace("&", "&amp;").replace("<", "&lt;")
     y = H + 26
-    o.append('<g font-family="sans-serif" font-size="13" fill="#222"><text x="16" y="%.1f" font-size="17">Plates that would explain %s</text>'
-             '<text x="%.1f" y="%.1f" text-anchor="end" fill="#666">one plausible answer among many; arrows show relative motion</text>' % (y, t, W - 16, y))
+    o.append('<g font-family="sans-serif" font-size="13" fill="#222"><text x="16" y="%.1f" font-size="17">%s</text>'
+             '<text x="%.1f" y="%.1f" text-anchor="end" fill="#666">%s</text>' % (y, head % t, W - 16, y, foot))
     y += 28
     bar = '<path d="M0 0h40" stroke="%s" stroke-width="%s"/>'
     x = 16.0
