@@ -8,6 +8,14 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-25 · 2026-12-22 · unittest (tests/), one process per file, and rivers of six line maps · Windows · 692 passed, 2 skipped
+- Pictures: the six in the fantasy style of T-20261222-24, river colour #46607a, lines of 1 to 2 pixels.
+- Of the length read, 90 to 100 percent lies within 4 pixels of a river or a lake shore.
+- Of the river length that no road or lake covers, 57 to 84 percent is read. Most of the rest lies under a name or a town, or is a stretch under 14 pixels.
+- Lakes: 65 to 81 percent of the area on the three maps with lakes of more than 100 pixels, at most 10 pixels wrongly wet. Lakes under 40 pixels are not read (the other three maps).
+- Leaving out short lines instead of letter edges was tried: a limit of 18 pixels lost up to 16 points of river length.
+- The colour cannot part rivers from roads when both are drawn in the same ink, as in the ink-and-parchment style.
+
 ### T-20261222-24 · 2026-12-22 · unittest (tests/), one process per file, and line maps of six worlds · Windows · 691 passed, 2 skipped
 - Pictures: worlds of seeds 1, 5, 9, 14, 20 and 23 in the fantasy and the ink-and-parchment style, 1000 pixels wide, with legend, title, compass and scale bar boxed. Truth is the mesh of each world. Lakes count as land.
 - Land and sea agree on 97.3 to 99.3 percent of cells in the fantasy style and 98.2 to 99.7 percent in ink. Most of what is wrong is sea read as land, where a name lies across the coast.
