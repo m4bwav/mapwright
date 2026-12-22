@@ -62,3 +62,11 @@ Problem: on an ink map the sea has the colour of the land, and the import finds 
 - Not done: rivers in the same ink as the roads, lakes in that ink that nobody named, hatching thick enough to close a sea.
 
 Bar: at least 95 percent of cells on the right side for line maps 1000 pixels wide, with gaps up to 8 pixels. Met: 96.8 percent at worst (TESTS.md T-20261222-24).
+
+## Finding the towns (second pass, 1.39.0)
+
+- `scripts/mpw_towns.py`: a solid disc of the darkest ink with a mostly clear ring around it. A dot under 2.4 px radius also needs lettering beside it and may not be part of a letter. The kind follows the radius against the largest dot.
+- `read PICTURE --towns FILE.csv` writes the list and close-ups; the marking page asks for the same through POST `/towns`.
+- Names stay with a person or an agent that can see. A blank name on a town is allowed.
+- Bar: at least 90 percent of finds right and every city and town found on maps without drawn symbols. Met in three styles; not in the fantasy style, 58 percent (TESTS.md T-20261222-27).
+- Not done: towns drawn as rings, squares or houses.

@@ -8,6 +8,21 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-27 · 2026-12-22 · unittest (tests/), one process per file, and the dots of towns on worlds drawn in four styles · Windows · 702 run, 700 passed, 2 skipped
+- Generated worlds drawn at 1000 pixels, legend and title boxed. A find is right within 3 pixels of a town of the world. Villages without a dot on the map, or under a label, count as missed.
+
+| Style | cities and towns | villages | finds right | kind right |
+|---|---|---|---|---|
+| topographic | 122 of 122 | 154 of 213 | 99% | 86% |
+| ink | 70 of 70 | 97 of 128 | 95% | 89% |
+| atlas | 122 of 122 | 118 of 213 | 93% | 85% |
+| fantasy | 86 of 122 | 158 of 213 | 58% | 70% |
+
+- The fantasy style draws cities as castles and covers the land in trees and hills, so a good part of its finds are symbols. The close-ups are there to throw those out.
+- Smallest radius that is trusted without a name beside the dot: 1.9, 2.1 and 2.4 px compared. 2.4 has the most right finds (89 percent at the others in atlas, topographic and ink) and loses one village.
+- World 7, topographic: 63 finds, 62 towns. Names read off the close-ups by eye, four villages added: 66 rows, every name and place as in the world drawn, six without a label on the map. The import passes `check`.
+- The page was tried in Chrome: legend boxed, towns found, a name typed, Enter moved the map to the next town. No console errors.
+
 ### T-20261222-26 · 2026-12-22 · unittest (tests/), one process per file, and drawn hills on twelve worlds · Windows · 695 passed, 2 skipped
 - Worlds 1, 2, 3, 5, 7, 9, 12, 14, 16, 20, 21 and 23 in the fantasy style at 1000 pixels. Hill arcs: 1,168 drawn, 742 found (64 percent), 93 percent of the finds stand on a drawn one. The rest touch another symbol, a road or a name.
 - On 22 gallery pictures in other styles and six ink maps, none of which draws hills, none were found.

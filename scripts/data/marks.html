@@ -28,6 +28,8 @@
   <div class="row" id="kind-row"><label for="kind">Kind</label><select id="kind"></select></div>
   <div class="row" id="km-row"><label for="km">Length of that line</label><input id="km" type="number" min="1" value="100"> <span>km</span></div>
 
+  <div class="row"><button id="towns">Find the towns</button> <span class="soft">Marks every round dot. Box the legend first.</span></div>
+
   <h2>Marks</h2>
   <ul id="list"></ul>
   <p id="none" class="soft">None yet. Start with a box around the legend and the title: they would read as land.</p>
@@ -66,7 +68,7 @@ const TOOLS = {
   scale: { name: "Scale", how: "Drag along the scale bar, or between two towns, and give the length." }
 };
 const KINDS = ["town", "city", "capital", "village", "realm", "range", "river", "lake", "sea", "land"];
-let S = null, tool = "ignore", marks = [], line = null, zoom = 1, busy = false, result = false, pixels = null;
+let S = null, tool = "ignore", marks = [], line = null, zoom = 1, busy = false, result = false, pixels = null, here = null;
 
 function pick(t) {
   tool = t;
@@ -87,8 +89,9 @@ function draw() {
     if (m.t === "scale") both("polyline", { points: m.a.join(",") + " " + m.b.join(",") }, "#1f5f7a");
     if (m.t === "water") add("circle", { cx: m.a[0], cy: m.a[1], r: 7 * u, fill: "#1f5f7a", stroke: "#fff", "stroke-width": 2 * u });
     if (m.t === "place") {
-      add("circle", { cx: m.a[0], cy: m.a[1], r: 6 * u, fill: "#a3341f", stroke: "#fff", "stroke-width": 2 * u });
-      add("text", { x: m.a[0] + 10 * u, y: m.a[1] - 8 * u, fill: "#7c1f0e", style: "font-size:" + 14 * u + "px;stroke-width:" + 3 * u + "px" }, m.name || m.kind);
+      if (!m.name) both("circle", { cx: m.a[0], cy: m.a[1], r: (m === here ? 11 : 6) * u }, m === here ? "#1f5f7a" : "#a3341f");     // open, so its name on the picture can be read
+      else add("circle", { cx: m.a[0], cy: m.a[1], r: 6 * u, fill: "#a3341f", stroke: "#fff", "stroke-width": 2 * u });
+      if (m.name) add("text", { x: m.a[0] + 10 * u, y: m.a[1] - 8 * u, fill: "#7c1f0e", style: "font-size:" + 14 * u + "px;stroke-width:" + 3 * u + "px" }, m.name);
     }
   };
   marks.forEach(one);
@@ -99,7 +102,9 @@ function list(focus) {
     const li = document.createElement("li"), s = document.createElement("span"), x = document.createElement("button");
     if (m.t === "place") {
       const n = document.createElement("input"); n.value = m.name; n.placeholder = "Name of the " + m.kind; n.setAttribute("aria-label", "Name of the " + m.kind);
-      n.oninput = () => { m.name = n.value; draw(); }; s.textContent = m.kind; s.style.flex = "0 0 58px"; li.append(s, n);
+      n.oninput = () => { m.name = n.value; draw(); }; n.onfocus = () => { if (!focus || i < marks.length - 1) near(m); };
+      n.onkeydown = ev => { if (ev.key === "Enter") { const f = $("list").querySelectorAll("input"), k = [...f].indexOf(n) + 1; if (k < f.length) f[k].focus(); } };
+      s.textContent = m.kind; s.style.flex = "0 0 58px"; li.append(s, n);
       if (focus && i === marks.length - 1) setTimeout(() => n.focus(), 0);
     } else {
       if (m.colour) { const c = document.createElement("i"); c.className = "chip"; c.style.background = m.colour; li.append(c); }
@@ -109,6 +114,13 @@ function list(focus) {
     return li;
   }));
   $("none").hidden = marks.length > 0;
+}
+function near(m) {                    // bring a place into close view, to read its name
+  if (result) return;
+  here = m;
+  const b = $("sheet").parentElement; scale(Math.max(zoom, 2 * S.width / b.clientWidth));
+  const k = $("sheet").clientWidth / S.width;
+  b.scrollTo(m.a[0] * k - b.clientWidth / 2, m.a[1] * k - b.clientHeight / 2);
 }
 function put(m) {
   if (["sea", "river", "border", "scale"].includes(m.t)) marks = marks.filter(q => q.t !== m.t);      // one of each
@@ -167,6 +179,23 @@ function flip(on) {
     m.alt = on ? "The imported map" : "The picture being marked"; $("flip").textContent = on ? "Picture" : "Result";
   });
 }
+$("towns").onclick = async () => {
+  if (busy || !S) return;
+  busy = true; $("towns").disabled = true; say(["Looking for the dots of towns."]);
+  try {
+    const r = await fetch("/towns", { method: "POST", headers: { "Content-Type": "application/json", "X-Mapwright": KEY },
+      body: JSON.stringify({ ignore: marks.filter(m => m.t === "ignore").map(m => [...m.a, ...m.b]) }) }), s = await r.json();
+    if (!r.ok) { say([s.error], true); return; }
+    const near = S.width / 120, old = marks.filter(m => m.t === "place");
+    const fresh = s.towns.filter(t => !old.some(m => Math.hypot(m.a[0] - t.x, m.a[1] - t.y) < near));
+    for (const t of fresh) marks.push({ t: "place", kind: t.kind, name: "", a: [t.x, t.y] });
+    if (result) await flip(false);
+    list(); draw();
+    say(fresh.length ? [fresh.length + " towns found. Click the first name field: the map moves to that town. Type its name and press Enter for the next. An empty field gets a new name. Remove what is no town."] : ["No more towns found. They must be round, dark and filled."]);
+  } catch (e) {
+    say(["No answer from mapwright. Is the command still running in its window?"], true);
+  } finally { busy = false; $("towns").disabled = false; }
+};
 $("flip").onclick = () => flip(!result);
 $("style").onchange = () => { if (result) flip(true); };
 $("go").onclick = async () => {

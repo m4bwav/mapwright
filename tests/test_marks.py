@@ -101,7 +101,7 @@ class Marks(unittest.TestCase):
 
     def test_bad_marks_change_nothing(self):
         out, url, key = self.start("bad")
-        for q, why in ((dict(places=[dict(kind="town", x=5, y=5, name=" ")]), "no name"), (dict(places=[dict(kind="cow", x=5, y=5, name="A")]), "not a kind"),
+        for q, why in ((dict(places=[dict(kind="realm", x=5, y=5, name=" ")]), "no name"), (dict(places=[dict(kind="cow", x=5, y=5, name="A")]), "not a kind"),
                        (dict(ignore=[[0, 0, 900, 5]]), "outside"), (dict(mountains=[[[1, 1], [2, 2]]]), "three points"),
                        (dict(scale=dict(a=[1, 1], b=[1, 1], km=5)), "scale"), (dict(cells=10 ** 9), "cells"), (dict(border="red"), ""),
                        (dict(border="#123456"), "border"), ([], "not marks")):
