@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.42.0"
+VERSION = "1.43.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1881,9 +1881,13 @@ def _print_place(r, as_json):
         if r["water_off"]:
             print("note: %d water squares outside the rooms left out" % r["water_off"])
         return
-    print("wrote %s: city %s in %.1f s" % (r["out"], r["name"], r["seconds"]))
-    print("imported: " + ", ".join("%d %s" % (n, k) for k, n in r["counts"].items() if k not in ("district", "gate")))
-    print("computed: %d gates, where a road meets the wall" % r["counts"].get("gate", 0))
+    print("wrote %s: %s %s in %.1f s" % (r["out"], r["what"], r["name"], r["seconds"]))
+    n = dict(r["counts"], bridge=r["counts"].get("bridge", 0) - r["computed"]["bridge"])
+    print("imported: " + ", ".join("%d %s" % (v, k) for k, v in n.items() if v and k not in ("district", "gate")))
+    print("computed: %s, where a road meets the wall; %s, where a road crosses the water"
+          % tuple("%d %s%s" % (n, k, "s" * (n != 1)) for k, n in (("gate", r["computed"]["gate"]), ("bridge", r["computed"]["bridge"]))))
+    if r["unknown"]:
+        print("note: parts of the export this version does not know, left out: %s" % ", ".join(r["unknown"]))
     if r["dropped"]:
         print("note: %d outlines without area left out" % r["dropped"])
 

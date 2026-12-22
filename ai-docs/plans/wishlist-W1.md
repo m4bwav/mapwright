@@ -37,7 +37,7 @@ The first release shipped in 1.6.0, `--ignore` in 1.6.1 and the Watabou reader i
 
 - `scripts/mpw_watabou.py`. One Page Dungeon JSON becomes a `dungeon` recipe, Medieval Fantasy City Generator JSON a `city` recipe. import.json holds the used parts and `check` rebuilds from it.
 - Bars: the floor squares equal the export's (round rooms lose their corners), every city shape keeps its coordinates, every check bar passes on real exports, generated places stay byte-identical. All met (TESTS.md T-20261221-3).
-- The village and other Watabou generators were not tried. No real export was looked at, so they are not claimed.
+- The village generator came later, see Real exports below. The neighbourhood generator was not tried.
 
 ## Not in W1
 
@@ -70,3 +70,17 @@ Bar: at least 95 percent of cells on the right side for line maps 1000 pixels wi
 - Names stay with a person or an agent that can see. A blank name on a town is allowed.
 - Bar: at least 90 percent of finds right and every city and town found on maps without drawn symbols. Met in three styles; not in the fantasy style, 58 percent (TESTS.md T-20261222-27).
 - Not done: towns drawn as rings, squares or houses.
+
+## Real exports (second pass, 1.43.0)
+
+Problem: the readers for Azgaar's generator had been tried on one real JSON export and on small files written for the tests. Real saves lost most of their lakes.
+
+- Files: four saves among the generator's own tests (versions 1.112.1 to 1.154.0), one of those worlds exported from the public page (1.163.2) as full JSON, packed cells and GeoJSON, a second world as full JSON, three villages and three cities of Watabou's generators. They are not in the repository.
+- Lakes: the save puts every lake at sea level and says its real level in the packed features. `mpw_azgaar.lakes` matches the two lists by the whole shore. `fit_water(lift=True)` raises the shore of a lake on low ground, and `_join` keeps a lake with a narrow neck in one piece.
+- Names: each cell votes for the name of its river or lake (`mpw_human.name_features`). A name that a town has too becomes "Lake X" or "X River".
+- JSON: the grid list also holds the middle of large lakes, which the packed list leaves out. They count as lake now.
+- GeoJSON cells: heights, lakes and biomes are read (`cell_layers`).
+- Villages: palisade, bridges, the whole ground as frame, pale paths under the houses (`mpw_watabou.py`, version `watabou-2`).
+- New behaviour is tied to the version strings `import-3` and `watabou-2`. Folders with the older ones keep their bytes.
+
+Bars: every folder passes `check`; land and sea agree with the save on 99 percent of cells; no lake of a file is lost unless it touches the sea; the formats of one world agree on 99 percent of land and sea. Met, with 23 of 24 lakes in the saves and all in the exports (TESTS.md T-20261222-31).

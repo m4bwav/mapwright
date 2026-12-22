@@ -8,6 +8,34 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-31 · 2026-12-22 · unittest (tests/), one process per file, and real files of three generators · Windows · 769 run, 767 passed, 2 skipped
+- Four real saves of Azgaar's generator, from its own tests, about 10,000 grid cells each. Imported at 16,000 cells by 1.42.0 and by the code of now:
+
+| Save | land and sea as in the save, before | now | lakes kept, before | now |
+|---|---|---|---|---|
+| 1.112.1 | 99.30% | 99.35% | 1 of 8 | 7 of 8 |
+| 1.139.4 | 98.99% | 99.51% | 3 of 11, in part | 11 of 11 |
+| 1.143.1 | 99.50% | 99.53% | 0 of 1 | 1 of 1 |
+| 1.154.0 | 98.74% | 99.44% | 1 of 4 | 4 of 4 |
+
+- The lake that is lost touches a pocket of sea one cell wide. Lake names kept: 7 of 8, 10 of 11 (two lakes grew together), none stated, 4 of 4.
+- Rivers that carry their own name: 88.1 percent before, 98.8 now (419 of 424). River cells of the saves with a river within 1.5 cells: 99.6 to 100 percent, and back 92.6 to 100.
+- The rule for the packed cells gives the exact number of cells on all four. The cell of a town is off by 0.00, 0.00, 0.05 and 0.41 grid spacings in the median, 1.56 at worst. Towns on land and in their own realm: 690 of 697, 775 of 785, 1,184 of 1,211, 505 of 529; the others lie within about a cell. All states are kept (20, 20, 105, 97).
+- One world, four formats. The world of save 1.139.4, exported by 1.163.2, against the import of the save, cell by cell in the same frame:
+
+| Format | land and sea | realms | biomes | heights, median and 9 in 10 | lakes, before | now |
+|---|---|---|---|---|---|---|
+| full JSON | 99.27% | 99.28% | 99.69% | 0.0 and 1.5 m | 10 of 11, 79 cells | 11 of 11, 115 cells |
+| packed cells JSON | 99.27% | 99.28% | 99.69% | 0.0 and 1.5 m | 11 of 11 | 11 of 11 |
+| cells and rivers as GeoJSON | 99.27% | 99.61% | 96.46% | 0.0 and 2.2 m | none; heights and biomes made up | 11 of 11 |
+
+- A second world as full JSON (the "Matia" map of the wiki): 1 of 3 lakes and no lake name before, 3 of 3 with their names now.
+- Watabou: villages 1107 (palisade none, well), 77 (river, bridge, palisade) and 2024 (coast, piers) of version 1.6.10, cities of 0.9.2 and of today. All bars pass, with 110 to 4,553 shapes in the folder. Before, the palisade was dropped without a word and no bridge stood where a road crosses the river.
+- Pictures of maps gain too. Lake area of the source that is lake in the import, on the tinted example of the wiki: 12.8 percent before, 54.3 now; shaded 76.1 and 78.0; painted biomes 68.7 and 70.5.
+- 65 folders written by 1.42.0 (every import, drift and past world of seven wiki pages) pass `check` with the code of now, same bytes included. Import times are the same: 7.5 s for a full JSON of 10 MB, 6.1 s for a save, 0.3 s for a village (medians of four, turn about with 1.42.0).
+- A door in the player copy of an imported dungeon could turn by a quarter, so that its ends met no wall. Found by running `check` on the copy in the test.
+- The tests were checked against the old rules: with `import-2` the low lake of the sample is lost and the main river takes the name of its short side stream; without the join the lake with a neck falls in two.
+
 ### T-20261222-30 · 2026-12-22 · unittest (tests/), one process per file, and lands put together again · Windows · 757 run, 755 passed, 2 skipped
 - The Earth, flat maps with cells of 90, 110 and 130 km about three middles: South America comes to within 400 km of its published place beside Africa on 9 of 9 (266 to 391 km, 278 in the median). South America and Africa alone on cells of 200 km: 208 km, turned 30 degrees as published. The nearest any motion on that flat map gets is 213 km. From open coast data with the commands alone, 108 km cells: 236 km, turned 30 degrees, against 210 km at best.
 - Worlds with a hidden past, `gen drift` seeds 1 to 48, 114 pairs of lands that tore apart. How far each pair is from where it lay:

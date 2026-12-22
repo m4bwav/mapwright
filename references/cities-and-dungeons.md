@@ -65,7 +65,7 @@ mapwright is stdlib-first Python, so this file favours methods that need only `r
   - The wall is the outline of the inner patches, smoothed; gates go where main roads cross it; towers sit at wall vertices.
   - Each ward gets a type (market, craftsmen, merchant, slum, cathedral, castle, farm, park, administration, military) by rated placement: each type scores candidate patches (near plaza, near wall, near water) and takes the best.
   - Inside a ward, the patch polygon is cut into buildings by recursive splitting with alleys, then some buildings are dropped for gaps.
-- Current MFCG exports PNG, SVG and a JSON with features (walls, roads, buildings, districts) [WAT-MFCG] (exact JSON schema unverified; 2026-11-16: no published schema, read it from a real export).
+- Current MFCG exports PNG, SVG and a JSON with features (walls, roads, buildings, districts) [WAT-MFCG] (no published schema; read from real exports of the city, village and dungeon generators, see [importing-maps.md](importing-maps.md)).
 - Watabou also makes the One Page Dungeon, Perilous Shores, Village and Neighbourhood generators; the Dungeon generator exports JSON with rooms and doors on a grid [WAT-OPD] (schema unverified; the itch page confirms PNG, SVG, Markdown and JSON exports only through devlog titles and comments, https://watabou.itch.io/one-page-dungeon, checked 2026-11-16).
 - Do not copy output or code into mapwright; reimplement the method. GPL code cannot go into a permissively licensed plugin.
 

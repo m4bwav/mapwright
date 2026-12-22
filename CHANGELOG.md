@@ -6,6 +6,19 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-31 · 2026-12-22 · 1.43.0: real exports keep their lakes and names, and villages
+- because: the readers for other generators had mostly been tried on small files written for the tests, and real maps lost most of their lakes (wishlist W1).
+- files: scripts/mpw_azgaar.py, scripts/mpw_import.py, scripts/mpw_human.py, scripts/mpw_watabou.py, scripts/mpw_places.py, scripts/mpw.py, tests/test_azgaar.py, tests/test_watabou.py, references/importing-maps.md, references/fantasy-maps.md, references/cities-and-dungeons.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json
+- A lake of an Azgaar map keeps its water level and its name. Four real saves hold 24 lakes: 23 stay, where 5 stayed before, some of them in part. A lake with a narrow neck stays one lake.
+- Rivers keep their own names: 419 of 424 in those saves. A short side stream no longer gives its name to the main river. A lake or river that shares its name with a town is called "Lake Driz" or "Dorg River".
+- The full JSON export no longer loses the middle of a large lake to the sea. The cells exported as GeoJSON now bring heights, lakes and biomes; until now only the coast and the borders were read.
+- `import` reads the JSON of Watabou's Village Generator: houses, paths, palisade, square, fields, woods, water and piers. Villages are drawn with pale paths and a fence of stakes.
+- Imported cities and villages get a bridge wherever a road crosses water, and `check` walks the roads to see that none is missing.
+- A file called `hervey_s_crossing.json` gives "Hervey's Crossing". Parts of an export that the reader does not know are named in the output.
+- A picture of a map keeps its low lakes as well: from the tinted example of the wiki 54 percent of the lake area is read, before 13 percent.
+- A player copy of an imported dungeon keeps the way each door faces, and `check` says that a handout is not made from its recipe instead of failing it.
+- Folders written by earlier versions keep their bytes.
+
 ### C-20261222-30 · 2026-12-22 · 1.42.0: the old continent a map came from
 - because: a finished map does not say where its continents came from, and a mapmaker who wants to know has to cut the lands out and push them together by hand (wishlist W14).
 - files: scripts/mpw_back.py, scripts/mpw_drift.py, scripts/mpw_strip.py, scripts/mpw_human.py, scripts/mpw_gen.py, scripts/mpw_geology.py, scripts/mpw_find.py, scripts/mpw.py, tests/test_back.py, tests/test_find.py, references/geologic-maps.md, references/cli-generate.md, references/cli-find.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json

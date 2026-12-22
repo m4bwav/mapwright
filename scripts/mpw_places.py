@@ -654,6 +654,25 @@ def planks_svg(by, X, s, st):
     return o
 
 
+def is_village(rc):
+    return (rc.get("import") or {}).get("kind") == "fantasy village"
+
+
+def village_svg(by, X, s, st):
+    """The roads and the palisade of an imported village, under its houses: pale paths with a thin edge, and a row of
+    stakes on a beam."""
+    ln = [(" ".join(X(c) for c in f["geometry"]["coordinates"]), max(2.8, f["properties"]["width_m"] * s))
+          for f in by.get("street", [])]
+    return ['<polyline points="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-opacity="0.6" '
+            'stroke-linejoin="round"/>' % (ps, st["ink"], wd + 1.4) for ps, wd in ln] \
+        + ['<polyline class="path" points="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linejoin="round" '
+           'stroke-linecap="round"/>' % (ps, st["floor"], wd) for ps, wd in ln] \
+        + [q % " ".join(X(c) for c in f["geometry"]["coordinates"]) for f in by.get("wall", [])
+           for q in ('<polyline points="%s" fill="none" stroke="#5a3d22" stroke-width="5" stroke-dasharray="2.2 1.3"/>',
+                     '<polyline class="palisade" points="%s" fill="none" stroke="#8a6238" stroke-width="1.6"/>')
+           if f["properties"].get("part") == "palisade"]
+
+
 def grid_labels(gj, pps, least):
     """Room numbers, or the note numbers of an imported dungeon."""
     if gj.get("notes") is not None:
@@ -724,6 +743,9 @@ def render_city_fantasy(rc, F, st):
                          % (pts(pier), ink))
         o.append('<polyline class="shore" points="%s" fill="none" stroke="%s" stroke-width="1.6"/>' % (pts([a, b]), ink))
     o += ground_svg(by, lambda c: "%.1f,%.1f" % P(c), s, st)
+    village = is_village(rc)
+    if village:
+        o += village_svg(by, lambda c: "%.1f,%.1f" % P(c), s, st)
     for f in by.get("block", []):
         o.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width="0.5" stroke-opacity="0.5"/>'
                  % (pts(f["geometry"]["coordinates"][0]), st["block"], ink))
@@ -758,11 +780,15 @@ def render_city_fantasy(rc, F, st):
         hl = Lr * 0.36
         o.append('<path stroke-width="0.45" d="M%.1f %.1fL%.1f %.1f"/>' % (cx - ux * hl, cy - uy * hl, cx + ux * hl, cy + uy * hl))
     o.append("</g>")
-    for f in by.get("street", []):
+    for f in by.get("street", []) if not village else []:
         wd = {"main": 1.4, "wall-street": 1.0}.get(f["properties"]["rank"], 0.6)
         o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-opacity="0.55"/>'
                  % (pts(f["geometry"]["coordinates"]), ink, wd))
-    done = []
+    done = []                 # middles of the bridges so far; those the folder holds are drawn with the piers
+    for f in by.get("bridge", []):
+        if f["properties"].get("computed"):
+            a, b = P(f["geometry"]["coordinates"][0]), P(f["geometry"]["coordinates"][-1])
+            done.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
     for r in rivers:  # bridges where streets cross
         rcs = r["geometry"]["coordinates"]
         wpx = r["properties"]["width_m"] * s
@@ -786,6 +812,8 @@ def render_city_fantasy(rc, F, st):
                              % (" ".join("%.1f,%.1f" % p for p in q), st["floor"], ink))
     o += planks_svg(by, lambda c: "%.1f,%.1f" % P(c), s, st)
     for f in by.get("wall", []):  # wall with round towers
+        if f["properties"].get("part") == "palisade":
+            continue
         cs = [P(c) for c in f["geometry"]["coordinates"]]
         line = " ".join("%.1f,%.1f" % p for p in cs)
         o.append('<polyline class="wall" points="%s" fill="none" stroke="%s" stroke-width="5" stroke-linejoin="round"/>'
@@ -802,6 +830,8 @@ def render_city_fantasy(rc, F, st):
             o.append('<circle class="tower" cx="%.1f" cy="%.1f" r="4.2" fill="#8a7a62" stroke="%s" stroke-width="1.2"/>'
                      % (x, y, st["wall"]))
     for f in by.get("gate", []):
+        if f["properties"].get("house"):
+            continue
         x, y = P(f["geometry"]["coordinates"])
         o.append('<rect class="gate" x="%.1f" y="%.1f" width="10" height="10" fill="#8a7a62" stroke="%s" stroke-width="1.4"/>'
                  % (x - 5, y - 5, st["wall"]))
@@ -846,6 +876,9 @@ def render_city_svg(rc, F, st):
     for f in F:
         by.setdefault(f["properties"]["kind"], []).append(f)
     o += ground_svg(by, X, s, st)
+    village = is_village(rc)
+    if village:
+        o += village_svg(by, X, s, st)
     for f in by.get("block", []):
         o.append('<polygon points="%s" fill="%s"/>' % (" ".join(X(c) for c in f["geometry"]["coordinates"][0]),
                                                        st["block"]))
@@ -869,7 +902,7 @@ def render_city_svg(rc, F, st):
             nx, ny = -nx, -ny
         poly = [a, b, [b[0] + nx * k, b[1] + ny * k], [a[0] + nx * k, a[1] + ny * k]]
         o.append('<polygon points="%s" fill="%s"/>' % (" ".join(X(c) for c in poly), st["water"]))
-    for f in by.get("street", []):
+    for f in by.get("street", []) if not village else []:
         rk = f["properties"]["rank"]
         wd = {"main": 2.4, "wall-street": 1.6, "plaza": 1.2}.get(rk, 1.0)
         dash = ""
@@ -877,10 +910,14 @@ def render_city_svg(rc, F, st):
                  % (" ".join(X(c) for c in f["geometry"]["coordinates"]), st["ink"], wd, dash))
     o += planks_svg(by, X, s, st)
     for f in by.get("wall", []):
+        if f["properties"].get("part") == "palisade":
+            continue
         o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="4"/>'
                  % (" ".join(X(c) for c in f["geometry"]["coordinates"]), st["wall"]))
     for f in by.get("gate", []):
         c = f["geometry"]["coordinates"]
+        if f["properties"].get("house"):
+            continue
         o.append('<circle cx="%s" cy="%s" r="4" fill="%s" stroke="%s" stroke-width="1.5"/>'
                  % (*X(c).split(","), st["bg"], st["wall"]))
     cands = [(rc["name"], W / 2, 34.0, 26.0)]
@@ -2604,9 +2641,12 @@ def player_view(d, out):
     gj = dict(gj, cells=["".join(r) for r in g])
     gj["walls"] = [[list(a), list(b)] for a, b in wall_segments(g, w, h, border_walls=True)] if gj["grid"] == "square" else []
     if gj.get("thin_walls"):
-        gj["thin_walls"] = [t for t in gj["thin_walls"] if any(tuple(p) in {tuple(q) for v in gj["walls"] for q in v} for p in t)]
+        # a wall between two squares stays while both are floor; where one is filled, the outline has a wall there now
+        gj["thin_walls"] = [[(x, y), b] for (x, y), b in gj["thin_walls"]
+                            if g[y][x] in PASS and (g[y][x - 1] if x == b[0] else g[y - 1][x]) in PASS]
         gj["walls"] += gj["thin_walls"]
-    gj["portals"] = door_portals(g, w, h) if gj["grid"] == "square" else []
+    stood = {(p["x"], p["y"]): p for p in gj.get("portals", ())}      # a door keeps the way it faces in the original
+    gj["portals"] = [stood.get((p["x"], p["y"]), p) for p in door_portals(g, w, h)] if gj["grid"] == "square" else []
     keep_room = [r for r in gj.get("rooms", []) if any(g[y][x] in PASS for x in range(r["x"], r["x"] + r["w"])
                                                        for y in range(r["y"], r["y"] + r["h"]))]
     gj["rooms"] = keep_room
@@ -2890,7 +2930,10 @@ def check(d, determinism=True, labels=True):
         bars = mpw_watabou.city_bars(d)
     else:
         bars = _city_bars(d) if rc["kind"] == "city" else _grid_bars(d)
-    if determinism:
+    if determinism and rc.get("player_view"):
+        bars.append(("same seed gives byte-identical files", True,
+                     "skipped: a player copy is a handout, not made from its recipe"))
+    elif determinism:
         tmp = tempfile.mkdtemp(prefix="mpw-")
         try:
             regenerate(d, tmp)

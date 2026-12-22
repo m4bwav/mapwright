@@ -6,6 +6,21 @@ Procedural lessons for [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md). C
 
 ## Active
 
+### L-087 · 2026-12-22 · `name-what-you-drop`: a reader says which parts of a file it left out
+- Trigger: the palisade of an imported village was missing, and the import said nothing.
+- Hypothesis: the reader took the parts it knew by name and passed over the rest, which was right for one version of one generator.
+- Rule: keep a list of the parts a reader knows, and print the names of all others.
+
+### L-086 · 2026-12-22 · `one-world-every-format`: export one map in every format and compare the imports
+- Trigger: the full JSON export lost its largest lake and the GeoJSON of the cells lost all of them, while each import alone looked right.
+- Hypothesis: a reader checked against its own file has nothing to disagree with.
+- Rule: when a program offers several formats, bring one world in through each and compare land, lakes, heights and borders cell by cell. The cell that differs names the fault.
+
+### L-085 · 2026-12-22 · `a-sample-knows-what-its-maker-knew`: finish a reader on real files
+- Trigger: the reader of Azgaar saves passed all its tests, and four real saves lost 19 of 24 lakes. The save written for the tests had no lake.
+- Hypothesis: a sample made by hand holds what its maker already knew about the format. Lakes stored at sea level were not known.
+- Rule: before a reader counts as done, run it on real files, best the ones among the program's own tests, and count each kind of thing in the file and in the folder. Then write the faults found into the small sample.
+
 ### L-084 · 2026-12-22 · `address-not-host`: on a shared host the address says whose file it is
 - Trigger: `fetch` credited coast data of Natural Earth to another project with another licence, because both keep files on the same host and the catalogue took the first match.
 - Hypothesis: a host was unique to a source when the catalogue was small; three sources later it was not, and nothing said so.

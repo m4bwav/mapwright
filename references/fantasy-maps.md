@@ -90,6 +90,7 @@ Mappa mundi colour varies, but water is blue or green and the Red Sea red (HW ch
 | Watabou Medieval Fantasy City Generator | Oleg Dolya (watabou); free in browser | URL parameters/seed; JSON export | PNG, SVG, JSON (GeoJSON-like) | Maps free to use incl. commercially ("copy, modify, include in your commercial rpg adventures"), attribution appreciated not required (https://watabou.itch.io/medieval-fantasy-city-generator); older Haxe source watabou/TownGeneratorOS is GPL-3.0 (https://github.com/watabou/TownGeneratorOS); current version's code licence not stated (blocked: not published) | [S13] |
 | Urbograph | A history teacher's spare-time tool; free in the browser, no account | Seed or street-by-street drawing; landmarks; town growth across centuries | PNG download (higher resolution than the preview) | Maps free to use in games and books (author, 2026-11-17); closed source; no generative AI in the drawing (author); 17th-18th century town-plan look (red house blocks, fields, harbour ships); relief not yet drawn | urbograph.com; r/cartography thread 1xytj8d |
 | Watabou One Page Dungeon | watabou; free | Seed in URL; JSON | PNG, SVG, JSON | Same terms as MFCG: "copy, modify, include in your commercial rpg adventures etc.", attribution appreciated but not required (https://watabou.itch.io/one-page-dungeon, checked 2026-11-16) | [S13] |
+| Watabou Village Generator | watabou; free in browser | Seed and tags in URL; JSON | PNG, SVG, JSON | "Maps created by the generator(s) can be used as you like" (https://watabou.github.io/faq.html, checked 2026-12-22) | [S13] |
 | Dungeon Scrawl | Browser, free; v2 by Dungeon Scrawl team | `.ds` project file (JSON) (blocked: format undocumented) | PNG, SVG | Output yours (blocked: no terms page found) | [S14] |
 | Dungeon Alchemist | Wired Fly; paid, Steam; 3D, AI-assisted furnishing | Project file (binary) | PNG, UVTT, Foundry/Roll20 formats | Only "limited commercial purposes" (art. 4.1); a business with annual turnover above USD 100,000 needs a custom professional licence (https://www.dungeonalchemist.com/terms-of-use, checked 2026-11-16) | [S15] |
 
@@ -204,7 +205,7 @@ Bundle the OFL.txt with each font and keep its original name, or only ship the f
 
 - Default to procedurally drawn symbols (mountain, forest clump, ripple coast, hatching) so the plugin carries no third-party art; offer game-icons.net as an optional pack with an auto-generated CREDITS file.
 - Ship IM Fell and one or two other OFL fonts with their licence files.
-- Azgaar `.map`, GeoJSON, pictures and heightmaps import since 1.6.0 ([importing-maps.md](importing-maps.md)); Watabou JSON does not yet. Export SVG, PNG and Universal VTT.
+- Azgaar `.map`, GeoJSON, pictures and heightmaps import since 1.6.0 ([importing-maps.md](importing-maps.md)), Watabou's dungeons and cities since 1.7.0 and villages since 1.43.0. Export SVG, PNG and Universal VTT.
 - Run the Section 6 rules as a lint on any input or generated map before rendering.
 
 ## Open questions
