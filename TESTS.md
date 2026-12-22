@@ -12,6 +12,9 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-9 · 2026-12-22 · unittest (tests/), one process per file, and a list of places read by eye · Windows · 647 passed, 2 skipped
+- One atlas map at 1000 px with six kingdoms; 6 realms, 22 towns, 2 ranges and a sea written down by eye. All 22 towns landed within 8 px of the given point, all six realms took their name, and the ranges and the sea took theirs. One range was first given 85 px off by mistake, and the command listed it as not found.
+
 ### T-20261222-8 · 2026-12-22 · unittest (tests/), one process per file, and borders read from pictures · Windows · 645 passed, 2 skipped
 - Worlds of 5041 cells with 6 realms, drawn in the atlas style at 1000 px, imported at 8100 cells and matched realm to realm. Share of the land in the right realm. The setting was tuned on seeds 1, 4, 5, 7, 11, 12, 23 and 31; the seeds below were not used for it.
 

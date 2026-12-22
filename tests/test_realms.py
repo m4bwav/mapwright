@@ -147,6 +147,42 @@ class Realms(unittest.TestCase):
             self.assertEqual([b for b in T.G.check(self.path(d)) if b[2] is False], [])
             self.assertEqual([b for b in M.check(self.path("pr%d" % gap)) if not b[2]], [])
 
+    def places(self, *rows):
+        with open(self.path("places.csv"), "w", encoding="utf-8", newline="") as f:
+            f.write("\n".join(("kind,x,y,name,population",) + rows) + "\n")
+        return self.path("places.csv")
+
+    def test_names_listed_beside_a_picture(self):
+        csv = self.places("realm,150,200,Westmark", "realm,360,200,Estmark", "realm,560,70,Westmark", "capital,100,300,Low Seat,",
+                          "city,200,120,Big Town,90000", "town,400,300,Port,", "sea,30,30,Grey Sea,", "range,160,90,The Teeth,",
+                          "lake,300,300,No Such Lake,")
+        r = I.run_import([self.drawn(), csv], self.path("n"), cells=4000, border_colour="#7b2d62")
+        self.assertEqual([r["layers"][k] for k in ("settlements", "names", "mountains")], ["imported"] * 3)
+        realms = {x["name"]: x for x in self.realms("n", "nr")}
+        self.assertEqual(set(realms), {"Westmark", "Estmark"})      # one name in two areas is one realm
+        self.assertEqual(realms["Westmark"]["capital_name"], "Low Seat")    # marked, though it is not the largest
+        self.assertEqual(realms["Estmark"]["capital_name"], "Port")
+        m, k = self.load("n", "mesh.json"), 1000 / 600.0
+        at = {f["properties"]["name"]: f["properties"] for f in self.load("n", "features.geojson")["features"]
+              if f["properties"].get("name")}
+        for name, x, y in (("Low Seat", 100, 300), ("Big Town", 200, 120), ("Port", 400, 300)):
+            c = at[name]["cell"]
+            self.assertLess(abs(m["x"][c] - x * k) + abs(m["y"][c] - y * k), 3 * m["sp"])
+        self.assertIn(at["Grey Sea"]["kind"], ("sea", "ocean"))
+        self.assertEqual(at["The Teeth"]["kind"], "range")
+        self.assertTrue(any("near these names: No Such Lake" in n for n in r["notes"]), r["notes"])
+        self.assertEqual([b for b in T.G.check(self.path("n")) if b[2] is False], [])
+
+    def test_a_list_with_a_mistake_names_the_line(self):
+        pic = self.drawn()
+        for row, said in (("town,900,20,Far", "line 2: 900,20 lies outside"), ("inn,90,90,Boar", "line 2: kind 'inn'"),
+                          ("town,a,20,Far", "line 2: x, y"), ("town,90,90,", "line 2: no name"),
+                          ("realm,150,200,West", "--border-colour")):
+            with self.assertRaisesRegex(ValueError, said):
+                I.run_import([pic, self.places(row)], self.path("bad"), cells=2000)
+        with self.assertRaisesRegex(ValueError, "goes after"):
+            I.run_import([self.places("town,1,1,A"), pic], self.path("bad"), cells=2000)
+
     def test_a_colour_that_draws_no_border_is_refused(self):
         with self.assertRaises(ValueError):
             I.run_import([self.drawn()], self.path("no"), cells=2000, border_colour="#00ff00")

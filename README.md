@@ -131,6 +131,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new: work on a map you already have
 
+- **Names off a picture** (1.23.0). List the towns, realms and ranges a picture shows in a small CSV, and `import map.png places.csv` keeps them where they stand.
 - **Borders off a picture** (1.22.0). `import map.png --border-colour "#7b2d62"` reads the kingdoms from the lines between them, solid or dashed.
 - **Kingdoms on the drawn map** (1.21.0). `render WORLD --realms DIR` puts the borders and names of your realms on the map in any style, and on every region you zoom into.
 - **Your borders and capitals stay yours** (1.20.0). Countries in a GeoJSON file and states in an Azgaar save keep their borders, names and capitals, and `gen realms` draws them. `--capitals "First;Second"` grows new realms from the towns you name.

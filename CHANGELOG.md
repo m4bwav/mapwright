@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-9 · 2026-12-22 · 1.23.0: names and towns of a picture, given as a list
+- because: a map imported as a picture lost its towns and names; the import computed new ones, and a GeoJSON of the old ones needed a georeference (gap in wishlist W1 and W7).
+- files: scripts/mpw_import.py, scripts/mpw_human.py, scripts/mpw.py, tests/test_realms.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import map.png places.csv` takes towns, capitals, realms, rivers, lakes, seas, land and ranges by pixel. Names go to the nearest feature of their kind, and names without one are listed. The import summary now prints how borders were found. Without a list an import keeps every byte.
+
 ### C-20261222-8 · 2026-12-22 · 1.22.0: realm borders read from a picture
 - because: a political map imported as a picture lost its borders, and `gen realms` grew others in their place (gap in wishlist W1).
 - files: scripts/mpw_regions.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_realms.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
