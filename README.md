@@ -131,6 +131,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new: work on a map you already have
 
+- **Heights from light and shadow** (1.30.0). Does your map show its mountains by shading alone? `import --shaded-relief` works out high and low ground from it. On shaded maps of real countries it was a clear gain on seven of nine.
 - **Round mountains, both ways** (1.29.0). `render --peaks hump` draws mountains as the round humps of old maps, and `import` now raises the land under humps on a map you already have.
 - **Kingdoms from their names alone** (1.28.0). Does your map name its realms but draw no borders? List the names where they stand, and `gen realms` works out likely borders.
 - **The legend read for you** (1.27.0). `read` finds the swatches of a legend and lists their exact colours, ready to paste into `import`.

@@ -340,14 +340,19 @@ def read_picture(path, opts):
                                     opts.get("height_bands"))
         if share < 0.2:
             raise ValueError("%s: only %.0f%% of the land has a colour of --height-colours" % (os.path.basename(path), 100 * share))
-        deep = chamfer([bytearray(1 - v for v in r) for r in water], w, h)
-        for y in range(h):
-            for x in range(w):
-                if water[y][x]:                 # the sea floor is a guess, as it is without heights
-                    L.z[y][x] = -0.4 * G.ELEV_SEA * (1 - math.exp(-deep[y][x] * L.w / w / 285.0))
-                else:
-                    L.z[y][x] = max(1.0, L.z[y][x])
+        _sea_floor(L, water)
         L.notes.append("heights read from the colours of %.0f%% of the land; the rest is filled in from around it" % (100 * share))
+    if opts.get("shaded_relief"):
+        import mpw_shading
+        if L.z is not None:
+            raise ValueError("--height-colours reads the heights already; leave out --shaded-relief")
+        L.z, share, spread_ = mpw_shading.read(img, water, opts.get("high_m") or mpw_shading.HIGH, max(L.w, L.h), opts["shaded_relief"])
+        if L.z is None or spread_ < mpw_shading.FAINT:
+            raise ValueError("%s: no light and shadow found on the land; --shaded-relief wants a map with shaded relief"
+                             % os.path.basename(path))
+        _sea_floor(L, water)
+        L.notes.append("heights estimated from the light and shadow on %.0f%% of the land, with %g m for the highest ground "
+                       "(--high-m sets it)" % (100 * share, opts.get("high_m") or mpw_shading.HIGH))
     if opts.get("biome_colours"):
         import mpw_tints
         known = [b for b, _ in G.BIOMES if b not in ("ocean", "lake")]
@@ -365,6 +370,18 @@ def read_picture(path, opts):
     if L.mount is None and L.z is None and opts.get("find_mountains", True):
         find_mountains(img, L, [[v / float(k) for v in box] for box in opts.get("ignore") or ()])
     return L, (w0, h0)
+
+
+def _sea_floor(L, water):
+    """Heights read from the land of a picture get a guessed sea floor, as a map without heights does."""
+    h, w = len(water), len(water[0])
+    deep = chamfer([bytearray(1 - v for v in r) for r in water], w, h)
+    for y in range(h):
+        for x in range(w):
+            if water[y][x]:
+                L.z[y][x] = -0.4 * G.ELEV_SEA * (1 - math.exp(-deep[y][x] * L.w / w / 285.0))
+            else:
+                L.z[y][x] = max(1.0, L.z[y][x])
 
 
 def find_mountains(img, L, skip=()):
@@ -1463,7 +1480,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         raise ValueError("latitudes run from 90 to -90 and must differ")
     lakes = any(s["lake"])
     layers = dict(coast="imported", heights="estimated" if s["z"] is None else "read from the picture"
-                  if opts.get("height_colours") else "imported",
+                  if opts.get("height_colours") else "estimated from the shading" if opts.get("shaded_relief") else "imported",
                   lakes="imported" if lakes else "computed" if s["z"] is not None else "none",
                   rivers="imported" if base.rivers else "computed",
                   names="imported" if base.names or base.pointed else "computed",

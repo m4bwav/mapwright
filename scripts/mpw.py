@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.29.0"
+VERSION = "1.30.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1839,7 +1839,7 @@ def cmd_import(a):
             polygons=a.polygons, ignore=boxes,
             mountain_colour=a.mountain_colour, mountain_box=peaks,
             find_mountains=not a.no_find_mountains, border_colour=a.border_colour,
-            height_colours=a.height_colours, height_bands=a.height_bands, biome_colours=a.biome_colours)
+            height_colours=a.height_colours, height_bands=a.height_bands, shaded_relief=a.shaded_relief, biome_colours=a.biome_colours)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -1850,7 +1850,7 @@ def cmd_import(a):
              r["seconds"]))
     print("scale:     %s km across%s" % (format(r["km"], ",.0f"), "" if r["layers"]["scale"] != "filled in" else
                                           " (assumed; --km states the real width)"))
-    for how in ("imported", "read from the picture", "stated", "found by shape", "computed", "estimated", "filled in", "none"):
+    for how in ("imported", "read from the picture", "stated", "found by shape", "computed", "estimated", "estimated from the shading", "filled in", "none"):
         ks = [k for k, v in r["layers"].items() if v == how]
         if ks:
             print("%-10s %s" % (how + ":", ", ".join(ks)))
@@ -2960,7 +2960,7 @@ def build_parser():
     s.add_argument("--lat-top", type=float, help="latitude at the top edge (default: the georeference, else 60)")
     s.add_argument("--lat-bottom", type=float, help="latitude at the bottom edge (default: the georeference, else 0)")
     s.add_argument("--sea-value", type=float, help="heightmap: the grey value at sea level")
-    s.add_argument("--high-m", type=float, help="heightmap: metres above the sea of the highest value (default 3000)")
+    s.add_argument("--high-m", type=float, help="heightmap: metres above the sea of the highest value, or of the highest ground with --shaded-relief (default 3000)")
     s.add_argument("--sea-colour", help="picture: #rrggbb of the sea (default: any blue)")
     s.add_argument("--land-colour", help="picture: #rrggbb of the land; everything else is water")
     s.add_argument("--tol", type=float, default=40.0, help="RGB distance for the two colours")
@@ -2968,6 +2968,9 @@ def build_parser():
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
     s.add_argument("--mountain-colour", help="picture: #rrggbb the mountains are drawn in, to estimate heights")
     s.add_argument("--border-colour", help="picture: #rrggbb of the lines between realms, solid or dashed")
+    s.add_argument("--shaded-relief", nargs="?", const="nw", choices=("nw", "ne", "sw", "se"),
+                   help="picture: estimate heights from its light and shadow; the light comes from the upper left unless you name "
+                        "another corner")
     s.add_argument("--height-colours", metavar="#RRGGBB=M,...", help="picture: heights in metres by colour, as in its legend")
     s.add_argument("--biome-colours", metavar="#RRGGBB=BIOME,...", help="picture: biomes by colour, as in its legend")
     s.add_argument("--height-bands", action="store_true", help="each of those colours is a flat band that starts at its height")

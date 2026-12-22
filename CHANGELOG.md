@@ -6,6 +6,13 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-17 · 2026-12-22 · 1.30.0: heights from shaded relief
+- because: a map that shows its mountains only by light and shadow gave no heights on import (gap in wishlist W6).
+- files: scripts/mpw_shading.py, scripts/mpw_import.py, scripts/mpw_tints.py, scripts/mpw.py, tests/test_shading.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import PICTURE --shaded-relief` estimates the heights from the light and shadow of the picture. `--shaded-relief se` names another corner for the light. `--high-m` sets the metres of the highest ground.
+- The order of the land from low to high comes from the picture, the metres do not. Smooth high plateaus and ice caps come out too low.
+- Without the option nothing changes.
+
 ### C-20261222-16 · 2026-12-22 · 1.29.0: mountains drawn as round humps
 - because: many hand-drawn maps show mountains as round humps, and `import` read no height from them (gap in wishlist W6).
 - files: scripts/mpw_symbols.py, scripts/mpw_render.py, scripts/mpw_texture.py, scripts/mpw.py, tests/test_symbols.py, references/importing-maps.md, references/cli-render.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
