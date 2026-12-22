@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-10 · 2026-12-22 · the style pass waits for a busy ComfyUI
+- because: one poll that a loading server left unanswered ended `aistyle` while its picture was still being made, and time behind other jobs used up the 15 minutes; found when sibling plugins had the same loop.
+- files: scripts/mpw_aistyle.py (`Comfy.wait`, `Comfy.fetch`), tests/test_aistyle.py
+- An unanswered poll or download is asked again. The time limit counts from the start of the job. Five refused connections in a row end the wait: the server is gone, and its queue with it.
+
 ### C-20261222-9 · 2026-12-22 · 1.23.0: names and towns of a picture, given as a list
 - because: a map imported as a picture lost its towns and names; the import computed new ones, and a GeoJSON of the old ones needed a georeference (gap in wishlist W1 and W7).
 - files: scripts/mpw_import.py, scripts/mpw_human.py, scripts/mpw.py, tests/test_realms.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

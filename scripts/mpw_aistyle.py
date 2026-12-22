@@ -633,11 +633,25 @@ class Comfy:
             raise RuntimeError("server did not queue the workflow: %s" % json.dumps(js)[:600])
         return js["prompt_id"]
 
-    def wait(self, pid, timeout=900, poll=1.0, sleep=time.sleep, clock=time.monotonic):
-        end = clock() + timeout
+    def wait(self, pid, timeout=900, poll=1.0, sleep=time.sleep, clock=time.monotonic, queue_limit=12 * 3600):
+        """The finished job's first picture. timeout counts from the start of the job: time behind other jobs does not use
+        it up, for as long as queue_limit. A poll that a busy server leaves unanswered is asked again."""
+        began = asked = clock()
+        end, refused = began + timeout, 0
         while True:
-            js = self._json("GET", "/history/" + pid)
-            e = js.get(pid)
+            e = None
+            try:
+                e = self._json("GET", "/history/" + pid).get(pid)
+                if not e and clock() - asked >= 15:
+                    asked = clock()
+                    pending = self._json("GET", "/queue").get("queue_pending", [])
+                    if asked - began < queue_limit and any(job[1] == pid for job in pending):
+                        end = asked + timeout
+                refused = 0
+            except OSError as ex:
+                refused = refused + 1 if isinstance(getattr(ex, "reason", ex), ConnectionRefusedError) else 0
+                if refused == 5:  # nothing listens there any more, and the queue is gone with it
+                    raise
             if e:
                 stt = e.get("status") or {}
                 if stt.get("status_str") == "error":
@@ -654,10 +668,17 @@ class Comfy:
                 raise RuntimeError("no result after %d s (job %s is still queued or running)" % (timeout, pid))
             sleep(poll)
 
-    def fetch(self, image):
+    def fetch(self, image, sleep=time.sleep):
         q = urllib.parse.urlencode(dict(filename=image["filename"], subfolder=image.get("subfolder", ""),
                                         type=image.get("type", "output")))
-        st, body = self.call("GET", self.host + "/view?" + q, None, None, 120)
+        for left in range(4, -1, -1):
+            try:
+                st, body = self.call("GET", self.host + "/view?" + q, None, None, 120)
+                break
+            except OSError:  # the render is done; a busy server must not cost it
+                if not left:
+                    raise
+                sleep(2)
         if st != 200 or body[:8] != b"\x89PNG\r\n\x1a\n":
             raise RuntimeError("could not download the styled picture (%d)" % st)
         return body
@@ -836,7 +857,7 @@ def run(d, look_name, out=None, host=None, denoise=None, seed=0, dry_run=False, 
     up_hint = c.upload(hint_name, hint) if hint is not None else None
     wf = build_workflow(p, c.upload(image_name, control_png), up_hint)
     t0 = time.monotonic()
-    styled_png = c.fetch(c.wait(c.queue(wf), timeout=timeout, sleep=sleep))
+    styled_png = c.fetch(c.wait(c.queue(wf), timeout=timeout, sleep=sleep), sleep=sleep)
     res["seconds"] = round(time.monotonic() - t0, 1)
     _write(f["styled"], styled_png)
     R.write_out(composite_svg(p["svg"], styled_png, wm, hm), f["out"])
