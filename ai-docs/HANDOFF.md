@@ -25,11 +25,12 @@ Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-p
 Prompt: [plans/2026-12-21-wishlist-continue-prompt.md](plans/2026-12-21-wishlist-continue-prompt.md). This section is its state.
 
 - Status: in progress (2026-12-21).
-- Shipped: W1 first part in 1.6.0 (`import` for pictures, heightmaps, GeoJSON and Azgaar `.map`), 1.6.1 (`--ignore` boxes on pictures), 1.7.0 (Watabou dungeon and city exports). W1 is done. 1.8.0 (W3, W4, W7: `--km`, measured agreement, realms with the true coast). 1.9.0 (W6: estimated heights, mountain marks, lost lakes fixed). 1.10.0 (W8: `render PICTURE` with drawn symbols, `scripts/mpw_texture.py`).
-- In flight: W10, numbered hex overlay. `render PICTURE` is the natural home for the picture half.
+- Shipped: W1 first part in 1.6.0 (`import` for pictures, heightmaps, GeoJSON and Azgaar `.map`), 1.6.1 (`--ignore` boxes on pictures), 1.7.0 (Watabou dungeon and city exports). W1 is done. 1.8.0 (W3, W4, W7: `--km`, measured agreement, realms with the true coast). 1.9.0 (W6: estimated heights, mountain marks, lost lakes fixed). 1.10.0 (W8: `render PICTURE` with drawn symbols, `scripts/mpw_texture.py`). 1.11.0 (W10: `render MAP --hexes`, `scripts/mpw_hexes.py`).
+- In flight: W11, sub-hex child maps.
 - For later rows: imports live in `scripts/mpw_import.py`; `build` turns import.json into the folder and `estimate_heights` fills in heights when the input has none (gated on the import.json version, so older folders rebuild unchanged). `gen tectonic` on an import still draws plates from the seed (W5).
 - Waiting on the owner: nothing.
-- Next: W10, then W11.
+- Next: W11, then W9.
+- Each row that shows something also gets a picture on the wiki page Gallery-Your-Own-Maps, and a line or tile in the README (asked for on 2026-12-21).
 
 ## Request (2026-11-14)
 

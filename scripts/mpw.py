@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2237,24 +2237,112 @@ def cmd_relief(a):
 TEXTURE = ("mountains", "hills", "forest")
 
 
+def _hexes(a, w, h, per_km, px):
+    """(grid, SVG lines, numbers drawn) for --hexes over a w x h sheet.
+
+    per_km: sheet units per km along x and y, or None. px: sheet units per pixel."""
+    import mpw_hexes as X
+    size, unit = X.parse_size(a.hexes)
+    if unit == "px":
+        sx = sy = px
+    elif per_km is None:
+        raise ValueError("the picture has no scale: give its real width with --km, a world file or --gcp, or a size in px")
+    else:
+        sx, sy = (v * X.UNITS[unit] for v in per_km)
+    at = None
+    if a.hex_origin:
+        at = [float(v) * px for v in a.hex_origin.split(",")]
+        if len(at) != 2:
+            raise ValueError("--hex-origin wants x,y")
+    grid = X.HexGrid(w, h, size, sx, sy, a.hex_point, at)
+    lines, named = X.svg(grid, ink=a.ink or "#2b2118", label=X.scale_text(size, unit))
+    return grid, lines, named
+
+
+def _say_hexes(a, grid, named, notes, to=sys.stdout):
+    print("hexes: %d numbered, %d columns by %d rows, %s from middle to middle"
+          % (len(grid.cells()), grid.cols, grid.rows, a.hexes), file=to)
+    if not named:
+        print("note: the hexes are too small on the page for numbers; --hex-table lists them", file=to)
+    for n in notes:
+        print("note: " + n, file=to)
+
+
+def _picture_hexes(a):
+    """Hex grid over a picture: (grid, lines, numbers drawn, table rows, notes)."""
+    import mpw_hexes as X
+    R = _read()
+    img = R.load_image(a.dir)
+    f, co, notes, units, per = 1000.0 / img.w, None, [], a.units, None
+    if a.gcp:
+        fit = R.fit_affine(_gcps(R, a), units or "deg")
+        co, units = fit["coefficients"], units or "deg"
+        notes.append("georeference from %d control points, rms %.3g m" % (fit["gcps"], fit["rms_m"]))
+    elif os.path.isfile(R.world_file_path(a.dir)):
+        co = R.read_world_file(R.world_file_path(a.dir))
+    if a.km is not None:
+        if a.km <= 0:
+            raise ValueError("--km wants the real width of the picture in km")
+        per = (1000.0 / a.km, 1000.0 / a.km)
+    elif co and X.parse_size(a.hexes)[1] != "px":
+        per, note = X.picture_scale(co, units, img.w, img.h, lambda *p: geodesic_inverse(*p)["distance_m"])
+        per = tuple(v * f for v in per)
+        notes += [note] if note else []
+    grid, lines, named = _hexes(a, 1000.0, img.h * f, per, f)
+    return grid, lines, named, X.picture_rows(grid, f, co), notes
+
+
+def _recipe_hexes(a, svg):
+    """The finished SVG of a world, region or city with a hex grid put under its labels."""
+    import mpw_hexes as X
+    rc = _gen().load(a.dir, "recipe.json")
+    e = rc["extent"]
+    w, h = 1000.0, 1000.0 * (e[3] - e[1]) / (e[2] - e[0])
+    city = rc["kind"] == "city"             # a city is measured in metres, a world in units of one or more km
+    per = w / (e[2] - e[0]) * 1000.0 if city else w / (e[2] - e[0]) / (rc["params"].get("km_per_unit") or 1.0)
+    grid, lines, named = _hexes(a, w, h, (per, per), 1.0)
+    if a.hex_table:
+        if city:
+            raise ValueError("--hex-table lists a picture, a world or a region")
+        _, m, feats = _render().load(a.dir)
+        X.write_table(a.hex_table, X.world_rows(grid, rc, m, feats))
+    _say_hexes(a, grid, named, [], sys.stderr if a.json else sys.stdout)
+    return X.overlay(svg, lines)
+
+
 def _render_picture(a, r):
-    """Symbols over a map picture."""
+    """Symbols and hexes over a map picture."""
     import mpw_texture
+    hexed = None
     try:
+        if a.hexes:
+            hexed = _picture_hexes(a)
         boxes = [tuple(float(v) for v in b.split(",")) for b in a.ignore or ()]
         if any(len(b) != 4 for b in boxes):
             raise ValueError("--ignore wants x0,y0,x1,y1 in pixels")
         if a.ink:
             _read().parse_hex(a.ink)
         svg, info = mpw_texture.draw(a.dir, {k: getattr(a, k) for k in TEXTURE}, seed=a.seed, size=a.symbol_size,
-                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol)
+                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol,
+                                     over=hexed[1] if hexed else ())
         r.write_out(svg, a.out, clear=a.layer)
     except (ValueError, RuntimeError, OSError) as e:
         die(str(e))
     info["out"] = a.out
+    if hexed:
+        info["hexes"] = dict(numbered=len(hexed[0].cells()), columns=hexed[0].cols, rows=hexed[0].rows, size=a.hexes,
+                             notes=hexed[4])
+        if a.hex_table:
+            import mpw_hexes
+            mpw_hexes.write_table(a.hex_table, hexed[3])
     if a.json:
         print(json.dumps(info, indent=1))
         return
+    if hexed:
+        _say_hexes(a, hexed[0], hexed[2], hexed[4])
+        if not any(getattr(a, k) for k in TEXTURE):
+            print("wrote %s" % a.out)
+            return
     print("wrote %s: %d peaks, %d hills, %d trees%s" % (a.out, info["peaks"], info["hills"], info["trees"],
                                                         " on a clear layer" if a.layer else " over the picture"))
     if not info["peaks"] + info["hills"] + info["trees"]:
@@ -2267,6 +2355,11 @@ def cmd_render(a):
         return _render_picture(a, r)
     if any(getattr(a, k) for k in TEXTURE):
         die("--mountains, --hills and --forest draw over a picture; a recipe folder places its own (--style fantasy)")
+    if a.hexes and os.path.isfile(os.path.join(a.dir, "recipe.json")):
+        if _kind(a.dir) not in ("world", "region", "city"):
+            die("--hexes goes over a picture, a world, a region or a city, not a %s" % _kind(a.dir))
+        if a.km or a.gcp:
+            die("--km and --gcp are for pictures; a recipe folder knows its own size")
     _need_recipe(a.dir)
     if _kind(a.dir) in SPACE:
         try:
@@ -2289,6 +2382,8 @@ def cmd_render(a):
     if _kind(a.dir) in ("city", "dungeon", "battle"):
         try:
             svg = _places().render_svg(a.dir, None if a.style == "topographic" else a.style, a.title)
+            if a.hexes:
+                svg = _recipe_hexes(a, svg)
             r.write_out(svg, a.out)
         except (ValueError, RuntimeError, OSError) as e:
             die(str(e))
@@ -2296,6 +2391,8 @@ def cmd_render(a):
         return
     try:
         svg, info = r.render_svg(a.dir, a.style, a.font, a.title, a.currents, a.grid or 0)
+        if a.hexes:
+            svg = _recipe_hexes(a, svg)
         r.write_out(svg, a.out)
         if a.gazetteer:
             rows = r.gazetteer(a.dir, a.grid or 8)
@@ -2997,6 +3094,16 @@ def build_parser():
     s.add_argument("--cover", action="store_true", help="picture: draw over lettering, lines and water too")
     s.add_argument("--tol", type=float, default=40.0, help="picture: RGB distance for a colour")
     s.add_argument("--seed", type=int, default=1, help="picture: another arrangement of the symbols")
+    s.add_argument("--hexes", metavar="SIZE", help="numbered hex grid over a picture, world, region or city: distance "
+                                                   "between neighbouring middles, such as 10km, 6mi, 500m or 40px")
+    s.add_argument("--hex-point", action="store_true", help="hexes stand on a point instead of a flat side")
+    s.add_argument("--hex-origin", metavar="X,Y", help="middle of hex 0101, in pixels of the picture or of the 1000 px "
+                                                       "wide drawing of a recipe")
+    s.add_argument("--hex-table", metavar="FILE", help="also write a CSV of the hexes: middle, and land, height and "
+                                                       "places on a world")
+    s.add_argument("--km", type=float, help="picture: its real width in km, for --hexes")
+    s.add_argument("--gcp", action="append", help="picture: px,py,lon,lat control point, for --hexes (three or more)")
+    s.add_argument("--units", choices=["deg", "m"], help="picture: units of the georeference (default: from its size)")
     s.add_argument("-o", "--out", required=True)
     s.add_argument("--title")
     s.add_argument("--view", choices=("schematic", "scale", "log", "texture", "globe"),

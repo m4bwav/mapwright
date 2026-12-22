@@ -12,6 +12,11 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-7 · 2026-12-21 · unittest (tests/), one process per file · Windows · 583 passed, 2 skipped
+- Hex grid: 8,000 random points on four grids (flat and pointed, even and stretched scale) all lie inside the hex they are given. Every hex has six neighbours at the stated size to 1e-9. Layout and numbers equal those of `gen hexcrawl`. Every number read back from the drawing sits in its own hex.
+- A picture from 40 to 60 degrees north with `--hexes 50mi`: the six neighbours of a hex near 50 degrees lie 50 miles away by geodesic, within 0.5 percent.
+- On a world the drawing without the hex lines equals the one made without `--hexes`, byte for byte.
+
 ### T-20261221-6 · 2026-12-21 · unittest (tests/), one process per file · Windows · 572 passed, 2 skipped
 - `render PICTURE` on an 800 x 600 test map with three coloured areas, a label and a river: every peak, hill and tree has its foot in its own area (2 px), none stands on the label or the river, the embedded picture equals the file byte for byte, and two runs give the same bytes. Areas given as a colour, a box and a `trace` file give peak counts within 15 percent of each other.
 - Seeds 7 and 11 in the fantasy, limned and topographic styles: the SVG equals the one from 1.9.0 byte for byte.

@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-7 · 2026-12-21 · 1.11.0: a numbered hex grid over any map
+- because: hexes only came with land that mapwright made itself, so a finished map could not be used for a hexcrawl without drawing the grid by hand (wishlist W10).
+- files: scripts/mpw_hexes.py, scripts/mpw_texture.py, scripts/mpw.py, tests/test_hexes.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`render MAP --hexes 10km` lays hexes of a stated size over a picture, a world, a region or a city, numbered like `gen hexcrawl`. The scale of a picture comes from `--km`, a world file or `--gcp`. `--hex-point`, `--hex-origin` and `--hex-table` turn the hexes, move the grid and list what each hex holds. Maps drawn without `--hexes` do not change.
+
 ### C-20261221-6 · 2026-12-21 · 1.10.0: mountains, hills and trees on your own map picture
 - because: the drawn symbols of the fantasy style could only be had by redrawing the whole map, so a finished flat-coloured map stayed flat (wishlist W8).
 - files: scripts/mpw_texture.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_texture.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

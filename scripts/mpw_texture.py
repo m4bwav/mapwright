@@ -71,14 +71,35 @@ def _mask(src, img, w0, h0, k, tol, to_px):
     return m
 
 
-def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0):
-    """SVG of the picture at `path` with symbols in the areas of `sources` (kind -> list). Returns (svg, info)."""
-    if not any(sources.values()):
+def _sheet(path, w0, h0, layer, lines):
+    """The picture, or a clear ground, with SVG lines over it."""
+    Hs = h0 * D.W / w0
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="%d" height="%d" '
+         'viewBox="0 0 %g %s">' % (w0, h0, D.W, repr(round(Hs, 4)))]
+    if not layer:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        mime = "image/png" if raw[:4] == b"\x89PNG" else "image/jpeg" if raw[:2] == b"\xff\xd8" else \
+            "image/webp" if raw[8:12] == b"WEBP" else "image/gif" if raw[:3] == b"GIF" else None
+        if mime is None:
+            raise ValueError("%s: save the picture as PNG, JPEG or WebP first" % os.path.basename(path))
+        o.append('<image width="%g" height="%s" preserveAspectRatio="none" href="data:%s;base64,%s"/>'
+                 % (D.W, repr(round(Hs, 4)), mime, base64.b64encode(raw).decode("ascii")))
+    return "\n".join(o + lines + ["</svg>"]) + "\n"
+
+
+def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0, over=()):
+    """SVG of the picture at `path` with symbols in the areas of `sources` (kind -> list). over: SVG lines laid on top, such as
+    a hex grid, on a sheet 1000 wide. Returns (svg, info)."""
+    if not any(sources.values()) and not over:
         raise ValueError("say where symbols go: --mountains, --hills or --forest with a colour, a box or a GeoJSON file")
     if not 0.3 <= size <= 5:
         raise ValueError("--symbol-size wants 0.3 to 5")
     img = R.load_image(path)
     w0, h0 = img.w, img.h
+    if not any(sources.values()):
+        return _sheet(path, w0, h0, layer, list(over)), dict(peaks=0, hills=0, trees=0, width=w0, height=h0,
+                                                             layer=layer, kept_clear=0)
     k = max(1, int(math.ceil(max(w0, h0) / float(WORK_PX))))
     if k > 1:
         rows = []
@@ -169,18 +190,7 @@ def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cove
     top = high[int(len(high) * 0.85)] if high else 1.0
     mesh = dict(x=X, y=Y, h=H, ocean=sea, lake=[-1] * len(X), biome=bio, sp=step)
     sym, counts = D.relief_symbols(dict(seed=seed), mesh, (0.0, 0.0, 1.0, Hs), st, area=Area(size, top, ok, paper))
-    o = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="%d" height="%d" '
-         'viewBox="0 0 %g %s">' % (w0, h0, D.W, repr(round(Hs, 4)))]
-    if not layer:
-        with open(path, "rb") as fh:
-            raw = fh.read()
-        mime = "image/png" if raw[:4] == b"\x89PNG" else "image/jpeg" if raw[:2] == b"\xff\xd8" else \
-            "image/webp" if raw[8:12] == b"WEBP" else "image/gif" if raw[:3] == b"GIF" else None
-        if mime is None:
-            raise ValueError("%s: save the picture as PNG, JPEG or WebP first" % os.path.basename(path))
-        o.append('<image width="%g" height="%s" preserveAspectRatio="none" href="data:%s;base64,%s"/>'
-                 % (D.W, repr(round(Hs, 4)), mime, base64.b64encode(raw).decode("ascii")))
-    svg = "\n".join(o + sym + ["</svg>"]) + "\n"
+    svg = _sheet(path, w0, h0, layer, sym + list(over))
     info = {n: counts.get(n, 0) for n in ("peaks", "hills", "trees")}
     info.update(width=w0, height=h0, layer=layer, kept_clear=left_out[0])
     return svg, info
