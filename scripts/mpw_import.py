@@ -28,6 +28,8 @@ LAKE_DEPTH = 0.01       # depth given to a drawn lake, height units (30 m)
 GAP = 3                 # a drawn river may be bridged over this many cells to the next water
 MAX_PLACES = 150
 IMPORT_VERSION = "import-1"
+KM_DEG = 111.2          # km per degree of latitude
+DISTANCE_UNITS = {"km": 1.0, "m": 0.001, "mi": 1.609344, "lg": 4.828032, "vr": 1.0668, "nmi": 1.852, "nlg": 5.556}
 
 
 class Layers:
@@ -44,6 +46,7 @@ class Layers:
         self.names = []                # (kind, x, y, name) of rivers, lakes, seas, land, ranges
         self.band = None               # latitude at the top and the bottom of the frame
         self.title = None
+        self.kmu = None                # km per frame unit, when the source states it
         self.to_frame = None           # georeference: world coordinates -> frame
         self.notes = []
 
@@ -140,7 +143,7 @@ def fill_rings(rings, w, h, sx, sy, mask=None):
 
 # ------------------------------------------------------------------ georeference
 def _georef(co, w, h, units):
-    """(world -> frame function, latitude band or None) from affine pixel -> world coefficients."""
+    """(world -> frame function, latitude band or None, km per frame unit) from affine pixel -> world coefficients."""
     a, b, c, d, e, f = co
     det = a * e - b * d
     if abs(det) < 1e-300:
@@ -154,7 +157,8 @@ def _georef(co, w, h, units):
     band = None
     if deg and abs(d) * w < 1e-6 * abs(e) * h:
         band = (corners[0][1], corners[2][1])
-    return tf, band
+    px_m = math.sqrt(abs(det)) if not deg else abs(corners[2][1] - corners[0][1]) / h * KM_DEG * 1000.0
+    return tf, band, (px_m / k / 1000.0 or None) if deg or units == "m" else None
 
 
 # ------------------------------------------------------------------ readers
@@ -387,7 +391,13 @@ def read_geojson(path, opts, base=None):
         L = Layers(fw, fh, max(8, int(round(fw * k))), max(8, int(round(fh * k))))
         if deg:
             L.band = (y1, y0)
+            L.kmu = (y1 - y0) * KM_DEG / fh
             L.notes.append("coordinates read as degrees, drawn equirectangular true at %.1f" % ((y0 + y1) / 2))
+
+        elif opts.get("units") == "m":
+            L.kmu = (y1 - y0) / fh / 1000.0
+        elif opts.get("bbox") is None:
+            L.kmu = _sibling_scale(path)
 
         def tf(X, Y):
             return (X - x0) / (x1 - x0) * fw, (y1 - Y) / (y1 - y0) * fh
@@ -443,6 +453,13 @@ def _sibling_box(path):
     return x0 * 1000.0, (LONG - y1) * 1000.0, x1 * 1000.0, (LONG - y0) * 1000.0
 
 
+def _sibling_scale(path):
+    """The km per map unit a mapwright folder states."""
+    if _sibling_box(path) is None:
+        return None
+    return G.load(os.path.dirname(os.path.abspath(path)), "recipe.json")["params"].get("km_per_unit")
+
+
 def _svg_points(d, step=4):
     """Points along an SVG path of M, C and L commands (absolute); curves sampled at `step` places."""
     out, cur = [], None
@@ -491,10 +508,16 @@ def read_azgaar(path, opts):
         if len(s) > 20 and s[20]:
             title = s[20]
         coords = json.loads(rec[2]) if rec[2] else None
+    try:                                # the save states its distance per pixel
+        un, per = (s["units"]["distance"]["unit"], s["units"]["distance"]["scale"]) if isinstance(s, dict) else s[:2]
+        kmu = float(per) * DISTANCE_UNITS[un]
+    except (KeyError, ValueError, TypeError):
+        kmu = 0.0
     fw, fh = frame_size(w, h)
     k = fw / w
     L = Layers(fw, fh, max(8, int(round(fw * FILL_PX / LONG))), max(8, int(round(fh * FILL_PX / LONG))))
     L.title = title
+    L.kmu = kmu / k or None
     if coords and "latN" in coords:
         L.band = (float(coords["latN"]), float(coords["latS"]))
         if "lonW" in coords and coords["lonW"] != coords.get("lonE"):    # where its GeoJSON exports belong
@@ -586,7 +609,7 @@ def read_input(path, opts, base=None):
     elif os.path.isfile(R.world_file_path(path)):
         co = R.read_world_file(R.world_file_path(path))
     if co:
-        L.to_frame, L.band = _georef(co, w, h, units)
+        L.to_frame, L.band, L.kmu = _georef(co, w, h, units)
     return kind, L
 
 
@@ -936,6 +959,9 @@ def build(data, out, version, language=None):
     w, h = data["frame"]
     M = make_mesh(seed, w, h, p["cells"])
     n = len(M["X"])
+    kmu = data.get("kmu")
+    if kmu:
+        M["kmu"] = kmu
     if len(data["sd"]) != n:
         raise ValueError("import.json holds %d cells, the mesh has %d" % (len(data["sd"]), n))
     H = base_heights(seed, M, data)
@@ -974,6 +1000,9 @@ def build(data, out, version, language=None):
                   heights=dict(file="heights.png", value="metres + %d" % G.PNG_OFFSET,
                                land_m_per_unit=G.ELEV_LAND, sea_m_per_unit=G.ELEV_SEA),
                   extent=[0, 0, w, h], parent=None, deltas=[], language=lang)
+    if kmu:
+        recipe["params"].update(km_per_unit=kmu, max_places=p["max_places"])
+        recipe["projection"].update(units="1/1000 map unit", scale="one map unit is %.6g km" % kmu)
     recipe["import"] = dict(file="import.json", sources=data["sources"], layers=data["layers"], rivers=rep)
     fixed = None
     if data["places"]:
@@ -996,8 +1025,19 @@ def rebuild(d, tmp, language=None):
     return build(G.load(d, "import.json"), tmp, rc["tool_version"], language or rc.get("language"))
 
 
+def _band(top, bottom, span):
+    """Latitudes (top, bottom) when the source has none: 60 to 0, or as many degrees as the stated size covers."""
+    if not span or span >= 180:
+        return (90.0, -90.0) if span else (60.0, 0.0)
+    if top is None and bottom is None:
+        top = min(90.0, 40.0 + span / 2)
+    if top is not None:
+        return top, max(-90.0, round(top - span, 4))
+    return min(90.0, round(bottom + span, 4)), bottom
+
+
 def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, raster_px=512, version="0",
-               title=None, plates=12, max_places=MAX_PLACES, **opts):
+               title=None, plates=12, max_places=MAX_PLACES, km=None, **opts):
     t0 = time.perf_counter()
     if not 100 <= cells <= 400000:
         raise ValueError("--cells wants 100 to 400000")
@@ -1043,10 +1083,15 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
     s = sample(base, M)
     if not any(v > 0 for v in s["sd"]):
         raise ValueError("no land on the map at this cell size")
+    if km is not None and not 1 <= km <= 41000:
+        raise ValueError("--km wants the width of the map in km, 1 to 41000")
+    kmu = km / base.w if km else base.kmu
     band = "stated"
     if lat_top is None or lat_bottom is None:
         band = "imported" if base.band else "filled in"
-        dt, db = base.band or (60.0, 0.0)
+        dt, db = base.band or _band(lat_top, lat_bottom, kmu and base.h * kmu / KM_DEG)
+        if kmu and not base.band:
+            notes.append("latitudes %.1f to %.1f follow from the scale; --lat-top moves them" % (dt, db))
         lat_top, lat_bottom = dt if lat_top is None else lat_top, db if lat_bottom is None else lat_bottom
     if not (-90 <= lat_bottom <= 90 and -90 <= lat_top <= 90) or lat_top == lat_bottom:
         raise ValueError("latitudes run from 90 to -90 and must differ")
@@ -1056,7 +1101,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                   rivers="imported" if base.rivers else "computed",
                   names="imported" if base.names else "computed",
                   settlements="imported" if base.places else "computed", latitude=band,
-                  climate="computed", biomes="computed", roads="computed", plates="filled in")
+                  climate="computed", biomes="computed", roads="computed", plates="filled in",
+                  scale="stated" if km else "imported" if kmu else "filled in")
     rnd = lambda ln: [[round(x, 2), round(y, 2)] for x, y in ln]   # noqa: E731
     data = dict(version=IMPORT_VERSION, seed=seed, title=title or base.title or os.path.splitext(
                 os.path.basename(paths[0]))[0], frame=[round(base.w, 6), round(base.h, 6)],
@@ -1066,6 +1112,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                 rivers=[rnd(ln) for ln in base.rivers or []], names=_name_cells(M, base),
                 places=[dict(x=round(p["x"], 2), y=round(p["y"], 2), name=p["name"], size=p["size"])
                         for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
+    if kmu:
+        data["kmu"] = round(kmu, 9)
     r = build(data, out, version)
-    r.update(layers=layers, notes=notes, from_heights=from_z, seconds=round(time.perf_counter() - t0, 2))
+    r.update(km=round(base.w * (kmu or 1.0), 1), layers=layers, notes=notes, from_heights=from_z, seconds=round(time.perf_counter() - t0, 2))
     return r

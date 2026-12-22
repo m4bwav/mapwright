@@ -25,11 +25,11 @@ Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-p
 Prompt: [plans/2026-12-21-wishlist-continue-prompt.md](plans/2026-12-21-wishlist-continue-prompt.md). This section is its state.
 
 - Status: in progress (2026-12-21).
-- Shipped: W1 first part in 1.6.0 (`import` for pictures, heightmaps, GeoJSON and Azgaar `.map`), 1.6.1 (`--ignore` boxes on pictures), 1.7.0 (Watabou dungeon and city exports). W1 is done.
-- In flight: W3, W4 and W7 on imports. Bar: Koppen classes and settlement sites on a reimported world agree with the original to a measured share. W7 also needs a real scale, and `gen realms` pictures are blocky (squares per cell).
+- Shipped: W1 first part in 1.6.0 (`import` for pictures, heightmaps, GeoJSON and Azgaar `.map`), 1.6.1 (`--ignore` boxes on pictures), 1.7.0 (Watabou dungeon and city exports). W1 is done. 1.8.0 (W3, W4, W7: `--km`, measured agreement, realms with the true coast).
+- In flight: W6, heights from a flat drawing. Baseline to beat (TESTS.md T-20261221-4): placeholder land averages 150 to 200 m against 880 to 1,420 m, Koppen group 53 to 68 percent. `base_heights` in `scripts/mpw_import.py` is the place.
 - For later rows: imports live in `scripts/mpw_import.py`; `build` turns import.json into the folder and `base_heights` is the placeholder W6 replaces. The longer side is always 1000 units, so W7 needs a real scale for `travel` and settlement spacing. `gen tectonic` on an import still draws plates from the seed (W5).
 - Waiting on the owner: nothing.
-- Next: W3, W4 and W7 on imports, then W6.
+- Next: W6, then W8.
 
 ## Request (2026-11-14)
 

@@ -12,6 +12,18 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-4 · 2026-12-21 · unittest (tests/), one process per file · Windows · 558 passed, 2 skipped
+- How far the analysis of an import agrees with the original: worlds of seeds 4, 7, 11, 23 at 16000 cells, exported without their towns and imported again. Koppen classes are compared cell by cell with the nearest original cell. A town matches when an original lies within 17.5 km, half the least spacing; a random dry spot does so 7 to 17 percent of the time.
+
+| Input | Koppen group same | Koppen class same | New towns on an old site | Old cities and towns with a new one within 35 km | Currents found again, same kind |
+|---|---|---|---|---|---|
+| heights and lines | 88 to 91 % | 80 to 83 % | 64 to 72 % | 95 to 100 % | 86 to 100 % |
+| lines only | 53 to 68 % | 29 to 38 % | 42 to 55 % | 74 to 97 % | 86 to 100 % |
+| colour picture | 53 to 67 % | 30 to 39 % | 49 to 57 % | 79 to 86 % | 82 to 100 % |
+
+- Without heights the climate is 5 to 8 degrees too warm on average: the placeholder land averages 150 to 200 m, the original 880 to 1,420 m. Inferring heights is wishlist W6.
+- Bars set from this for maps with heights, at 6000 cells: group 85 %, class 72 %, currents 85 %, cities and towns 90 %, new towns on an old site 50 %.
+
 ### T-20261221-3 · 2026-12-21 · unittest (tests/), one process per file · Windows · 549 passed, 2 skipped
 - `import` of 14 real One Page Dungeon exports (versions 1.1.1 and 1.2.4b) and 2 real city exports (0.12.3, one on a coast with a castle, one on a river), not kept here: no failing check bar on any. The floor squares equal the squares of the export on all 14, apart from the corners cut from round rooms. All 939 buildings keep their coordinates exactly.
 - One of the 14 has two passages side by side with only a wall line between them. The line is kept for drawing and for Universal VTT; `path` moves by squares and does not see it.

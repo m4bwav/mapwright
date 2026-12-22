@@ -21,8 +21,10 @@ GeoJSON tags it knows (in `kind`, `type`, `class`, `natural`, `waterway`, `place
 
 ## What it does with it
 
-- The longer side becomes 1000 map units and the shape is kept. Distances and travel times read those units as km, so they are only right when the real map is about 1000 km across.
-- `--lat-top` and `--lat-bottom` set the latitude, which drives the climate. The default is the georeference when it is in degrees, else 60 at the top and 0 at the bottom, as in `gen world`.
+- The longer side becomes 1000 map units and the shape is kept. `--km WIDTH` states how wide the map really is. A georeference in degrees, `--units m` or an Azgaar save gives the size without asking. Travel times, town count and spacing, climate distances, the scale bar and the ground size of heightmap exports follow it. Without any of these, one unit is taken as one km.
+- `--from`, `--to` and windows stay in map units.
+- When the size is known and no latitude is, the band is as many degrees as the size covers, centred on 40 north. `--lat-top` moves it.
+- `--lat-top` and `--lat-bottom` set the latitude, which drives the climate. The default is the georeference when it is in degrees, else what the known size covers, else 60 at the top and 0 at the bottom, as in `gen world`.
 - **Heights.** With none in the input, land rises with distance from the coast plus noise. This is a placeholder, not a reading of the mountains drawn on the map. Relief, rain shadow and any river that was not drawn follow from it.
 - **Rivers.** Drawn rivers win over the heights. The bed is lowered until it runs downhill, gaps of up to three cells are bridged, and a river that stops on land is carried on to the nearest water. The command prints how many of each and the deepest cut. A large cut means the heights and the rivers disagree.
 - **Lakes.** Enclosed water under 2 percent of the map is a lake; more is a sea.
@@ -55,6 +57,14 @@ On a finished map with labels, legend and title, land and sea agree on 96 percen
 - A picture with blue land tints reads as sea there. Name the sea with `--sea-colour` and lower `--tol`.
 - On a small picture a wide river reads as sea. Raise `--river-px`.
 - Large pictures are read at every second or third pixel, which can lose hairline rivers.
+
+## How far to trust the analysis
+
+Four generated worlds were exported without their towns, imported again and compared with the originals (TESTS.md T-20261221-4).
+
+- **With heights**, the Koppen group agrees on 88 to 91 percent of the land and the exact class on 80 to 83 percent; most of the rest lies one cell from a class border. 95 to 100 percent of the original cities and towns have a new one within 35 km.
+- **Without heights** (a picture or outlines), the group agrees on 53 to 68 percent only, because the placeholder land is too low and so too warm. Treat climate, biomes and town sites as a first guess.
+- **Currents** need only the coast and the latitude, so they agree for every input. They are rules by coast and latitude, not a circulation model.
 
 ## Dungeons and cities
 

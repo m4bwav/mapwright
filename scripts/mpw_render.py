@@ -89,7 +89,7 @@ def koppen_cells(rc, m):
     if not m.get("trange"):
         raise ValueError("--style koppen needs a climate model 2 world (made with 0.25 or later, not --climate-model 1)")
     lt, lb = rc["params"]["lat_top"], rc["params"]["lat_bottom"]
-    dw, de = G.coast_distances(m, G.climate_km_per_unit(lt, lb))
+    dw, de = G.coast_distances(m, G.climate_km_per_unit(lt, lb, m))
     out = []
     for c in range(len(m["x"])):
         if m["ocean"][c] or m["lake"][c] >= 0:
@@ -685,9 +685,10 @@ def _nice(target):
 
 def scale_bar(frame, rc, st):
     x0, y0, s, Hs = frame
-    kmpx = 1.0 / s
+    ku = rc["params"].get("km_per_unit") or 1.0      # an imported map can state its real scale
+    kmpx = ku / s
     km = _nice(180 * kmpx)
-    L = km * s
+    L = km * s / ku
     bx, by = W - MARGIN - 12 - L, Hs - MARGIN - 16
     box = (bx - 8, by - 22, W - MARGIN, Hs - MARGIN)
     ink, halo = st["ink"], st["halo"]

@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1692,7 +1692,7 @@ def cmd_import(a):
             return _print_place(r, a.json)
         r = mpw_import.run_import(
             a.inputs, a.out, seed=a.seed, cells=a.cells, lat_top=a.lat_top, lat_bottom=a.lat_bottom,
-            raster_px=a.raster, version=VERSION, title=a.title, plates=a.plates, max_places=a.max_places,
+            raster_px=a.raster, version=VERSION, title=a.title, plates=a.plates, max_places=a.max_places, km=a.km,
             sea_value=a.sea_value, high_m=a.high_m, sea_colour=a.sea_colour, land_colour=a.land_colour, tol=a.tol,
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
             polygons=a.polygons, ignore=boxes)
@@ -1704,6 +1704,8 @@ def cmd_import(a):
     print("wrote %s: %d cells, %.0f%% land, %d rivers, %d lakes, %d settlements, %d roads in %.1f s"
           % (r["out"], r["cells"], 100 * r["land_fraction"], r["rivers"], r["lakes"], r["settlements"], r["roads"],
              r["seconds"]))
+    print("scale:     %s km across%s" % (format(r["km"], ",.0f"), "" if r["layers"]["scale"] != "filled in" else
+                                          " (assumed; --km states the real width)"))
     for how in ("imported", "stated", "computed", "filled in", "none"):
         ks = [k for k, v in r["layers"].items() if v == how]
         if ks:
@@ -2570,6 +2572,8 @@ def build_parser():
     s.add_argument("--seed", type=int, default=1, help="for what is filled in or computed: mesh, names, plates")
     s.add_argument("--cells", type=int, default=16000)
     s.add_argument("--title", help="default: the file name, or the name in the save")
+    s.add_argument("--km", type=float, help="real width of the map in km (default: the georeference or the save, else "
+                                            "1000 for the longer side)")
     s.add_argument("--lat-top", type=float, help="latitude at the top edge (default: the georeference, else 60)")
     s.add_argument("--lat-bottom", type=float, help="latitude at the bottom edge (default: the georeference, else 0)")
     s.add_argument("--sea-value", type=float, help="heightmap: the grey value at sea level")
@@ -2885,7 +2889,7 @@ def build_parser():
     s = sub.add_parser("travel", help="travel-time map on a world or region with Tobler's hiking function; "
                        "writes travel.json and travel.svg")
     s.add_argument("dir")
-    s.add_argument("--from", dest="src", required=True, help="start in map km X,Y")
+    s.add_argument("--from", dest="src", required=True, help="start in map units X,Y (km, unless an import states a scale)")
     s.add_argument("--to", help="also report the fastest route to X,Y")
     s.add_argument("--mode", choices=("walk", "offpath", "horse"), default="walk")
     s.add_argument("--band", type=float, default=6.0, help="isochrone band width in hours (default 6)")
