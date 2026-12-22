@@ -689,6 +689,8 @@ def read_geojson(path, opts, base=None):
         kx = 1.0
         if deg:
             y0, y1 = max(-90.0, y0), min(90.0, y1)
+            if x1 - x0 > 360.0 and not opts.get("bbox"):            # once round the globe and no further
+                x0, x1 = 0.5 * (x0 + x1) - 180.0, 0.5 * (x0 + x1) + 180.0
             kx = max(0.05, math.cos(math.radians((y0 + y1) / 2)))
         fw, fh = frame_size((x1 - x0) * kx, y1 - y0)
         k = FILL_PX / LONG

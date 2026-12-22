@@ -91,14 +91,15 @@ class Cells:
         return P.pieces(on, self.nx, self.ny)
 
 
-def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=()):
+def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=(), ride=None):
     """(piece of every land cell, how many): -1 is sea, -3 an island too far out to ride along. z: heights in metres. km: of one
     map unit. plate: the plate of every cell, when plates say what the pieces are. The largest piece is 0. on: other cells than those
-    of a flat map. cut: cells along which a land comes apart."""
+    of a flat map. cut: cells along which a land comes apart. ride: how many km out an island of so many cells may lie to ride along."""
     n, on = len(z), on or Cells(nx, ny, sp)
     land = [v >= 0 for v in z]
     least = max(12, LEAST * sum(land))
     lab = [p if v else -1 for p, v in zip(plate, land)] if plate else lobes([v and c not in cut for c, v in enumerate(land)] if cut else land, on, least, neck)
+    free = {lab[o] for c in cut if land[c] for o, _ in on.around(c)}        # what a person cuts free counts at any size
     if cut:                                         # the ground under the line goes to the land on its side
         _, near = on.spread([c for c in range(n) if lab[c] >= 0])
         lab = [lab[near[c]] if land[c] and k < 0 <= near[c] else k for c, k in enumerate(lab)]
@@ -106,14 +107,15 @@ def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=()):
     for k in lab:
         if k >= 0:
             size[k] = size.get(k, 0) + 1
-    big = sorted((k for k, v in size.items() if v >= least), key=lambda k: (-size[k], k))[:MOST]
+    big = sorted((k for k, v in size.items() if v >= least or k in free and v >= 12), key=lambda k: (k not in free, -size[k], k))[:MOST]
+    big.sort(key=lambda k: (-size[k], k))
     new = {k: i for i, k in enumerate(big)}
     lab = [new.get(k, -2 if k >= 0 else -1) for k in lab]
     # what is too small: a lobe goes to the piece it touches, an island to the nearest one within reach
     far, near = on.spread([c for c in range(n) if lab[c] >= 0]) if big else ([0.0] * n, [-1] * n)
     for part in on.parts([k == -2 for k in lab]):
         c = min(part, key=lambda c: (far[c], c))
-        k = lab[near[c]] if big and far[c] * km <= RIDE_KM else -1
+        k = lab[near[c]] if big and far[c] * km <= (ride(len(part)) if ride else RIDE_KM) else -1
         for o in part:
             lab[o] = k if k >= 0 else -3
     return lab, len(big)
@@ -1220,9 +1222,9 @@ def tell(d):
     part("Where the lands lay", [(p["name"], "%s, %s %s; moved %s km %s%s" % (lat(p["lat"][0]), now, lat(p["lat"][1]), num(p["moved_km"]), since, "" if abs(p["turned"]) < 1 else
                                  " and turned %d degrees %s" % (round(abs(p["turned"])), "clockwise" if p["turned"] > 0 else "anticlockwise"))) for p in dj["pieces"]])
     if dj.get("beside"):
-        part("Side by side as you said", [("%s and %s" % tuple(e["names"]), "%s km apart then, %s km %s" % (num(e["then_km"]), num(e["now_km"]), now)) for e in dj["beside"]])
+        part("Side by side as you said", [("%s and %s" % tuple(e["names"]), ("%s km apart then, %s km %s" if e["met"] else "not to be had with the rest: %s km apart then, %s km %s") % (num(e["then_km"]), num(e["now_km"]), now)) for e in dj["beside"]])
     if dj["young"]:
-        out.append("Not there yet: %d island%s far from any land" % (dj["young"], "" if dj["young"] == 1 else "s"))
+        out.append("Not there yet: %d island%s far from any land%s" % (dj["young"], "" if dj["young"] == 1 else "s", " or in the way of another" if "globe" in dj["start"] else ""))
     with open(os.path.join(d, "history.txt"), "w", encoding="utf-8", newline="\n") as h:
         h.write("\n".join(["How %s broke up" % names[whole] if names else "How one land broke up", "One guess among many: the lands of %s moved and turned until coasts that face "
                            "each other lay side by side." % (dj["from"]["title"] or "the map"), "A made-up map has no past of its own, and coasts fit by chance too.", ""] + out) + "\n")

@@ -14,9 +14,9 @@ import os
 
 import mpw_gen as G
 import mpw_plates as P
-from mpw_back import (BESIDE, CROSS, LAND, NEW, OLD, RIDE_KM, RIFT, SEAM, SHELF, SHELF_KM, SPEED, STEEP, TEAR, TINT, WAS, between, compass, drained, outline,
+from mpw_back import (BESIDE, CROSS, LAND, LEAST, NEW, OLD, RIDE_KM, RIFT, SEAM, SHELF, SHELF_KM, SPEED, STEEP, TEAR, TINT, WAS, between, compass, drained, outline,
                       again_today, pieces, strip, years)
-from mpw_globe import (R, STILL, Globe, Land, Rings, after, axis, cross, dot, far, lonlat, nearest, put, spin, step, toward, undo, unit, vec)
+from mpw_globe import (PIN_KM, R, STILL, Globe, Land, Rings, after, axis, cross, dot, far, lonlat, nearest, put, spin, step, toward, undo, unit, vec)
 
 VERSION = "back-2"
 
@@ -24,6 +24,8 @@ VERSION = "back-2"
 # ------------------------------------------------------------------ a map of the whole globe
 SPAN, ROUND = 120.0, (345.0, 375.0)     # degrees of latitude and of longitude that a map of the whole globe holds
 DEGREES = 1.0                           # size of the cells on which the lands are fitted
+BIG_KM2, FAR_KM = 120000.0, 2000.0      # an island at least this large rides with the nearest land even from this far out
+YIELD = 1.0 / 3.0                       # share of an island that may lie where another land lay; with more it has come up since
 GAP, TOL = 150.0, 107.0                 # km between two coasts that lie together, and how much more or less passes
 
 
@@ -196,17 +198,18 @@ def travels(shapes, at, nodes, ages):
     return [out[k] for k in range(n)]
 
 
-def crossed(shapes, sea, ways, total):
-    """The largest share of the land that lies over other land at eleven times from the break to today. sea: km from each land."""
-    worst, S = 0.0, shapes[0].S
+def crossed(S, body, sea, ways, total):
+    """The largest share of the land that lies over other land at eleven times from the break to today. body: the cells of each land.
+    sea: km from each."""
+    worst = 0.0
     for q in range(11):
         at = [where(w, total * (1.0 - q / 10.0)) for w in ways]
         back, hit, n = [undo(g) for g in at], 0, 0
-        for i, p in enumerate(shapes):
-            for c in p.cells[::5]:
+        for i, cells in enumerate(body):
+            for c in cells[::5]:
                 n += 1
                 v = put(at[i], S.places[c])
-                hit += any(S.value(sea[j], put(back[j], v)) < 0 for j in range(len(shapes)) if j != i)
+                hit += any(S.value(sea[j], put(back[j], v)) < 0 for j in range(len(body)) if j != i)
         worst = max(worst, 0.5 * hit / n)           # both lands count the same place
     return worst
 
@@ -417,7 +420,7 @@ def welded(plate, nx, ny):
 
 def lands(s):
     """The lands of a map of the whole globe: dict(M: its mesh, frame, ground, S: the cells of the globe, z and lab: heights and piece of
-    every cell of the globe, mesh: piece of every point of the mesh, count)."""
+    every cell of the globe, of: the cell of the globe each land point of the mesh goes with, mesh: its piece, count)."""
     import mpw_import
     M = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"])
     frame, S, plate = Frame(s["mesh"]["frame"], s["band"]), rings(DEGREES), None
@@ -431,13 +434,10 @@ def lands(s):
         for (x, y), (u, v) in zip(line, line[1:]):
             n = max(1, int(math.hypot(u - x, v - y) / frame.w * 360.0 / DEGREES * 4))
             along.update(S.at(frame.place(x + (u - x) * q / n, y + (v - y) * q / n)) for q in range(n + 1))
-    lab, count = pieces(z, 0, 0, S.km, 1.0, plate, on=S, cut=along)
-    dist, near = S.spread([c for c, k in enumerate(lab) if k >= 0]) if count else (None, None)
-    mesh = []
-    for x, y, v in zip(M["X"], M["Y"], s["z"]):
-        c = S.at(frame.place(x, y))
-        mesh.append(-1 if v < 0 or not count else lab[near[c]] if dist[c] <= RIDE_KM + S.km else -3)
-    return dict(M=M, frame=frame, ground=ground, S=S, z=z, lab=lab, mesh=mesh, count=count)
+    lab, count = pieces(z, 0, 0, S.km, 1.0, plate, on=S, cut=along, ride=lambda n: FAR_KM if n * S.km ** 2 >= BIG_KM2 else RIDE_KM)
+    dist, near = S.spread([c for c, k in enumerate(lab) if k in (-3, *range(count))]) if count else (None, None)
+    of = [near[S.at(frame.place(x, y))] if v >= 0 and count else -1 for x, y, v in zip(M["X"], M["Y"], s["z"])]
+    return dict(M=M, frame=frame, ground=ground, S=S, z=z, lab=lab, of=of, mesh=[lab[c] if c >= 0 else -1 for c in of], count=count)
 
 
 def pinned(s, w):
@@ -462,7 +462,13 @@ def result(s, frames=0, proof=False):
     grow = wide * s["km"] / sp / (2.0 * math.pi * R)            # this globe may be larger or smaller than the Earth
     gap, tol = GAP, max(TOL, 1.2 * S.km)
     shapes = [Land(k, lab, w["z"], S, STEEP, bool(s["plate"]), True) for k in range(count)]
-    sea = [[v - 0.5 * S.km if v else -0.5 * S.km for v in S.spread(p.cells)[0]] for p in shapes]       # km from each land, with every cape
+    out = lambda cells: [v - 0.5 * S.km if v else -0.5 * S.km for v in S.spread(cells)[0]]       # km from some land, with every cape     # noqa: E731
+    body, isles, least = [], [], LEAST * sum(k >= 0 for k in lab)
+    for k in range(count):
+        parts = sorted(S.parts([v == k for v in lab]), key=lambda p: -len(p))
+        body.append([c for i, p in enumerate(parts) for c in p if not i or len(p) >= least])
+        isles += [(k, p) for i, p in enumerate(parts) if i and len(p) < least]
+    sea = [out(cells) for cells in body]
     joined, pins, good, rest = touching(lab, S), pinned(s, w), [], []
     hold = {p: v for p, v in joined.items() if list(p) in s["hold"]}
 
@@ -496,7 +502,7 @@ def result(s, frames=0, proof=False):
             raise ValueError("the lands of this map lie together already")
         if any(same(on, at, o[2], cracks, o[3]) for o in good):
             continue
-        over = crossed(shapes, sea, travels(shapes, at, nodes, [e["wide"] for e in nodes]), most)
+        over = crossed(S, body, sea, travels(shapes, at, nodes, [e["wide"] for e in nodes]), most)
         (good if over <= CROSS else rest).append((over, len(rest), at, cracks, nodes, most))           # no land goes through another
         if len(good) == s["guess"]:
             break
@@ -514,7 +520,16 @@ def result(s, frames=0, proof=False):
                          "Earth do about %g. --myr %d is the least" % (format(int(round(most)), ","), s["myr"], speed, TOP_SPEED, math.ceil(most / TOP_SPEED / 10.0)))
     ages = [round(e["wide"] * grow / speed / 10.0, 3) for e in nodes]
     path = travels(shapes, at, nodes, ages)
-    ball = Ball(w["ground"], w["mesh"], shapes, sea, path, nodes, ages, gap, s["seed"], bool(s.get("shallow")))
+    then, gone = [where(way, ages[-1]) for way in path], set()
+    for k, part in isles:                           # an island in the way of another land is not there yet
+        moves = [(sea[j], after(undo(then[j]), then[k])) for j in range(count) if j != k]
+        if sum(any(S.value(d, put(g, S.places[c])) < 0 for d, g in moves) for c in part) > YIELD * len(part):
+            gone.update(part)
+    lab = [-3 if c in gone else k for c, k in enumerate(lab)]
+    mesh = [lab[c] if c >= 0 else -1 for c in w["of"]]
+    for p in shapes:
+        p.cells = [c for c in p.cells if c not in gone]
+    ball = Ball(w["ground"], mesh, shapes, [out(p.cells) for p in shapes], path, nodes, ages, gap, s["seed"], bool(s.get("shallow")))
     mid = ball.meridian()
     turn = spin((0.0, 0.0, 1.0), mid)               # from a place on the old map to the globe: its middle is not that of today
     first = ball.scene(ages[-1], [put(turn, frame.place(x, y)) for x, y in zip(M["X"], M["Y"])])
@@ -563,12 +578,12 @@ def result(s, frames=0, proof=False):
             marks.append(max(spots, key=lambda p: (min(far(p, q) for q in marks), p)))
         coasts.append(dict(pieces=[i, j], km=round(n * grow), off_km=round(sum(r["run"] * abs(r["then"] - gap) for r in rows) / n * grow), sides=side,
                            age=ball.when[(i, j)], marks=[spot(p) for p in marks]))
-    gone, all_ = 0.0, 0.0                           # land that lay beyond the latitudes of the map
-    for x, y, i in zip(M["X"], M["Y"], w["mesh"]):
+    lost, all_ = 0.0, 0.0                           # land that lay beyond the latitudes of the map
+    for x, y, i in zip(M["X"], M["Y"], mesh):
         if i >= 0:
             p = frame.place(x, y)
             much, lat = math.sqrt(max(0.0, 1.0 - p[2] ** 2)), math.degrees(lonlat(put(ball.closed[i], p))[1])
-            all_, gone = all_ + much, gone + much * (not min(frame.top, frame.low) - 1e-6 <= lat <= max(frame.top, frame.low) + 1e-6)
+            all_, lost = all_ + much, lost + much * (not min(frame.top, frame.low) - 1e-6 <= lat <= max(frame.top, frame.low) + 1e-6)
     thick = [SEA_T + RISE * h / 1000.0 if h >= 0 else SEA_T + WET * h / 1000.0 if t in (SEAM, SHELF) else 0.0 for h, t in zip(first["z"], first["what"])]
     drift = []
     for i, p in enumerate(shapes):                  # as a flat map shows it, for a run forward
@@ -576,11 +591,13 @@ def result(s, frames=0, proof=False):
         drift.append([round(((u - x + 0.5 * wide) % wide - 0.5 * wide) * s["km"] / sp / ages[-1], 4), round((v - y) * s["km"] / sp / ages[-1], 4)])
     end = dict(plate=first["who"], thick=[round(v, 3) for v in thick], age=[0.0 if v >= LIGHT else WAS for v in thick], home=first["home"], velocity=drift)
     dj = dict(version=VERSION, start=s, myr=ages[-1], speed=round(speed, 3), gap_km=round(gap * grow), middle=round(math.degrees(mid), 6), pieces=told, seas=seas, coasts=coasts,
-              events=[], young=len(P.pieces([v == -3 for v in w["mesh"]], nx, ny)), beyond=round(100.0 * gone / max(1e-9, all_), 1),
-              ways=[[[*e, age] for e, age in way] for way in path], ledger=[[round(f["t"], 3), f["land"], f["double"]] for f in stages], lab=w["mesh"], end=end)
+              events=[], young=len(P.pieces([v == -3 for v in mesh], nx, ny)), beyond=round(100.0 * lost / max(1e-9, all_), 1),
+              ways=[[[*e, age] for e, age in way] for way in path], ledger=[[round(f["t"], 3), f["land"], f["double"]] for f in stages], lab=mesh, end=end)
     if pins:
-        dj["beside"] = [dict(at=e[:2], names=e[2:], pieces=[i, j], then_km=round(far(put(ball.closed[i], p), put(ball.closed[j], q)) * grow), now_km=round(far(p, q) * grow))
-                        for e, (i, p, j, q) in zip(s["beside"], pins)]
+        dj["beside"] = []
+        for e, (i, p, j, q) in zip(s["beside"], pins):
+            km = far(put(ball.closed[i], p), put(ball.closed[j], q))
+            dj["beside"].append(dict(at=e[:2], names=e[2:], pieces=[i, j], then_km=round(km * grow), now_km=round(far(p, q) * grow), met=km <= 2 * PIN_KM))
     return drained(M, first, s["lakes"]), dj, stages
 
 
@@ -689,7 +706,8 @@ def views(dj, title):
             o += ['<g clip-path="url(#on%d)"><use class="double" href="#land0-%d" fill="#e01b24" fill-opacity="0.75"/></g>' % (i, j) for j in range(i)]
         o += ['<use href="#coast%d-%d" stroke="#33424a" stroke-width="1"/>' % (side, k) for k in range(count)]
         o.append("</g>")
-        taken = []
+        dots = [flat(put(moves[k], frame.place(*v))) for e in dj.get("beside", ()) for v, k in zip(e["at"], e["pieces"])]       # places that were said to lie side by side
+        taken = [(x - 4.0, y - 4.0, x + 4.0, y + 4.0) for x, y in dots]
 
         def label(tries, text, size, look):
             """A label at the first of some places where it hides no other and stays in the view."""
@@ -708,19 +726,17 @@ def views(dj, title):
             if e["age"]:
                 spots = [flat(put(turn, frame.place(*v))) for v in e["marks"]]
                 o += label([(x, y + 4.5) for x, y in spots], years(e["age"]), 13.5, 'class="when" font-weight="bold" font-style="italic" fill="%s"' % TEAR)
-        for a, b, *_ in s.get("beside", ()):        # the places that were said to lie side by side
-            for v, k in zip((a, b), next(e["pieces"] for e in dj["beside"] if e["at"] == [a, b])):
-                o.append('<circle class="pin" cx="%.1f" cy="%.1f" r="3.2" fill="#fff" stroke="#222" stroke-width="1.4"/>' % flat(put(moves[k], frame.place(*v))))
+        o += ['<circle class="pin" cx="%.1f" cy="%.1f" r="3.2" fill="#fff" stroke="#222" stroke-width="1.4"/>' % p for p in dots]
         o.append('<ellipse cx="%.2f" cy="%.2f" rx="%.2f" ry="%.2f" fill="none" stroke="#555"/></svg>' % (wide / 2, high / 2, wide / 2 - 0.5, high / 2 - 0.5))
     W, x, y = 3 * gap + sum(BOARD), 2 * gap + BOARD[0], 48 + 0.5 * BOARD[1] + 34
     num = lambda v: format(int(round(v / 50.0) * 50), ",")      # noqa: E731
-    rows = -(-count // 2) if count > 6 else count
+    row = min(22.0, 178.0 / count)                  # up to twelve lands under the globe of today
     o.append('<text x="%.1f" y="%.1f" font-size="14" font-weight="bold">What each land has done since</text>' % (x, y))
     for k, p in enumerate(dj["pieces"]):
-        a, b = x + k // rows * BOARD[1] / 2, y + 24 + k % rows * 22
+        b = y + 6 + (k + 0.8) * row
         way = "%s: %s km%s" % (p["name"], num(p["moved_km"]), "" if abs(p["turned"]) < 1 else ", turned %d degrees %s" % (round(abs(p["turned"])), "clockwise" if p["turned"] > 0 else "anticlockwise"))
-        o.append('<rect x="%.1f" y="%.1f" width="13" height="13" fill="rgb%s" stroke="#33424a"/><text x="%.1f" y="%.1f" font-size="13">%s</text>' % (
-            a, b - 11, tuple(int(round(v + (int(TINT[k % len(TINT)][i:i + 2], 16) - v) * COVER)) for v, i in zip(PLAIN, (1, 3, 5))), a + 20, b, html.escape(way)))
+        o.append('<rect x="%.1f" y="%.1f" width="12" height="12" fill="rgb%s" stroke="#33424a"/><text x="%.1f" y="%.1f" font-size="13">%s</text>' % (
+            x, b - 10.5, tuple(int(round(v + (int(TINT[k % len(TINT)][i:i + 2], 16) - v) * COVER)) for v, i in zip(PLAIN, (1, 3, 5))), x + 20, b, html.escape(way)))
     foot = ["red numbers: when the sea between opened, million years ago" if not before else "red numbers: million years from the break to the globe on the right"]
     foot += ["bright red: land over land"] * any(d for _, _, d in dj["ledger"][:1]) + ["dots: places said to lie side by side"] * bool(s.get("beside"))
     head = '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="31" font-size="19">%s</text><text x="%.1f" y="31" font-size="19">%s</text>' % (
