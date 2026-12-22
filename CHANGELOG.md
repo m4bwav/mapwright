@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-8 · 2026-12-22 · 1.22.0: realm borders read from a picture
+- because: a political map imported as a picture lost its borders, and `gen realms` grew others in their place (gap in wishlist W1).
+- files: scripts/mpw_regions.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_realms.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import PICTURE --border-colour #rrggbb` turns the areas enclosed by lines of that colour into realms. Names on the picture are not read, so the realms are numbered. Without the option an import keeps every byte.
+
 ### C-20261222-7 · 2026-12-22 · 1.21.0: realm borders on the main map
 - because: realms could only be seen as a flat diagram of their own; the drawn map of a world showed no borders (gap in wishlist W7).
 - files: scripts/mpw_borders.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_realms.py, references/cli-render.md, references/geologic-maps.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

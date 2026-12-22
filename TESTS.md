@@ -12,6 +12,17 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-8 · 2026-12-22 · unittest (tests/), one process per file, and borders read from pictures · Windows · 645 passed, 2 skipped
+- Worlds of 5041 cells with 6 realms, drawn in the atlas style at 1000 px, imported at 8100 cells and matched realm to realm. Share of the land in the right realm. The setting was tuned on seeds 1, 4, 5, 7, 11, 12, 23 and 31; the seeds below were not used for it.
+
+| Seed | 2 | 3 | 6 | 8 | 9 | 10 | 13 | 14 | 15 | 16 | 17 | 18 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| no border colour | 0.63 | 0.80 | 0.47 | 0.69 | 0.73 | 0.69 | 0.55 | 0.54 | 0.64 | 0.58 | 0.57 | 0.58 | 0.62 |
+| `--border-colour`, `--tol` 40 | 0.90 | 0.90 | 0.84 | 0.98 | 0.87 | 0.92 | 0.89 | 0.73 | 0.77 | 0.98 | 0.99 | 0.58 | 0.86 |
+
+- `--tol` 55 picks up more of the thin line: mean 0.89, worst 0.73, on the same seeds.
+- Only maps drawn by this tool were tried. A border drawn in the colour of a road or a label will not separate from it.
+
 ### T-20261222-7 · 2026-12-22 · unittest (tests/), one process per file, and plate fits on pictures · Windows · 643 passed, 2 skipped
 - Every piece of a drawn border has two owners beside it, and joining the pieces into lines loses none.
 - Plates fitted to fantasy pictures without heights, F1 of closing boundaries within 40 and 70 units, mean over worlds:
