@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.23.0"
+VERSION = "1.24.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2589,7 +2589,7 @@ def cmd_render(a):
         print("wrote %s" % a.out)
         return
     try:
-        svg, info = r.render_svg(a.dir, a.style, a.font, a.title, a.currents, a.grid or 0, a.realms)
+        svg, info = r.render_svg(a.dir, a.style, a.font, a.title, a.currents, a.grid or 0, a.realms, a.gyres)
         if a.hexes:
             svg = _recipe_hexes(a, svg)
         r.write_out(svg, a.out)
@@ -3362,6 +3362,8 @@ def build_parser():
     s.add_argument("--realms", metavar="DIR", help="world or region: draw the borders and names of a `gen realms` folder")
     s.add_argument("--currents", action="store_true", help="world or region: draw the ocean currents climate model 2 "
                                                            "applies (warm red, cold blue arrows)")
+    s.add_argument("--gyres", action="store_true", help="world: draw ocean currents worked out from the winds and the coast "
+                                                        "(gyres, strong western boundary currents); a few seconds")
     s.add_argument("--grid", type=int, help="world or region: letter-number index grid this many columns across")
     s.add_argument("--gazetteer", help="world or region: also write a CSV index (name, kind, grid ref; "
                                        "grid of --grid columns, default 8)")

@@ -8,6 +8,11 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-11 · 2026-12-22 · unittest (tests/), one process per file, and the gyre model · Windows · 653 passed, 2 skipped
+- Closed basin against the exact solution, largest error over the largest value: 0.079 at 30 cells, 0.047 at 60, 0.034 at 90.
+- The Earth at 3 degrees, 18 named currents written down with their directions before the first run: 17 right. Wrong: the flow through Drake Passage. A first run gave 16, on a coast that was missing Eurasia through a fault in the reader, and is not counted.
+- Direction at the coast against the arrows of `--currents`, 22 worlds, about 1,555 arrows: 0.70, 0.69 and 0.69 with 45, 60 and 75 cells across, 0.56 to 0.77 by world at 60. The answer does not hang on the grid.
+
 ### T-20261222-9 · 2026-12-22 · unittest (tests/), one process per file, and a list of places read by eye · Windows · 647 passed, 2 skipped
 - One atlas map at 1000 px with six kingdoms; 6 realms, 22 towns, 2 ranges and a sea written down by eye. All 22 towns landed within 8 px of the given point, all six realms took their name, and the ranges and the sea took theirs. One range was first given 85 px off by mistake, and the command listed it as not found.
 

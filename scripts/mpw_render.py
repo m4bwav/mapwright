@@ -1455,13 +1455,13 @@ def gazetteer(d, cols):
     return sorted(set(rows), key=lambda r: (r[0].lower(), r[1], r[2]))
 
 
-def render_svg(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None):
+def render_svg(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None, gyres=False):
     """Return (svg_text, info). info: placed, dropped, legend, times, style."""
-    p, info = render_parts(d, style_name, font, title, currents, grid, realms)
+    p, info = render_parts(d, style_name, font, title, currents, grid, realms, gyres)
     return "\n".join(p["head"] + p["ground"] + p["water"] + p["coast"] + p["over"] + ["</svg>"]) + "\n", info
 
 
-def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None):
+def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None, gyres=False):
     """Return (parts, info). parts holds the SVG lines of the map in drawing order:
 
     head: the opening tag. ground: sea, land raster, star field, grid. water: lakes and rivers.
@@ -1546,6 +1546,15 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     arrows = current_arrows(rc, m, frame) if currents else []
     if arrows:
         o += currents_svg(arrows)
+    if gyres:
+        import mpw_gyres
+        if currents:
+            raise ValueError("give --currents or --gyres, not both")
+        cells = G.Grid(m["x"], m["y"], max(1.0, (rc["extent"][2] - x0) / 60.0))
+        arrows = mpw_gyres.streamlines(
+            mpw_gyres.under(rc, m, cells), W, Hs, lambda px, py: m["ocean"][cells.near(x0 + px / s, y0 + py / s, 1)[0][1]],
+            lambda py: G.lat_of(y0 + py / s, rc["params"]["lat_top"], rc["params"]["lat_bottom"]))
+        o += mpw_gyres.svg(arrows)
     if realms:
         import mpw_borders
         lines, called = mpw_borders.over(d, realms)
@@ -1591,9 +1600,12 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     ents = legend_entries(feats, m, st, rc)
     if realms:
         ents.append(dict(kind="line", label="realm border", stroke=col, width=1.8, dash="7 3.5 0.1 3.5"))
-    for kind in ("warm", "cold"):
+    for kind in ("warm", "cold") if currents else ():
         if any(a[0] == kind for a in arrows):
             ents.append(dict(kind="line", label="%s current" % kind, stroke=CURRENT_COL[kind], width=1.6))
+    if gyres:
+        ents += [dict(kind="line", label=mpw_gyres.LABEL[k], stroke=mpw_gyres.COL[k], width=2.0)
+                 for k in mpw_gyres.LABEL if any(a[0] == k for a in arrows)]
     if fan and sym_counts:
         for key, lab, d in (("peaks", "mountains", "M2 9L11 0L20 9"), ("hills", "hills", "M4 9Q11 2 18 9"),
                             ("trees", "forest", "M6 8a3 3.3 0 1 1 6 0ZM14 9a3 3.3 0 1 1 6 0Z")):
@@ -1652,7 +1664,7 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
                 labels=placed)
     if sym_counts:
         info["symbols"] = sym_counts
-    if currents:
+    if currents or gyres:
         info["currents"] = dict(warm=sum(a[0] == "warm" for a in arrows), cold=sum(a[0] == "cold" for a in arrows))
     parts["over"] = o
     return parts, info

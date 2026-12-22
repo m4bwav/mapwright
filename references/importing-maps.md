@@ -71,7 +71,7 @@ Four generated worlds were exported without their towns, imported again and comp
 - **Without heights** (a picture or outlines), the group agrees on 59 to 73 percent, and on 71 to 81 percent when the mountains are marked exactly (TESTS.md T-20261221-5). Mean land height came out at 59 to 83 percent of the original without marks and 96 to 104 percent with them. Treat climate, biomes and town sites as a first guess. Folders imported before 1.9.0 keep their old placeholder heights; import again to get the estimate.
 - **With drawn peaks found by shape** (TESTS.md T-20261222-5), the estimated heights of eight fantasy maps followed the real relief at r 0.70 to 0.82, against 0.22 to 0.52 without, and the mean error fell by 15 to 35 percent.
 - **Realms** (TESTS.md T-20261222-6). Six realms grown on eight maps, imported again with their towns and heights, agree with the original on 79 to 99 percent of the land, and on 72 to 95 percent from outlines and towns. Without towns it is 52 to 90 percent, and from a bare picture 47 to 84, no better than realms grown from random capitals (43 to 78).
-- **Currents** need only the coast and the latitude, so they agree for every input. They are rules by coast and latitude, not a circulation model.
+- **Currents** need only the coast and the latitude, so they agree for every input. The ones in the climate are rules by coast and latitude; `render --gyres` draws currents from a circulation model (1.24.0).
 
 ## Dungeons and cities
 

@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-11 · 2026-12-22 · 1.24.0: ocean gyres
+- because: currents were a rule by coast and latitude, so a map showed arrows at the coasts and no circulation (gap in wishlist W4).
+- files: scripts/mpw_gyres.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_gyres.py, references/cli-render.md, references/realistic-land.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `render WORLD --gyres` solves the wind-driven circulation of the sea around the map's coast and draws it as streamlines, warm, cold or along. The climate keeps its rule, and a map without the option keeps every byte.
+
 ### C-20261222-10 · 2026-12-22 · the style pass waits for a busy ComfyUI
 - because: one poll that a loading server left unanswered ended `aistyle` while its picture was still being made, and time behind other jobs used up the 15 minutes; found when sibling plugins had the same loop.
 - files: scripts/mpw_aistyle.py (`Comfy.wait`, `Comfy.fetch`), tests/test_aistyle.py
