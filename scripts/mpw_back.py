@@ -29,6 +29,10 @@ OVER = 0.5              # how much land over land counts against a fit
 EASY = 60.0             # degrees of turn that halve the worth of a fit
 FINAL = 2               # arrangements that are fine-tuned, the best of them wins
 LONG = 0.4              # way, as a share of the width of the map, that halves it too
+ELSE, SPUN = 0.6, 40.0  # another guess: a land lies elsewhere by this share of its width, or turned by so many degrees more
+BESIDE = 0.15           # ... seen from a land that it shares this much of its coast with
+TRIES, ROUNDS = 8, 12   # pairs of lands, those that fit best first, that are parted to find another guess; and how often
+GUESSES = 5             # guesses that can be asked for
 CROSS = 0.04            # share of the land that may lie over other land at any time; an arrangement with more is passed over
 
 
@@ -268,8 +272,33 @@ def thin(coast, gap):
 
 def contact(A, coast, g, gap, tol):
     """Length of coast that lies beside block A when moved by g, at the distance gap (give or take tol) and facing it."""
-    c, s = math.cos(g[0]), math.sin(g[0])
+    (_, gx, gy), c, s = g, math.cos(g[0]), math.sin(g[0])
     tot = 0.0
+    if len(A.parts) == 1 and A.parts[0][1] == STILL:        # the same sum for one piece at rest, written out: most of all time goes here
+        p = A.parts[0][0]
+        d, nx, last, low, sp = p.d, p.nx, p.nx - 1, p.ny - 1, p.sp
+        for x, y, u, v, run, w in coast:
+            X, Y = c * x - s * y + gx, s * x + c * y + gy
+            i, j = X / sp - 0.5, Y / sp - 0.5
+            a, b = int(i // 1), int(j // 1)
+            if a < 0 or b < 0 or a >= last or b >= low:
+                t, o = p.at(X, Y)
+                if t is None:
+                    continue
+            else:
+                i, j, o = i - a, j - b, b * nx + a
+                t = (d[o] * (1 - i) + d[o + 1] * i) * (1 - j) + (d[o + nx] * (1 - i) + d[o + nx + 1] * i) * j
+                o += (i > 0.5) + (nx if j > 0.5 else 0)
+            e = (t - gap) / tol
+            if e > 2.5:
+                continue
+            if t < -0.25 * tol:             # land over land
+                tot -= run * min(3.0, -t / tol) * OVER
+            elif w:
+                face = -(p.gx[o] * (c * u - s * v) + p.gy[o] * (s * u + c * v))
+                if face > 0:
+                    tot += run * w * p.w[o] * face * math.exp(-e * e)
+        return tot
     for x, y, u, v, run, w in coast:
         t = A.at(c * x - s * y + g[1], s * x + c * y + g[2])
         if t is None:
@@ -295,8 +324,9 @@ def liking(v, g, a, b, wide):
     return v / (1.0 + (math.degrees(g[0]) / EASY) ** 2) / (1.0 + (way / (LONG * wide)) ** 2)
 
 
-def fits(A, B, land, nx, sp, gap, tol, most=8):
-    """The best ways to lay block B against block A: [(score, motion of B)], the best first. land: cells no line of sight may cross."""
+def fits(A, B, land, nx, sp, gap, tol, most=8, bar=None):
+    """The best ways to lay block B against block A: [(score, motion of B)], the best first. land: cells no line of sight may cross.
+    bar: motions that do not count, nor those that slide into one."""
     free = 2.5 * tol + gap
     ca, cb = [p for p in A.edge(free) if p[5]], B.edge(free)
     own = [p for p in cb if p[5]]
@@ -322,14 +352,15 @@ def fits(A, B, land, nx, sp, gap, tol, most=8):
                     break
             if clear:
                 g = about(t, bx, by, ax + au * gap, ay + av * gap)
-                out.append((worth(quick, g, 1.5 * tol), g))
+                if not (bar and bar(g)):
+                    out.append((worth(quick, g, 1.5 * tol), g))
     out.sort(key=lambda e: (-e[0], e[1]))
     keep = []
     for v, g in out:
         x, y = put(g, mx, my)
         if all(math.hypot(x - p, y - q) > 3 * sp or abs(g[0] - t) > 0.12 for _, t, p, q in keep):
             keep.append((v, g[0], x, y))
-            if len(keep) >= most:
+            if len(keep) >= (3 * most if bar else most):
                 break
     done = []
     for _, t, x, y in keep:
@@ -345,8 +376,10 @@ def fits(A, B, land, nx, sp, gap, tol, most=8):
                         break
             else:
                 turn, move = turn / 2, move / 2
-        done.append((best[0], about(best[1], mx, my, best[2], best[3])))
-    return sorted(done, key=lambda e: (-e[0], e[1]))
+        g = about(best[1], mx, my, best[2], best[3])
+        if not (bar and bar(g)):
+            done.append((best[0], g))
+    return sorted(done, key=lambda e: (-e[0], e[1]))[:most]
 
 
 # ------------------------------------------------------------------ all pieces together
@@ -364,10 +397,10 @@ def slide(block, p, gap, sp):
 
 
 def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
-    """Where every piece lies when all seas are closed: a motion for each from the map of today, in the frame of piece 0. Gives one
-    arrangement after the other, the best first, each different from those before. That two lands hang together today counts for
-    nothing: Panama is younger than the Atlantic. hold: borders {(i, j): [(x, y)]} that count all the same, because a plate map says
-    that nothing came together there."""
+    """Where every piece lies when all seas are closed: a motion for each from the map of today, in the frame of piece 0. Gives the
+    best arrangement, then others much like it, then None, then one after the other in which some pair lies clearly otherwise.
+    That two lands hang together today counts for nothing: Panama is younger than the Atlantic. hold: borders {(i, j): [(x, y)]}
+    that count all the same, because a plate map says that nothing came together there."""
     n, hold = len(shapes), hold or {}
     one = [Block([(p, STILL)]) for p in shapes]
     full = [p.coast + p.border for p in shapes]
@@ -381,55 +414,85 @@ def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
             f = [STILL] * ((i, j) in hold) + [g for _, g in fits(one[i], one[j], land, nx, sp, gap, tol, most)]
             ways[(i, j)], ways[(j, i)] = f, [undo(g) for g in f]
 
+    barred, known = {}, {}                      # how a pair must not lie: {(i, j): [motions of j]}; sums done before
+
     def worth(i, j, at, coasts):
         """How well two placed pieces lie together."""
         if i > j:
             i, j = j, i
         g = after(undo(at[i]), at[j])
+        if any(alike(shapes, i, j, h, g) for h in barred.get((i, j), ())):
+            return -1e9
+        key = coasts is quick and (i, j, round(g[0], 8), round(g[1], 6), round(g[2], 6))
+        if key in known:
+            return known[key]
         v = contact(one[i], coasts[j], g, gap, tol)
         for x, y in hold.get((i, j), ()):
             v += sp * math.exp(-math.dist(put(g, x, y), (x, y)) ** 2 / tol ** 2)
-        return liking(v, g, (shapes[i].x, shapes[i].y), (shapes[j].x, shapes[j].y), nx * sp)
-    states = [(0.0, {0: STILL})]
-    for _ in range(n - 1):
-        new = []
-        for v, at in states:
-            for j in range(n):
-                if j in at:
-                    continue
-                for i in sorted(at):
-                    for g in ways[(i, j)]:
-                        to = dict(at)
-                        to[j] = after(at[i], g)
-                        new.append((v + sum(worth(o, j, to, quick) for o in at), to))
-        if not new:                             # no coast faces any that is placed: the nearest piece slides up
-            v, at = states[0]
-            block = Block([(shapes[i], at[i]) for i in sorted(at)])
-            j = min((j for j in range(n) if j not in at), key=lambda j: (math.dist(block.middle(), (shapes[j].x, shapes[j].y)), j))
-            new = [(v, {**at, j: slide(block, shapes[j], gap, sp)})]
-        new.sort(key=lambda e: (-e[0], sorted(e[1].items())))
-        states = []
-        for v, at in new:                       # different ones only
-            if all(set(at) != set(o) or any(math.hypot(at[k][1] - o[k][1], at[k][2] - o[k][2]) > 3 * sp or abs(at[k][0] - o[k][0]) > 0.1 for k in at)
-                   for _, o in states):
-                states.append((v, at))
-                if len(states) >= beam:
-                    break
+        v = liking(v, g, (shapes[i].x, shapes[i].y), (shapes[j].x, shapes[j].y), nx * sp)
+        if key:
+            known[key] = v
+        return v
+
+    def search():
+        """Piece by piece, the best few arrangements kept at each step: the finished ones, the best first."""
+        states = [(0.0, {0: STILL})]
+        for _ in range(n - 1):
+            new = []
+            for v, at in states:
+                for j in range(n):
+                    if j in at:
+                        continue
+                    for i in sorted(at):
+                        for g in ways[(i, j)]:
+                            to = dict(at)
+                            to[j] = after(at[i], g)
+                            new.append((v + sum(worth(o, j, to, quick) for o in at), to))
+            if not new:                         # no coast faces any that is placed: the nearest piece slides up
+                v, at = states[0]
+                block = Block([(shapes[i], at[i]) for i in sorted(at)])
+                j = min((j for j in range(n) if j not in at), key=lambda j: (math.dist(block.middle(), (shapes[j].x, shapes[j].y)), j))
+                new = [(v, {**at, j: slide(block, shapes[j], gap, sp)})]
+            new.sort(key=lambda e: (-e[0], sorted(e[1].items())))
+            states = []
+            for v, at in new:                   # different ones only
+                if all(set(at) != set(o) or any(math.hypot(at[k][1] - o[k][1], at[k][2] - o[k][2]) > 3 * sp or abs(at[k][0] - o[k][0]) > 0.1 for k in at)
+                       for _, o in states):
+                    states.append((v, at))
+                    if len(states) >= beam:
+                        break
+        return tuned([at for _, at in states])
     total = lambda at: sum(worth(i, j, at, full) for i in at for j in at if i < j)      # noqa: E731
-    left = [states[-k][1] for _, k in sorted(((total(at), -k) for k, (_, at) in enumerate(states)), reverse=True)]
     tuned = lambda some: [at for _, _, at in sorted(((total(at), -k, at) for k, at in enumerate(some)), key=lambda t: t[:2], reverse=True)]     # noqa: E731
+    left = search()
     some = tuned([settle(shapes, at, worth, full, sp) for at in left[:FINAL]])
-    given = some[:1]
     yield some[0]
-    for at in tuned(some[1:] + [settle(shapes, at, worth, full, sp) for at in left[FINAL:]]):
-        if all(apart(shapes, at, o) > max(gap, 3 * sp) for o in given):
-            given.append(at)
-            yield at
+    yield from tuned(some[1:] + [settle(shapes, at, worth, full, sp) for at in left[FINAL:]])
+    yield None
+    here, pool = (some[0], {}, {}), []
+    for _ in range(ROUNDS):                     # part one pair that lies well together, and put all together again without it
+        at, bans, old = here
+        for v, i, j in sorted(((worth(i, j, at, full), i, j) for i in at for j in at if i < j), key=lambda t: (-t[0], t[1:]))[:TRIES]:
+            if v > 0:
+                bar = {**bans, (i, j): bans.get((i, j), []) + [after(undo(at[i]), at[j])]}
+                f = [g for _, g in fits(one[i], one[j], land, nx, sp, gap, tol, most, lambda g: any(alike(shapes, i, j, h, g) for h in bar[(i, j)]))]     # noqa: B023
+                new = {**old, (i, j): f, (j, i): [undo(g) for g in f]}
+                barred, kept, ways = bar, ways, {**ways, **new}
+                pool += [(total(to), -len(pool), to, bar, new) for to in search()[:1]]
+                barred, ways = {}, kept
+        pool.sort(key=lambda t: t[:2], reverse=True)
+        if not pool or pool[0][0] <= 0:
+            return
+        here = pool.pop(0)[2:]
+        yield settle(shapes, here[0], worth, full, sp)      # free to slide back: then it was no guess of its own
 
 
-def apart(shapes, a, b):
-    """How far two arrangements differ: the most that any piece lies elsewhere, seen from any other."""
-    return max(math.dist(put(after(undo(a[i]), a[j]), p.x, p.y), put(after(undo(b[i]), b[j]), p.x, p.y)) for i in a for j, p in enumerate(shapes) if i != j)
+def alike(shapes, i, j, g, h):
+    """Whether piece j lies to piece i by the motion h much as by g: the smaller of the two not clearly elsewhere, nor turned."""
+    if shapes[i].area < shapes[j].area:
+        j, g, h = i, undo(g), undo(h)
+    p = shapes[j]
+    return math.dist(put(g, p.x, p.y), put(h, p.x, p.y)) <= ELSE * math.sqrt(p.area) and abs(math.degrees(g[0] - h[0])) <= SPUN
 
 
 def settle(shapes, at, worth, coasts, sp):
@@ -802,8 +865,8 @@ def start(parent, seed=None, myr=None, speed=None, guess=1):
         raise ValueError("--back wants more than 0 and at most %g million years" % OLDEST)
     if speed is not None and not 0 < speed <= TOP_SPEED:
         raise ValueError("--speed wants more than 0 and at most %g cm a year; the fastest plates of the Earth do about 15" % TOP_SPEED)
-    if not 1 <= guess <= 8:
-        raise ValueError("--guess wants 1 to 8")
+    if not 1 <= guess <= GUESSES:
+        raise ValueError("--guess wants 1 to %d" % GUESSES)
     w = from_map(parent, seed, back=True)
     M, z = w["M"], w["z"]
     lab, count = pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"])
@@ -842,10 +905,20 @@ def result(s, frames=0):
     joined, good, rest, box = touching(L, mx, my, sp * k), [], [], (wide, ny * sp)
     hold, land = {p: v for p, v in joined.items() if list(p) in s["hold"]}, [v >= 0 for v in Z]
 
+    def same(a, b, *cracks):
+        """Whether two arrangements are one guess: every pair with a good length of coast side by side in either of them lies alike."""
+        far = {p for c in cracks for p, rows in c.items() if sum(r["run"] for r in rows) >= BESIDE * min(shapes[k].length for k in p)}
+        return all(alike(shapes, i, j, after(undo(a[i]), a[j]), after(undo(b[i]), b[j])) for i, j in far)
+
     def ways():                                     # if land goes through land in all of them, lands that hang together stay so
-        yield from assemble(shapes, land, mx, sp * k, gap, tol, hold)
-        if not good and len(joined) > len(hold):
-            yield from assemble(shapes, land, mx, sp * k, gap, tol, joined)
+        for tie in (hold, joined)[:1 + (len(joined) > len(hold))]:
+            for at in assemble(shapes, land, mx, sp * k, gap, tol, tie):
+                if at:
+                    yield at
+                elif not good:
+                    break
+            if good:
+                return
     for at in ways():
         for _ in range(2):
             cracks = seams(shapes, at, gap, tol, sp * k, joined)
@@ -857,13 +930,15 @@ def result(s, frames=0):
         far = nodes[-1]["wide"] * km                # km that the sea which opened first is wide
         if far < 2 * s["km"]:
             raise ValueError("the lands of this map lie together already")
+        if any(same(at, o[2], cracks, o[3]) for o in good):
+            continue
         over = crossed(shapes, travels(shapes, at, nodes, [e["wide"] for e in nodes], box), nodes[-1]["wide"])
         (good if over <= CROSS else rest).append((over, len(rest), at, cracks, nodes, far))         # no land goes through another
         if len(good) == s["guess"]:
             break
     good += sorted(rest, key=lambda t: t[:2])
     if len(good) < s["guess"]:
-        raise ValueError("this map gives only %d different way%s to put its lands together" % (len(good), "" if len(good) == 1 else "s"))
+        raise ValueError("this map gives only %d clearly different way%s to put its lands together" % (len(good), "" if len(good) == 1 else "s"))
     _, _, at, cracks, nodes, far = good[s["guess"] - 1]
     age = s["myr"] or far / (s["speed"] or SPEED) / 10.0
     if not s["myr"]:                                # a round number, so that a run forward by the time in the title ends today

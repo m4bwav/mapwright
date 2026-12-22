@@ -1735,7 +1735,7 @@ def _drift_parser(gs):
     x.add_argument("--seed", type=int, help="new world: its seed (default 1); a map: for the plates fitted to it and the finish (default: the map's)")
     x.add_argument("--back", action="store_true", help="work back from --parent: close its seas so that coasts which face each other lie side by "
                    "side. A guess, and only one of many")
-    x.add_argument("--guess", type=int, default=1, help="with --back: 2 for the next best way to put the lands together, and so on up to 8")
+    x.add_argument("--guess", type=int, default=1, help="with --back: 2 for the next best way to put the lands together, with some land clearly elsewhere, and so on up to 5")
     x.add_argument("--myr", type=float, help="million years to run (default 50); with --back how long ago the lands parted (default: as --speed says)")
     x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5); with --back of two lands that part (default 4)")
     x.add_argument("--cells", type=int, help="new world: cells (default 16000)")
@@ -1799,7 +1799,7 @@ def cmd_gen_back(a):
         print("note: this world was made by a run of `gen drift`, so its real past is in its own history.svg; the guess here looks at its coasts only")
     if r["guessed"]:
         print("note: the map it starts from is itself such a guess, so this is a guess about a guess")
-    print("note: a guess, and one of many (--guess %d gives another). A made-up map has no past, and its coasts fit by chance" % (a.guess % 8 + 1))
+    print("note: a guess, and one of many (--guess %d gives another). A made-up map has no past, and its coasts fit by chance" % (a.guess % mpw_back.GUESSES + 1))
 
 
 def cmd_gen_more(a):
