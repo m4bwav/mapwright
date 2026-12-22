@@ -26,7 +26,7 @@ GeoJSON tags it knows (in `kind`, `type`, `class`, `natural`, `waterway`, `place
 - When the size is known and no latitude is, the band is as many degrees as the size covers, centred on 40 north. `--lat-top` moves it.
 - `--lat-top` and `--lat-bottom` set the latitude, which drives the climate. The default is the georeference when it is in degrees, else what the known size covers, else 60 at the top and 0 at the bottom, as in `gen world`.
 - **Heights.** With none in the input, they are estimated. Every piece of land drains to a drawn river or the coast, and the ground climbs upstream, steeply at first and more gently along large rivers. Every drawn river runs downhill. This is not a reading of the map: relief, rain shadow and any river that was not drawn follow from the estimate.
-- **Mountains.** Point at them and the estimate gets much better. On a picture, `--mountain-colour #rrggbb` takes everything drawn in that colour, and `--mountain-box x0,y0,x1,y1` takes a box in pixels (repeatable). In GeoJSON, tag polygons, lines or points as `mountains`, `range`, `ridge`, `peak` or `volcano`. Ground outside the marks is then taken as lower, unless the marks cover under 8 percent of the land.
+- **Mountains.** They make the estimate much better. On a picture, drawn peaks are found by their shape (1.19.0): two steep sides that meet in a point, at least four in a group. The command says how many it found. Look at the result: a zigzag road or a jagged coast can pass for peaks. `--no-find-mountains` turns this off, and marks you give replace it. `--mountain-colour #rrggbb` takes everything drawn in that colour, and `--mountain-box x0,y0,x1,y1` takes a box in pixels (repeatable). In GeoJSON, tag polygons, lines or points as `mountains`, `range`, `ridge`, `peak` or `volcano`. Ground outside the marks is then taken as lower, unless the marks cover under 8 percent of the land.
 - **Rivers.** Drawn rivers win over the heights. The bed is lowered until it runs downhill, gaps of up to three cells are bridged, and a river that stops on land is carried on to the nearest water. The command prints how many of each and the deepest cut. A large cut means the heights and the rivers disagree.
 - **Lakes.** Enclosed water under 2 percent of the map is a lake; more is a sea.
 - **Settlements.** The largest 150 are kept (`--max-places`); the rest are counted. Roads are always computed.
@@ -45,7 +45,7 @@ On a finished map with labels, legend and title, land and sea agree on 96 percen
 
 ## What it does not do
 
-- It does not recognise mountain or forest symbols by shape, borders, or names lettered on a picture.
+- It does not recognise hill or forest symbols, borders, or names lettered on a picture. Mountains drawn as round humps, shaded relief or from above are not found by shape either; use `--mountain-box`.
 - `gen tectonic` on an import fits plates to the land (1.14.0): one plausible answer, and little better than chance when the map has neither heights nor marked mountains. See [geologic-maps.md](geologic-maps.md).
 - Newer Azgaar saves may hold no drawn river layer. The file stores river courses only as ids of cells it does not include, so rivers are then computed from the heights. To keep the originals, export the rivers as GeoJSON from the generator and give both files: `import my.map rivers.geojson`.
 - A coast line that does not close is refused, because its land side is unknown. Give land polygons.
@@ -65,6 +65,7 @@ Four generated worlds were exported without their towns, imported again and comp
 
 - **With heights**, the Koppen group agrees on 88 to 91 percent of the land and the exact class on 80 to 83 percent; most of the rest lies one cell from a class border. 95 to 100 percent of the original cities and towns have a new one within 35 km.
 - **Without heights** (a picture or outlines), the group agrees on 59 to 73 percent, and on 71 to 81 percent when the mountains are marked exactly (TESTS.md T-20261221-5). Mean land height came out at 59 to 83 percent of the original without marks and 96 to 104 percent with them. Treat climate, biomes and town sites as a first guess. Folders imported before 1.9.0 keep their old placeholder heights; import again to get the estimate.
+- **With drawn peaks found by shape** (TESTS.md T-20261222-5), the estimated heights of eight fantasy maps followed the real relief at r 0.70 to 0.82, against 0.22 to 0.52 without, and the mean error fell by 15 to 35 percent.
 - **Currents** need only the coast and the latitude, so they agree for every input. They are rules by coast and latitude, not a circulation model.
 
 ## Dungeons and cities

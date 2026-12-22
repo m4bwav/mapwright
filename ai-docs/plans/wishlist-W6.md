@@ -20,5 +20,5 @@ Problem: a map imported without heights got a placeholder of 150 to 200 m on ave
 ## Limits
 
 - A coast and rivers do not say how high the land is. Without marks the estimate gives a plausible height, not the real one.
-- Mountain symbols are not recognised by shape. A colour or a box has to point at them.
+- Since 1.19.0 drawn peaks are found by shape (`scripts/mpw_symbols.py`). Round humps, shaded relief and hills are not.
 - The test maps are this tool's own worlds, so the fit is to its terrain.
