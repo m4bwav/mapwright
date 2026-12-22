@@ -631,7 +631,7 @@ def from_map(folder, seed=None, back=False):
                 z=[metres(v) for v in pick(m["h"])], age=pick(age), speed=speed, how=how, drifted=bool(end) and not end.get("back"),
                 km=G.climate_km_per_unit(p["lat_top"], p["lat_bottom"], m), scale=bool(m.get("kmu")) and not old.get("from_latitudes"),
                 band=(q["lat_top"], q["lat_bottom"]), raster=q["raster_px"], places=q.get("max_places", TOWNS),
-                lakes=[c for c, o in enumerate(near) if m["lake"][o] >= 0], plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
+                lakes=[c for c, o in enumerate(near) if m["lake"][o] >= 0], bounds=plates["boundaries"] if plates else [], plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
                 before=old["before"] + old["myr"] if "before" in old else 0.0,
                 sources=given["sources"] if given else [], names=_named(folder, m, near), folder=folder)
 

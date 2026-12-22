@@ -1735,6 +1735,7 @@ def _drift_parser(gs):
     x.add_argument("--seed", type=int, help="new world: its seed (default 1); a map: for the plates fitted to it and the finish (default: the map's)")
     x.add_argument("--back", action="store_true", help="work back from --parent: close its seas so that coasts which face each other lie side by "
                    "side. A guess, and only one of many")
+    x.add_argument("--guess", type=int, default=1, help="with --back: 2 for the next best way to put the lands together, and so on up to 8")
     x.add_argument("--myr", type=float, help="million years to run (default 50); with --back how long ago the lands parted (default: as --speed says)")
     x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5); with --back of two lands that part (default 4)")
     x.add_argument("--cells", type=int, help="new world: cells (default 16000)")
@@ -1753,6 +1754,8 @@ def cmd_gen_drift(a):
         die("--%s is for a new world; a run from a map keeps what the map has" % sorted(kw)[0].replace("_", "-"))
     if a.back:
         return cmd_gen_back(a)
+    if a.guess != 1:
+        die("--guess goes with --back")
     try:
         r = mpw_drift.gen_drift(a.seed, a.out, a.parent, 50.0 if a.myr is None else a.myr, a.speed, version=VERSION, **kw)
     except (ValueError, OSError, KeyError) as e:
@@ -1778,7 +1781,7 @@ def cmd_gen_back(a):
     if not a.parent:
         die("--back starts from a map: give it with --parent")
     try:
-        r = mpw_back.gen_back(a.out, a.parent, a.seed, a.myr, a.speed, version=VERSION)
+        r = mpw_back.gen_back(a.out, a.parent, a.seed, a.myr, a.speed, a.guess, version=VERSION)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:
@@ -1790,9 +1793,11 @@ def cmd_gen_back(a):
     print("pictures: plates.svg shows the lands of today laid together, history.svg how they came apart; the lines above are in history.txt")
     if not r["scale_given"]:
         print("note: the map counts as %s km across, from its latitudes" % format(r["km_across"], ","))
+    if r["beyond"] >= 1:
+        print("note: %.0f percent of the land lay beyond the edge of this map" % r["beyond"])
     if r["drifted"]:
         print("note: this world was made by a run of `gen drift`, so its real past is in its own history.svg; the guess here looks at its coasts only")
-    print("note: a guess, and one of many. A made-up map has no past, and its coasts fit by chance")
+    print("note: a guess, and one of many (--guess %d gives another). A made-up map has no past, and its coasts fit by chance" % (a.guess % 8 + 1))
 
 
 def cmd_gen_more(a):

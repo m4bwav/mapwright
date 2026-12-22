@@ -29,6 +29,7 @@ OVER = 0.5              # how much land over land counts against a fit
 EASY = 60.0             # degrees of turn that halve the worth of a fit
 FINAL = 2               # arrangements that are fine-tuned, the best of them wins
 LONG = 0.4              # way, as a share of the width of the map, that halves it too
+CROSS = 0.04            # share of the land that may lie over other land at any time; an arrangement with more is passed over
 
 
 # ------------------------------------------------------------------ what the pieces are
@@ -140,9 +141,10 @@ def nearest(pairs):
 
 # ------------------------------------------------------------------ the shape of a piece
 class Shape:
-    """One piece: its cells, its edge as points with outward normals, and how far every place is from that edge."""
+    """One piece: its cells, its edge as points with outward normals, and how far every place is from that edge. cut: where it hangs
+    together with another piece is an edge too, that nothing fits but that must not slide under other land (pieces of a plate map)."""
 
-    def __init__(self, k, lab, z, nx, ny, sp, km):
+    def __init__(self, k, lab, z, nx, ny, sp, km, cut=False):
         self.k, self.nx, self.ny, self.sp = k, nx, ny, sp
         n = nx * ny
         self.cells = [c for c, v in enumerate(lab) if v == k]
@@ -158,7 +160,7 @@ class Shape:
             b = soft[c + nx * (j < ny - 1)] - soft[c - nx * (j > 0)]
             t = math.hypot(a, b) or 1.0
             self.gx[c], self.gy[c] = a / t, b / t
-        self.coast, spot = [], []           # (x, y, normal x, normal y, length, weight)
+        self.coast, self.border, spot = [], [], []      # (x, y, normal x, normal y, length, weight)
         reach = max(1, int(round(200.0 / km / sp)))
         for c in self.cells:
             i, j = c % nx, c // nx
@@ -166,13 +168,17 @@ class Shape:
                 if not (0 <= i + a < nx and 0 <= j + b < ny):
                     continue                # the land goes on beyond the map
                 o = c + a + b * nx
-                if lab[o] >= 0:
-                    continue                # where two pieces hang together there is no coast
+                if lab[o] == k:
+                    continue
                 u, v = self.gx[c] + self.gx[o], self.gy[c] + self.gy[o]
                 t = math.hypot(u, v) or 1.0
                 u, v = u / t, v / t
                 run = max(0.0, u * a + v * b) * sp
                 if run <= 0:
+                    continue
+                if lab[o] >= 0:             # where two pieces hang together there is no coast
+                    if cut:
+                        self.border.append(((i + 0.5 * a + 0.5) * sp, (j + 0.5 * b + 0.5) * sp, u, v, run, 0.0))
                     continue
                 high = 0.0                  # the highest ground within 200 km behind the coast
                 for q in range(reach + 1):
@@ -228,14 +234,14 @@ class Block:
         return d, c * p.gx[o] - s * p.gy[o], s * p.gx[o] + c * p.gy[o], p.w[o]
 
     def edge(self, gap):
-        """The coast that is still free: not beside another piece of the block."""
+        """The coast that is still free: not beside another piece of the block. Borders come with it, with a weight of 0."""
         out = []
         for i, (p, g) in enumerate(self.parts):
             c, s = math.cos(g[0]), math.sin(g[0])
             others = Block([q for k, q in enumerate(self.parts) if k != i]) if len(self.parts) > 1 else None
-            for x, y, u, v, run, w in p.coast:
+            for x, y, u, v, run, w in p.coast + p.border:
                 X, Y = put(g, x, y)
-                if others:
+                if others and w:
                     t = others.at(X, Y)
                     if t and t[0] < gap:
                         continue
@@ -274,7 +280,7 @@ def contact(A, coast, g, gap, tol):
         if t[0] < -0.25 * tol:              # land over land
             tot -= run * min(3.0, -t[0] / tol) * OVER
             continue
-        face = -(t[1] * (c * u - s * v) + t[2] * (s * u + c * v))
+        face = -(t[1] * (c * u - s * v) + t[2] * (s * u + c * v)) if w else 0.0
         if face > 0:
             tot += run * w * t[3] * face * math.exp(-e * e)
     return tot
@@ -292,9 +298,10 @@ def liking(v, g, a, b, wide):
 def fits(A, B, land, nx, sp, gap, tol, most=8):
     """The best ways to lay block B against block A: [(score, motion of B)], the best first. land: cells no line of sight may cross."""
     free = 2.5 * tol + gap
-    ca, cb = A.edge(free), B.edge(free)
-    step = max(2.0 * sp, (sum(p[4] for p in ca) + sum(p[4] for p in cb)) / 150.0)
-    sa, sb, quick = thin(ca, step), thin(cb, step), cb[::max(1, len(cb) // 60)]
+    ca, cb = [p for p in A.edge(free) if p[5]], B.edge(free)
+    own = [p for p in cb if p[5]]
+    step = max(2.0 * sp, (sum(p[4] for p in ca) + sum(p[4] for p in own)) / 150.0)
+    sa, sb, quick = thin(ca, step), thin(own, step), cb[::max(1, len(cb) // 60)]
     mid, (mx, my), out = A.middle(), B.middle(), []
     worth = lambda coast, g, tol: liking(contact(A, coast, g, gap, tol), g, mid, (mx, my), nx * sp)      # noqa: E731
     for bx, by, bu, bv, _, bw in sb:
@@ -356,19 +363,22 @@ def slide(block, p, gap, sp):
     return (0.0, ux * s, uy * s)
 
 
-def assemble(shapes, land, nx, sp, gap, tol, beam=8, most=8):
-    """Where every piece lies when all seas are closed: a motion for each from the map of today, in the frame of piece 0.
-    That two lands hang together today counts for nothing: Panama is younger than the Atlantic."""
-    n = len(shapes)
+def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
+    """Where every piece lies when all seas are closed: a motion for each from the map of today, in the frame of piece 0. Gives one
+    arrangement after the other, the best first, each different from those before. That two lands hang together today counts for
+    nothing: Panama is younger than the Atlantic. hold: borders {(i, j): [(x, y)]} that count all the same, because a plate map says
+    that nothing came together there."""
+    n, hold = len(shapes), hold or {}
     one = [Block([(p, STILL)]) for p in shapes]
-    quick = [p.coast[::max(1, len(p.coast) // 60)] for p in shapes]
-    for k, p in enumerate(shapes):              # the few points stand for the whole coast
-        part = sum(q[4] for q in quick[k]) or 1.0
-        quick[k] = [q[:4] + (q[4] * p.length / part, q[5]) for q in quick[k]]
+    full = [p.coast + p.border for p in shapes]
+    quick = [q[::max(1, len(q) // 60)] for q in full]
+    for k, q in enumerate(full):                # the few points stand for the whole edge
+        part = sum(p[4] for p in q) / (sum(p[4] for p in quick[k]) or 1.0)
+        quick[k] = [p[:4] + (p[4] * part, p[5]) for p in quick[k]]
     ways = {}
     for i in range(n):
         for j in range(i + 1, n):
-            f = [g for _, g in fits(one[i], one[j], land, nx, sp, gap, tol, most)]
+            f = [STILL] * ((i, j) in hold) + [g for _, g in fits(one[i], one[j], land, nx, sp, gap, tol, most)]
             ways[(i, j)], ways[(j, i)] = f, [undo(g) for g in f]
 
     def worth(i, j, at, coasts):
@@ -376,7 +386,10 @@ def assemble(shapes, land, nx, sp, gap, tol, beam=8, most=8):
         if i > j:
             i, j = j, i
         g = after(undo(at[i]), at[j])
-        return liking(contact(one[i], coasts[j], g, gap, tol), g, (shapes[i].x, shapes[i].y), (shapes[j].x, shapes[j].y), nx * sp)
+        v = contact(one[i], coasts[j], g, gap, tol)
+        for x, y in hold.get((i, j), ()):
+            v += sp * math.exp(-math.dist(put(g, x, y), (x, y)) ** 2 / tol ** 2)
+        return liking(v, g, (shapes[i].x, shapes[i].y), (shapes[j].x, shapes[j].y), nx * sp)
     states = [(0.0, {0: STILL})]
     for _ in range(n - 1):
         new = []
@@ -402,13 +415,21 @@ def assemble(shapes, land, nx, sp, gap, tol, beam=8, most=8):
                 states.append((v, at))
                 if len(states) >= beam:
                     break
-    full = [p.coast for p in shapes]
     total = lambda at: sum(worth(i, j, at, full) for i in at for j in at if i < j)      # noqa: E731
-    done = []
-    for v, k in sorted(((total(at), -k) for k, (_, at) in enumerate(states)), reverse=True)[:FINAL]:
-        at = settle(shapes, states[-k][1], worth, full, sp)
-        done.append((total(at), k, at))
-    return max(done, key=lambda t: t[:2])[2]
+    left = [states[-k][1] for _, k in sorted(((total(at), -k) for k, (_, at) in enumerate(states)), reverse=True)]
+    tuned = lambda some: [at for _, _, at in sorted(((total(at), -k, at) for k, at in enumerate(some)), key=lambda t: t[:2], reverse=True)]     # noqa: E731
+    some = tuned([settle(shapes, at, worth, full, sp) for at in left[:FINAL]])
+    given = some[:1]
+    yield some[0]
+    for at in tuned(some[1:] + [settle(shapes, at, worth, full, sp) for at in left[FINAL:]]):
+        if all(apart(shapes, at, o) > max(gap, 3 * sp) for o in given):
+            given.append(at)
+            yield at
+
+
+def apart(shapes, a, b):
+    """How far two arrangements differ: the most that any piece lies elsewhere, seen from any other."""
+    return max(math.dist(put(after(undo(a[i]), a[j]), p.x, p.y), put(after(undo(b[i]), b[j]), p.x, p.y)) for i in a for j, p in enumerate(shapes) if i != j)
 
 
 def settle(shapes, at, worth, coasts, sp):
@@ -496,19 +517,27 @@ def order(shapes, at, cracks):
 
 def travels(shapes, at, nodes, ages, box):
     """For each piece the motions that carry it from today to where it lay, the outermost first: [(motion, age at which it is done)].
-    Every group of pieces moves about its own middle, so nothing drifts away as a whole. box: width and height of the map."""
+    Every group of pieces moves about its own middle, so nothing drifts away as a whole. box: width and height of the map; a continent
+    that is too long for it lies aslant."""
     n = len(shapes)
     spots = [[((c % p.nx + 0.5) * p.sp, (c // p.nx + 0.5) * p.sp) for c in p.cells[::max(1, len(p.cells) // 150)]] for p in shapes]
     share_of = [max(1, int(round(8.0 * p.area / shapes[0].area))) for p in shapes]      # few points stand for a small piece
     place = [undo(at[k]) for k in range(n)]
     for e in nodes:
         place.append(nearest([(put(at[k], *q), q) for k in sorted(e["parts"][0] + e["parts"][1]) for q in spots[k][::max(1, 8 // share_of[k])]]))
-    far = [put(after(place[-1], at[k]), *q) for k in range(n) for q in spots[k]]
-    move = []
-    for i in (0, 1):                            # the continent as a whole stays on the map
-        low, high, edge = min(p[i] for p in far), max(p[i] for p in far), 0.03 * box[i]
-        move.append((box[i] - low - high) / 2 if high - low > box[i] - 2 * edge else max(0.0, edge - low) + min(0.0, box[i] - edge - high))
-    place[-1] = after((0.0, *move), place[-1])
+    far, best = [put(after(place[-1], at[k]), *q) for k in range(n) for q in spots[k]], None
+    mx, my = (sum(p[i] for p in far) / len(far) for i in (0, 1))
+    for t in sorted(range(-60, 61, 5), key=lambda t: (abs(t), t)):              # the continent as a whole stays on the map
+        turn, move, out = about(math.radians(t), mx, my, mx, my), [], 0.0
+        for i in (0, 1):
+            low, high, edge = min(put(turn, *p)[i] for p in far), max(put(turn, *p)[i] for p in far), 0.03 * box[i]
+            out += max(0.0, high - low - box[i] + 2 * edge)
+            move.append((box[i] - low - high) / 2 if high - low > box[i] - 2 * edge else max(0.0, edge - low) + min(0.0, box[i] - edge - high))
+        if best is None or out < best[0] - 1e-9:
+            best = out, after((0.0, *move), turn)
+        if not best[0]:
+            break
+    place[-1] = after(best[1], place[-1])
     out = {k: [] for k in range(n)}
 
     def down(node, way):
@@ -519,6 +548,21 @@ def travels(shapes, at, nodes, ages, box):
             down(kid, way + [(after(place[node], undo(place[kid])), ages[node - n])])
     down(n + len(nodes) - 1, [])
     return [out[k] for k in range(n)]
+
+
+def crossed(shapes, ways, total):
+    """The largest share of the land that lies over other land at eleven times from the break to today."""
+    worst, sp = 0.0, shapes[0].sp
+    for q in range(11):
+        put_in = [where(w, total * (1.0 - q / 10.0)) for w in ways]
+        back, hit, n = [undo(g) for g in put_in], 0, 0
+        for i, p in enumerate(shapes):
+            for c in p.cells[::3]:
+                x, y = put(put_in[i], (c % p.nx + 0.5) * sp, (c // p.nx + 0.5) * sp)
+                n += 1
+                hit += any((shapes[j].at(*put(back[j], x, y))[0] or 0.0) < 0 for j in range(len(shapes)) if j != i)
+        worst = max(worst, 0.5 * hit / n)           # both lands count the same place
+    return worst
 
 
 def where(way, t):
@@ -550,8 +594,11 @@ class Past:
         self.top = [-3000.0 if k == -3 else v for k, v in zip(lab, z)]      # islands far out are not there yet
         self.closed = [where(w, self.total) for w in ways]
         self.open = [undo(g) for g in self.closed]
-        self.when = {}                                          # how long ago two pieces parted
+        self.when, self.bond = {}, list(range(len(shapes)))     # how long ago two pieces parted; pieces that never did are one land
         for e, age in zip(nodes, ages):
+            if not age:
+                one = [self.bond[p[0]] for p in e["parts"]]
+                self.bond = [min(one) if v in one else v for v in self.bond]
             for i in e["parts"][0]:
                 for j in e["parts"][1]:
                     self.when[(i, j)] = self.when[(j, i)] = age
@@ -574,12 +621,13 @@ class Past:
         return ()
 
     def ground(self, k, x, y):
-        """(metres of piece k at a place of today's map, whether today's map shows it). Beyond the frame its land runs out."""
+        """(metres of piece k, and of those it hangs together with, at a place of today's map, whether today's map shows it). Beyond
+        the frame its land runs out."""
         x0, y0, x1, y1 = self.box
         px, py = min(x1, max(x0, x)), min(y1, max(y0, y))
-        v, lab, top = 0.0, self.lab, self.top
+        v, lab, top, bond = 0.0, self.lab, self.top, self.bond
         for c, w in self.corners(px, py):
-            v += w * (top[c] if lab[c] == k or lab[c] < 0 else -200.0)
+            v += w * (top[c] if lab[c] < 0 or bond[lab[c]] == bond[k] else -200.0)
         off = math.hypot(x - px, y - py)
         if off < 1e-6 or v < 0:
             return v, off < 1e-6
@@ -598,7 +646,7 @@ class Past:
         land under other land."""
         from mpw_drift import depth
         M, sp, n, gap, ox, oy = self.M, self.sp, len(self.shapes), self.gap, self.ox, self.oy
-        X, Y, real, lab = X or M["X"], Y or M["Y"], self.z, self.lab
+        X, Y, real, lab, bond = X or M["X"], Y or M["Y"], self.z, self.lab, self.bond
         back = [undo(where(w, t)) for w in self.ways]
         turn = [(math.cos(g[0]), math.sin(g[0]), g[1], g[2]) for g in back]
         shelf, soft, near = SHELF_KM / self.km, 60.0 / self.km, 3 * self.shapes[0].sp
@@ -607,7 +655,7 @@ class Past:
         z, who, what, mid, home, double, trails = [], [], [], [], [], 0, {}
         for px, py in zip(X, Y):
             px, py = px - ox, py - oy
-            top, best, first, second, over = None, -1, (1e18, -1, 0.0, 0.0), 1e18, 0
+            top, best, first, second, over = None, -1, (1e18, -1, 0.0, 0.0), 1e18, set()
             for k, (c, s, gx, gy) in enumerate(turn):
                 x, y = c * px - s * py + gx, s * px + c * py + gy
                 d = self.shapes[k].at(x, y)[0]
@@ -620,14 +668,15 @@ class Past:
                 if d < near or not (x0 < x + ox < x1 and y0 < y + oy < y1):
                     h, seen = self.ground(k, x + ox, y + oy)
                     if h >= 0:
-                        over += seen
+                        if seen:
+                            over.add(bond[k])
                         if top is None or (seen, h) > top:      # land the map shows goes before land made up beyond its frame
                             top, best, at = (seen, h), k, (x, y)
             if top is not None:
-                double += over > 1
-                mine = [(w, c) for c, w in self.corners(at[0] + ox, at[1] + oy) if lab[c] == best] if top[0] else []
+                double += len(over) > 1
+                mine = [(w, c) for c, w in self.corners(at[0] + ox, at[1] + oy) if lab[c] >= 0 and bond[lab[c]] == bond[best]] if top[0] else []
                 z.append(top[1])
-                who.append(best)
+                who.append(lab[max(mine)[1]] if mine else best)
                 what.append(LAND)
                 mid.append(True)
                 home.append(max(mine)[1] if mine else -1)
@@ -636,9 +685,9 @@ class Past:
             who.append(k)
             home.append(-1)
             a, b = put(self.closed[k], x, y)            # where this place lay before the break, and what lay beside it
-            o, j = min((self.shapes[q].at(*put(self.open[q], a, b))[0] or 1e18, q) for q in range(n) if q != k)
+            o, j = min((self.shapes[q].at(*put(self.open[q], a, b))[0] or 1e18, q) for q in range(n) if bond[q] != bond[k])
             inner, age = d + o <= 2.2 * gap, self.when[(k, j)]
-            sunk = 1.0 if t <= 0 else min(1.0, max(0.0, age - t) / (RIFT * age)) if age > 0 else 0.0
+            sunk = 1.0 if t <= 0 else min(1.0, max(0.0, age - t) / (RIFT * age))
             if d + o <= 2.2 * gap and d <= 1.1 * gap and sunk < 1.0:
                 rise = 40.0 + 260.0 * G.fbm(self.seed + 73, a * self.km / 900.0, b * self.km / 900.0, 1.0, 3) ** 2
                 v = rise * (1 - sunk) - 250.0 * sunk
@@ -647,7 +696,7 @@ class Past:
             else:
                 was = 0.0                               # the sea floor of today there, beyond the frame that of its edge
                 for c, w in self.corners(min(x1, max(x0, x + ox)), min(y1, max(y0, y + oy))):
-                    was += w * (real[c] if lab[c] == k or lab[c] < 0 else -200.0)
+                    was += w * (real[c] if lab[c] < 0 or bond[lab[c]] == bond[k] else -200.0)
                 fresh = 0.0
                 if o < d and age > t:                   # the other side was here: if its land passed by, the floor has come up since
                     if (k, j) not in trails:
@@ -744,7 +793,7 @@ def called(names, lab, count, nx):
     return [v or "land " + P.letter(k) for k, v in enumerate(out)]
 
 
-def start(parent, seed=None, myr=None, speed=None):
+def start(parent, seed=None, myr=None, speed=None, guess=1):
     """(all a run follows from, as kept in drift.json; what else the folder needs)."""
     from mpw_drift import TOP_SPEED, from_map
     if myr is not None and speed is not None:
@@ -753,13 +802,27 @@ def start(parent, seed=None, myr=None, speed=None):
         raise ValueError("--back wants more than 0 and at most %g million years" % OLDEST)
     if speed is not None and not 0 < speed <= TOP_SPEED:
         raise ValueError("--speed wants more than 0 and at most %g cm a year; the fastest plates of the Earth do about 15" % TOP_SPEED)
+    if not 1 <= guess <= 8:
+        raise ValueError("--guess wants 1 to 8")
     w = from_map(parent, seed, back=True)
     M, z = w["M"], w["z"]
     lab, count = pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"])
     if count < 2:
         raise ValueError("this map has %s to put together. A plate map of it says where a land came apart: draw the cracks with "
                          "`gen tectonic --boundary` and give that folder as --parent" % ("one land in one piece, so nothing" if count else "no land, so nothing"))
-    s = dict(seed=w["seed"], myr=myr, speed=speed, km=round(M["sp"] * w["km"], 6), nx=M["nx"], ny=M["ny"], mesh=w["mesh"], band=list(w["band"]),
+    hold = []
+    if w["plate"]:                                  # lands of two plates that close came together; those of two that part or slide did not
+        mine = [{} for _ in range(count)]
+        for k, p in zip(lab, w["plate"]):
+            if k >= 0:
+                mine[k][p] = mine[k].get(p, 0) + 1
+        of = [max(sorted(v), key=lambda p: v[p]) for v in mine]
+        close = {}
+        for e in w["bounds"]:
+            pair = tuple(sorted(e["plates"]))
+            close[pair] = close.get(pair, 0) + (e["edges"] if e["type"] == "convergent" else -e["edges"])
+        hold = [[i, j] for i in range(count) for j in range(i + 1, count) if close.get(tuple(sorted((of[i], of[j]))), 1) <= 0]
+    s = dict(seed=w["seed"], myr=myr, speed=speed, guess=guess, hold=hold, km=round(M["sp"] * w["km"], 6), nx=M["nx"], ny=M["ny"], mesh=w["mesh"], band=list(w["band"]),
              called=called(w["names"], lab, count, M["nx"]), lakes=w["lakes"], plate=w["plate"], z=z)
     return s, w
 
@@ -774,21 +837,41 @@ def result(s, frames=0):
     lab, count = pieces(z, nx, ny, sp, km, s["plate"])
     k = int(math.ceil(math.sqrt(nx * ny / float(FIT_CELLS))))
     Z, L, mx, my = coarser(z, lab, nx, ny, k)
-    shapes = [Shape(i, L, Z, mx, my, sp * k, km) for i in range(count)]
+    shapes = [Shape(i, L, Z, mx, my, sp * k, km, bool(s["plate"])) for i in range(count)]
     gap, tol = min(GAP_KM / km, GAP * wide), max(min(TOL_KM / km, TOL * wide), 1.2 * sp * k)
-    at = assemble(shapes, [v >= 0 for v in Z], mx, sp * k, gap, tol)
-    cracks = seams(shapes, at, gap, tol, sp * k, touching(L, mx, my, sp * k))
-    nodes = order(shapes, at, cracks)
-    far = nodes[-1]["wide"] * km                    # km that the sea which opened first is wide
-    if far < 2 * s["km"]:
-        raise ValueError("the lands of this map lie together already")
+    joined, good, rest, box = touching(L, mx, my, sp * k), [], [], (wide, ny * sp)
+    hold, land = {p: v for p, v in joined.items() if list(p) in s["hold"]}, [v >= 0 for v in Z]
+
+    def ways():                                     # if land goes through land in all of them, lands that hang together stay so
+        yield from assemble(shapes, land, mx, sp * k, gap, tol, hold)
+        if not good and len(joined) > len(hold):
+            yield from assemble(shapes, land, mx, sp * k, gap, tol, joined)
+    for at in ways():
+        for _ in range(2):
+            cracks = seams(shapes, at, gap, tol, sp * k, joined)
+            nodes = order(shapes, at, cracks)
+            for e in nodes:
+                if e["wide"] <= sp * k:             # less than a cell is no sea: the two hang together, and did so then
+                    g = after(at[e["parts"][0][0]], undo(at[e["parts"][1][0]]))
+                    e["wide"], at = 0.0, {p: after(g, v) if p in e["parts"][1] else v for p, v in at.items()}
+        far = nodes[-1]["wide"] * km                # km that the sea which opened first is wide
+        if far < 2 * s["km"]:
+            raise ValueError("the lands of this map lie together already")
+        over = crossed(shapes, travels(shapes, at, nodes, [e["wide"] for e in nodes], box), nodes[-1]["wide"])
+        (good if over <= CROSS else rest).append((over, len(rest), at, cracks, nodes, far))         # no land goes through another
+        if len(good) == s["guess"]:
+            break
+    good += sorted(rest, key=lambda t: t[:2])
+    if len(good) < s["guess"]:
+        raise ValueError("this map gives only %d different way%s to put its lands together" % (len(good), "" if len(good) == 1 else "s"))
+    _, _, at, cracks, nodes, far = good[s["guess"] - 1]
     speed = far / s["myr"] / 10.0 if s["myr"] else s["speed"] or SPEED
     if speed > TOP_SPEED:
         raise ValueError("the widest sea is %s km across; to open in %g million years it would need %.0f cm a year, and the fastest plates of the "
                          "Earth do about %g. --myr %d is the least" % (format(int(round(far)), ","), s["myr"], speed, TOP_SPEED, math.ceil(far / TOP_SPEED / 10.0)))
     ages = [round(e["wide"] * km / speed / 10.0, 3) for e in nodes]
-    ways = [[(tuple(round(v, 9) for v in g), age) for g, age in w] for w in travels(shapes, at, nodes, ages, (wide, ny * sp))]
-    past = Past(M, z, lab, shapes, ways, nodes, ages, km, gap, s["seed"])
+    path = [[(tuple(round(v, 9) for v in g), age) for g, age in w] for w in travels(shapes, at, nodes, ages, box)]
+    past = Past(M, z, lab, shapes, path, nodes, ages, km, gap, s["seed"])
     first = past.scene(ages[-1])
     X, Y = None, None
     if k > 1:                                       # the pictures of a large map need no more points than they show
@@ -817,22 +900,32 @@ def result(s, frames=0):
         n = sum(r["run"] for r in rows)
         free = [r for r in rows if r["u"]]
         side = [compass(*(sum(r["run"] * r[q][a] for r in free) for a in (0, 1))) for q in "uv"] if free else ["", ""]
-        spots = [(put(past.closed[j], *r["j"]), r) for r in rows]
-        mark = min(spots, key=lambda e: sum((e[0][a] - sum(q[0][a] for q in spots) / len(spots)) ** 2 for a in (0, 1)))[0]
+        c, v, spots = math.cos(past.closed[j][0]), math.sin(past.closed[j][0]), []
+        for r in rows:                              # the middle of the crack, and a few other places on it
+            (x, y), (a, b), half = put(past.closed[j], *r["j"]), r["v"] or (0.0, 0.0), 0.5 * max(0.0, r["then"])
+            spots.append((x + half * (c * a - v * b), y + half * (v * a + c * b)))
+        x, y = (sum(p[a] for p in spots) / len(spots) for a in (0, 1))
+        marks = [min(spots, key=lambda p: (math.dist(p, (x, y)), p))]
+        while len(marks) < min(5, len(spots)):
+            marks.append(max(spots, key=lambda p: (min(math.dist(p, q) for q in marks), p)))
         coasts.append(dict(pieces=[i, j], km=round(n * km), off_km=round(sum(r["run"] * abs(r["then"] - gap) for r in rows) / n * km), sides=side,
-                           age=past.when[(i, j)], mark=[round(mark[0] + past.ox, 1), round(mark[1] + past.oy, 1)]))
-    out = [i for i, v in enumerate(lab) if v == -3]
+                           age=past.when[(i, j)], marks=[[round(x + past.ox, 1), round(y + past.oy, 1)] for x, y in marks]))
+    gone, (w, h) = 0, s["mesh"]["frame"]            # land that lay beyond the frame of the map
+    for c, i in enumerate(lab):
+        if i >= 0:
+            x, y = put(past.closed[i], M["X"][c] - past.ox, M["Y"][c] - past.oy)
+            gone += not (0 <= x + past.ox <= w and 0 <= y + past.oy <= h)
     thick = [SEA_T + RISE * h / 1000.0 if h >= 0 else SEA_T + WET * h / 1000.0 if t in (SEAM, SHELF) else 0.0 for h, t in zip(first["z"], first["what"])]
     end = dict(plate=first["who"], thick=[round(v, 3) for v in thick], age=[0.0 if v >= LIGHT else WAS for v in thick], home=first["home"],
                velocity=[[round((p.x - x) * km / ages[-1], 4), round((p.y - y) * km / ages[-1], 4)] for p, (x, y) in
                          ((p, put(past.closed[i], p.x, p.y)) for i, p in enumerate(shapes))])
     dj = dict(version=VERSION, start=s, myr=ages[-1], speed=round(speed, 3), gap_km=round(gap * km), pieces=told, seas=seas, coasts=coasts,
-              young=len(P.pieces([v == -3 for v in lab], nx, ny)) if out else 0, ways=[[[*g, age] for g, age in w] for w in ways],
+              events=[], young=len(P.pieces([v == -3 for v in lab], nx, ny)), beyond=round(100.0 * gone / sum(v >= 0 for v in lab), 1), ways=[[[*g, age] for g, age in w] for w in path],
               ledger=[[round(f["t"], 3), sum(1 for v in f["z"] if v >= 0), f["double"]] for f in stages], lab=lab, end=end)
     return drained(M, first, s["lakes"]), dj, stages
 
 
-def gen_back(out, parent, seed=None, myr=None, speed=None, version="0"):
+def gen_back(out, parent, seed=None, myr=None, speed=None, guess=1, version="0"):
     """The world as it may have lain before its lands parted. Writes a world folder with drift.json, plates.svg, history.svg and
     history.txt, like a run forward."""
     import time
@@ -843,7 +936,7 @@ def gen_back(out, parent, seed=None, myr=None, speed=None, version="0"):
     t0 = time.perf_counter()
     if os.path.abspath(parent) == os.path.abspath(out):
         raise ValueError("--out must be another folder than --parent")
-    s, w = start(parent, seed, myr, speed)
+    s, w = start(parent, seed, myr, speed, guess)
     z, dj, stages = result(s, mpw_strip.FRAMES)
     dj["from"] = dict(parent=G.parent_ref(parent, out), title=w["title"], before=w["before"])
     count, total = len(dj["pieces"]), dj["myr"]
@@ -862,7 +955,7 @@ def gen_back(out, parent, seed=None, myr=None, speed=None, version="0"):
     told = tell(out)
     return dict(info, myr=total, speed=dj["speed"], pieces=count, called=[p["name"] for p in dj["pieces"]], seas=dj["seas"], coasts=dj["coasts"],
                 km_across=round(w["mesh"]["frame"][0] * w["km"]), scale_given=w["scale"], drifted=w["drifted"], by_plates=bool(w["plate"]),
-                double=max(d / float(max(1, n)) for _, n, d in dj["ledger"]), story=told, times=dict(total=round(time.perf_counter() - t0, 2)))
+                double=max(d / float(max(1, n)) for _, n, d in dj["ledger"]), beyond=dj["beyond"], story=told, times=dict(total=round(time.perf_counter() - t0, 2)))
 
 
 # ------------------------------------------------------------------ in words
@@ -898,7 +991,7 @@ def tell(d):
             return "closed at one end and up to %s km wide in the %s now" % (num(e["high"]), e["widest"])
         return "%s to %s km wide now, widest in the %s" % (num(e["low"]), num(e["high"]), e["widest"])
     part("Seas that opened", [("%s from %s" % tuple(listed([call[k] for k in p]) for p in sorted(e["parts"], key=lambda p: -sum(dj["pieces"][k]["share"] for k in p))),
-                               "%s million years ago, %s" % (years(e["age"]), width(e))) for e in dj["seas"][::-1]])
+                               "%s million years ago, %s" % (years(e["age"]), width(e)) if e["age"] else "not yet: they hang together") for e in dj["seas"][::-1]])
     part("Coasts that fit", [("%s and %s" % tuple("%s, %s coast" % (call[k], side) if side else call[k] for k, side in zip(e["pieces"], e["sides"])),
                               "%s km side by side, %s km off on average" % (num(e["km"]), num(e["off_km"]))) for e in sorted(dj["coasts"], key=lambda e: -e["km"])])
     lat = lambda v: "%d %s" % (abs(round(v)), "north" if round(v) > 0 else "south") if round(v) else "on the equator"       # noqa: E731
@@ -922,7 +1015,7 @@ def outline(M, z, lab, k):
     n, nx, ny = len(z), M["nx"], M["ny"]
     rim = [*range(nx), *(j * nx + nx - 1 for j in range(1, ny)), *(n - 2 - i for i in range(nx - 1)), *((ny - 2 - j) * nx for j in range(ny - 2))]
     twin = {c: n + i for i, c in enumerate(rim)}
-    H = [v if lab[c] == k else -200.0 if lab[c] >= 0 else min(v, -0.1) for c, v in enumerate(z)] + [-200.0] * len(rim)
+    H = [v if lab[c] == k else -max(v, 0.1) if lab[c] >= 0 else min(v, -0.1) for c, v in enumerate(z)] + [-200.0] * len(rim)     # two pieces share their border
     tris = list(M["tris"])
     for a, b in zip(rim, rim[1:] + rim[:1]):
         tris += [(a, b, twin[a]), (b, twin[b], twin[a])]
@@ -934,6 +1027,7 @@ def cutouts(dj, title):
     import base64
     import html
     import mpw_import
+    import mpw_render
     import mpw_strip
     s = dj["start"]
     M = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"])
@@ -952,11 +1046,27 @@ def cutouts(dj, title):
         then.append((c, v, x + ox - c * ox + v * oy, y + oy - v * ox - c * oy))
     move = ["matrix(%.6f %.6f %.6f %.6f %.3f %.3f)" % (c, v, -v, c, x, y) for c, v, x, y in then]
     lines = [48, 48 + high + gap]
+    cuts = []                                       # where the frame of today cuts a land
+    for q in rings:
+        on = [[tuple(abs(v - e) < 1e-6 for v, e in ((x, 0.0), (y, 0.0), (x, w), (y, h))) for x, y in r] for r in q]
+        cuts.append("".join("M%.1f %.1fL%.1f %.1f" % (*r[i], *r[i + 1]) for r, f in zip(q, on) for i in range(len(r) - 1) if any(a and b for a, b in zip(f[i], f[i + 1]))))
+    cut = False
+
+    def label(taken, tries, text, size, look):
+        """A label at the first of some places where it hides no other."""
+        for x, y in tries:
+            b = mpw_render.text_box(x, y, size, text, "middle", pad=2 * u)
+            if b[0] > 0 and b[2] < w and b[1] > 0 and b[3] < h and not any(mpw_render.overlap(b, t) for t in taken):
+                taken.append(b)
+                return ['<text %s x="%.1f" y="%.1f" font-size="%.1f" text-anchor="middle" stroke="#fff" stroke-width="%.1f" paint-order="stroke">%s</text>' % (
+                    look, x, y, size, 0.2 * size, html.escape(text))]
+        return []
     for side, (x0, now) in enumerate(((gap, False), (2 * gap + wide, True))):
         o.append('<svg class="%s" x="%.1f" y="%.1f" width="%.1f" height="%.1f" viewBox="0 0 %.2f %.2f"><rect width="100%%" height="100%%" fill="#a9cbdf"/>' % (
             "now" if now else "then", x0, lines[0], wide, high, w, h))
         turn = ["" if now else ' transform="%s"' % move[k] for k in range(count)]
         o += ['<path d="%s"%s fill="none" stroke="#cfe5ee" stroke-width="%.1f" stroke-linejoin="round"/>' % (path[k], turn[k], dj["gap_km"] / km) for k in range(count)]
+        taken = []
         for k in range(count):
             o.append('<g class="piece"%s><g clip-path="url(#land%d)"><use href="#relief"/><path d="%s" fill="%s" fill-opacity="0.42" fill-rule="evenodd"/></g>'
                      '<path d="%s" fill="none" stroke="#33424a" stroke-width="%.2f"/></g>' % (turn[k], k, path[k], TINT[k % len(TINT)], path[k], 1.3 * u))
@@ -964,23 +1074,28 @@ def cutouts(dj, title):
             for j in range(i):
                 o.append('<g%s><g clip-path="url(#land%d)"><path class="double" transform="%s" d="%s" fill="#e01b24" fill-opacity="0.75" fill-rule="evenodd"/></g></g>' % (
                     turn[i], i, "matrix(%.6f %.6f %.6f %.6f %.3f %.3f)" % _within(then[i], then[j]), path[j]))
-        for k, p in enumerate(dj["pieces"]):
+        for k in range(count if not now else 0):
+            if cuts[k]:
+                cut = True
+                o.append('<path class="cut" d="%s"%s fill="none" stroke="#fff" stroke-width="%.1f" stroke-dasharray="%.0f %.0f"/>' % (cuts[k], turn[k], 2.4 * u, 7 * u, 6 * u))
+        for k, p in enumerate(dj["pieces"]):        # the largest first; a small land without room keeps its letter
             (c, v, a, b), (x, y) = (1.0, 0.0, 0.0, 0.0) if now else then[k], p["spot"]
-            size = (30.0 if p["share"] >= 0.12 else 23.0) * u
-            o.append('<text class="land" x="%.1f" y="%.1f" font-size="%.1f" font-weight="bold" text-anchor="middle" stroke="#fff" stroke-width="%.1f" paint-order="stroke">%s</text>' % (
-                c * x - v * y + a, v * x + c * y + b + 0.35 * size, size, 6 * u, html.escape(p["name"])))
-        for e in dj["coasts"] if not now else ():
-            o.append('<text class="when" x="%.1f" y="%.1f" font-size="%.1f" font-style="italic" text-anchor="middle" fill="%s" stroke="#fff" stroke-width="%.1f" paint-order="stroke">%s</text>' % (
-                e["mark"][0], e["mark"][1] + 7 * u, 22 * u, TEAR, 5 * u, years(e["age"])))
+            size = (30.0 if p["share"] >= 0.12 else 24.0) * u
+            x, y = c * x - v * y + a, v * x + c * y + b + 0.35 * size
+            place = [(x + dx * size, y + dy * size) for dx, dy in ((0, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2), (3, 1), (-3, 1), (3, -1), (-3, -1))]
+            o += label(taken, place, p["name"], size, 'class="land" font-weight="bold"') or label(taken, place[:1], P.letter(k), size, 'class="land" font-weight="bold"')
+        for e in sorted(dj["coasts"], key=lambda e: -e["km"]) if not now else ():
+            if e["age"]:
+                o += label(taken, [(x, y + 8 * u) for x, y in e["marks"]], years(e["age"]), 25 * u, 'class="when" font-weight="bold" font-style="italic" fill="%s"' % TEAR)
         o.append('<rect width="100%%" height="100%%" fill="none" stroke="#555" stroke-width="%.1f"/></svg>' % (2 * u))
-    W, H = 2 * wide + 3 * gap, lines[1] + 34
-    foot = ["one guess among many: coasts that face each other across a sea, laid side by side", "red numbers: when the sea between opened, million years ago"]
-    if any(d for _, _, d in dj["ledger"][:1]):
-        foot.append("bright red: land over land")
+    W, H = 2 * wide + 3 * gap, lines[1] + 48
+    foot = ["red numbers: when the sea between opened, million years ago"]
+    foot += ["bright red: land over land"] * any(d for _, _, d in dj["ledger"][:1]) + ["dashed: today's map ends there"] * cut
     head = '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="31" font-size="19">%s, %s million years ago</text><text x="%.1f" y="31" font-size="19">today</text>' % (
         gap, html.escape(title), years(dj["myr"]), 2 * gap + wide)
     return "\n".join(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="the lands of today put together">' % (W, H, W, H),
-                      '<rect width="100%" height="100%" fill="#fff"/>', head] + o + ['<text x="%.1f" y="%.1f" font-size="13" fill="#555">%s</text></g></svg>' % (gap, lines[1] + 9, "; ".join(foot))]) + "\n"
+                      '<rect width="100%" height="100%" fill="#fff"/>', head] + o + ['<text x="%.1f" y="%.1f" font-size="13" fill="#555">%s</text><text x="%.1f" y="%.1f" font-size="13" fill="#555">%s</text></g></svg>' % (
+                          gap, lines[1] + 9, "one guess among many: coasts that face each other across a sea, laid side by side", gap, lines[1] + 29, "; ".join(foot))]) + "\n"
 
 
 def _within(a, b):
@@ -1008,7 +1123,7 @@ def strip(dj, stages, title):
     def lines(f):
         got = {}
         for a, b, pair, _, _ in P.edges_of(f["who"], dict(m, x=[40.0 * v for v in m["x"]], y=[40.0 * v for v in m["y"]])):
-            if f["mid"][a] and f["mid"][b]:
+            if f["mid"][a] and f["mid"][b] and when[pair]:
                 if f["t"] >= when[pair] - 1e-6:
                     got.setdefault("tear", []).append((a, b, 0))
                 elif f["z"][a] < 0 and f["z"][b] < 0:
@@ -1058,8 +1173,12 @@ def bars(d, determinism=True):
     worst = max((100.0 * b / max(1, a), t) for t, a, b in dj["ledger"]) if dj["ledger"] else (0.0, 0.0)
     out.append(("back: hardly any land lies over other land at any stage", worst[0] <= 5.0, "%.1f%% at most, %s million years ago" % (worst[0], years(worst[1]))))
     land = P.pieces([not v for v in m["ocean"]], nx, ny)
+    if s["plate"]:                                  # a sea within a plate never opened: the lands of one plate count as one
+        for k in range(len(dj["pieces"])):
+            on = [p for p in land if sum(dj["end"]["plate"][c] == k for c in p) >= 3]
+            land = [p for p in land if p not in on] + [[c for p in on for c in p]]
     share = 100.0 * max([len(p) for p in land] + [0]) / max(1, sum(len(p) for p in land))
-    out.append(("back: the lands lie together as one", share >= 90.0, "%.0f%% of all land in one piece" % share))
+    out.append(("back: the lands lie together as one", share >= 90.0, "%.0f%% of all land in one piece%s" % (share, ", seas within a plate aside" if s["plate"] else "")))
     name = "back: the run made again ends with the map of today and gives the same files"
     if not determinism:
         return out + [(name, True, "skipped (--no-regen)")]
