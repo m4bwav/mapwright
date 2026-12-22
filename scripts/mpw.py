@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.6.0"
+VERSION = "1.6.1"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1660,12 +1660,15 @@ def cmd_import(a):
         box = tuple(float(v) for v in a.bbox.split(",")) if a.bbox else None
         if box and len(box) != 4:
             raise ValueError("--bbox wants W,S,E,N")
+        boxes = [tuple(float(v) for v in b.split(",")) for b in a.ignore or ()]
+        if any(len(b) != 4 for b in boxes):
+            raise ValueError("--ignore wants x0,y0,x1,y1 in pixels")
         r = mpw_import.run_import(
             a.inputs, a.out, seed=a.seed, cells=a.cells, lat_top=a.lat_top, lat_bottom=a.lat_bottom,
             raster_px=a.raster, version=VERSION, title=a.title, plates=a.plates, max_places=a.max_places,
             sea_value=a.sea_value, high_m=a.high_m, sea_colour=a.sea_colour, land_colour=a.land_colour, tol=a.tol,
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
-            polygons=a.polygons)
+            polygons=a.polygons, ignore=boxes)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -2549,6 +2552,8 @@ def build_parser():
     s.add_argument("--tol", type=float, default=40.0, help="RGB distance for the two colours")
     s.add_argument("--river-px", type=float, default=3.0, help="picture: water up to twice this wide is a river")
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
+    s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1",
+                   help="picture: a box in pixels to skip, such as a legend or title (repeat for more)")
     s.add_argument("--polygons", choices=["land", "water"], default="land", help="GeoJSON: what a plain polygon is")
     s.add_argument("--bbox", help="GeoJSON: W,S,E,N of the map (default: the data plus 5 percent)")
     s.add_argument("--gcp", action="append", help="picture or heightmap: px,py,lon,lat (3 or more)")

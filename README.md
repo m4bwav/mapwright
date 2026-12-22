@@ -103,7 +103,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new in 1.6.0
 
-- **Import a map made elsewhere.** `import` turns a map picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save into a world folder. It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. Then every world command runs on your map. See [Importing maps](references/importing-maps.md).
+- **Import a map made elsewhere.** `import` turns a map picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save into a world folder. Boxes such as a legend or title can be skipped with `--ignore` (1.6.1). It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. Then every world command runs on your map. See [Importing maps](references/importing-maps.md).
 - **Cleaner river tracing.** `trace --mode lines` keeps a slanting line in one piece instead of breaking it at every pixel step.
 
 ```

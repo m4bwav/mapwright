@@ -36,6 +36,8 @@ The last lines say which layers were imported, stated, computed or filled in, an
 
 Measured on generated worlds exported and imported again at 16000 cells (TESTS.md T-20261221-1): land and sea agree on 98.5 to 99.6 percent of cells. All drawn river cells come back from vectors and 96 to 99 percent from a picture. Up to one imported river cell in six has no match in the original when the source is a picture, mostly narrow straits read as rivers.
 
+On a finished map with labels, legend and title, land and sea agree on 96 percent of cells once the boxes are ignored, and 77 percent of the original river cells are found, since lettering and roads cut the rivers.
+
 ## What it does not do
 
 - It does not read mountain or forest symbols, borders, or names lettered on a picture.
@@ -46,6 +48,7 @@ Measured on generated worlds exported and imported again at 16000 cells (TESTS.m
 
 ## Traps
 
+- A legend, title, scale bar or compass on the picture reads as land. Give each one as a box in pixels: `--ignore 0,1100,220,1600`. The box takes the side of whatever surrounds it.
 - Letters over the sea read as islands. Specks under `--min-px` are dropped; raise it for large lettering.
 - A picture with blue land tints reads as sea there. Name the sea with `--sea-colour` and lower `--tol`.
 - On a small picture a wide river reads as sea. Raise `--river-px`.

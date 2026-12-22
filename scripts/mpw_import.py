@@ -244,6 +244,12 @@ def read_picture(path, opts):
         raise ValueError("%s: no %s found by colour; name the sea with --sea-colour #rrggbb or the land with "
                          "--land-colour" % (os.path.basename(path), "water" if share == 0 else "land"))
     ink = R.make_mask(img, cls="ink")
+    for x0, y0, x1, y1 in opts.get("ignore") or ():        # legend, title, scale bar: take the side around the box
+        if not (0 <= x0 < x1 <= w0 and 0 <= y0 < y1 <= h0):
+            raise ValueError("--ignore %g,%g,%g,%g lies outside the %d x %d picture" % (x0, y0, x1, y1, w0, h0))
+        for y in range(int(y0 // k), min(h, int(math.ceil(y1 / float(k))))):
+            for x in range(int(x0 // k), min(w, int(math.ceil(x1 / float(k))))):
+                ink[y][x] = 1
     _vote_ink(water, ink, w, h)
     # thin water on land is a river
     r = float(opts.get("river_px", 3))

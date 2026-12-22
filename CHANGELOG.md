@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-2 · 2026-12-21 · 1.6.1: skip the legend when importing a picture
+- because: a legend, title, scale bar or compass on a finished map came in as land.
+- files: scripts/mpw_import.py, scripts/mpw.py, tests/test_import.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`import --ignore x0,y0,x1,y1` (repeatable) gives a box in the picture the side of whatever surrounds it. On a fully lettered render of world seed 7, land and sea agreement goes from 93.1 to 96.0 percent with the four boxes ignored.
+
 ### C-20261221-1 · 2026-12-21 · 1.6.0: import a map made elsewhere
 - because: the world commands only ran on worlds mapwright grew itself, so someone with a finished map could not check, restyle, zoom or measure it (wishlist W1).
 - files: scripts/mpw_import.py, scripts/mpw.py, scripts/mpw_gen.py, scripts/mpw_human.py, scripts/mpw_read.py, scripts/mpw_render.py, tests/test_import.py, references/importing-maps.md, references/fantasy-maps.md, references/cli-read-write.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
