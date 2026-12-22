@@ -91,6 +91,18 @@ class Texture(unittest.TestCase):
         self.assertGreater(info["kept_clear"], 0)
         for p in got["peak"] + got["tree"]:
             self.assertFalse(inside(p, LABEL, 0) or inside(p, RIVER, 0), p)
+        road = (180, 60, 50)
+        rows = [bytearray(r) for r in picture()]
+        for y in range(300, 306):
+            rows[y][3 * 60:3 * 780] = bytes(road) * 720
+        path = os.path.join(self.tmp, "road.png")
+        with open(path, "wb") as f:
+            f.write(R.png_rgb_bytes(800, 600, rows))
+        on = lambda **k: sum(302 < p[1] < 316 for p in feet(T.draw(path, {"mountains": ["100,100,400,350"]}, **k)[0])["peak"])      # noqa: E731
+        self.assertGreater(on(), 0)
+        self.assertEqual(on(avoid=["#b43c32"]), 0)
+        with self.assertRaises(ValueError):
+            on(avoid=["#ff00ff"])
         covered = feet(T.draw(self.png, {"mountains": ["100,100,400,350"]}, cover=True)[0])
         self.assertTrue(any(inside(p, LABEL, 0) for p in covered["peak"]))
 

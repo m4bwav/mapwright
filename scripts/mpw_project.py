@@ -223,8 +223,9 @@ def np_inv(np, p, x, y):
 class Pic:
     """RGBA picture in a projection plane; co maps pixel corners to plane units."""
 
-    def __init__(self, w, h, proj, co, rows=None):
+    def __init__(self, w, h, proj, co, rows=None, deep=False):
         self.w, self.h, self.proj, self.co, self.rows = w, h, proj, co, rows
+        self.deep = deep            # 16-bit grey: the high and the low byte sit in the red and the green channel
         a, b, c, d, e, f = co
         det = a * e - b * d
         if abs(det) < 1e-300:
@@ -255,12 +256,42 @@ def _png_depth(data):
     return data[24] if data[:8] == b"\x89PNG\r\n\x1a\n" else 8
 
 
+def _read_deep(data):
+    """A 16-bit grey PNG, with or without transparency, as RGBA rows that hold the two bytes of each value."""
+    w, h, _, ctype, _, _, inter = struct.unpack(">IIBBBBB", data[16:29])
+    if ctype not in (0, 4) or inter:
+        raise ValueError("a 16-bit PNG is moved when it is greyscale and not interlaced; this one is not, and 8 bits would lose detail")
+    pos, idat = 8, []
+    while pos + 8 <= len(data):
+        n, t = struct.unpack(">I4s", data[pos:pos + 8])
+        if t == b"IDAT":
+            idat.append(data[pos + 8:pos + 8 + n])
+        pos += 12 + n
+    bpp, rows = 2 if ctype == 0 else 4, []
+    for r in R._unfilter(zlib.decompress(b"".join(idat)), w, h, bpp, w * bpp):
+        q = bytearray([255]) * (4 * w)
+        q[0::4], q[1::4], q[2::4] = r[0::bpp], r[1::bpp], bytes(w)
+        if bpp == 4:
+            q[3::4] = bytes(255 if a or b else 0 for a, b in zip(r[2::4], r[3::4]))
+        rows.append(q)
+    return w, h, rows
+
+
 def read_rgba(path):
     """(w, h, rows of RGBA bytearrays)."""
+    return read_any(path)[:3]
+
+
+def read_any(path):
+    """(w, h, rows of RGBA bytearrays, 16-bit heights or not)."""
     with open(path, "rb") as f:
         data = f.read()
     if _png_depth(data) == 16:
-        raise ValueError("this is a 16-bit PNG, and writing it with 8 bits would lose heights; it is not reprojected")
+        return _read_deep(data) + (True,)
+    return _read_colour(path, data) + (False,)
+
+
+def _read_colour(path, data):
     try:
         from PIL import Image as P
     except ImportError:
@@ -287,12 +318,19 @@ def read_rgba(path):
     return im.w, im.h, rows
 
 
-def write_png(path, w, h, rows):
+def write_png(path, w, h, rows, deep=False):
     clear = any(255 != min(r[3::4]) for r in rows)
     z = zlib.compressobj(6)
     parts = []
     for r in rows:
-        if not clear:
+        if deep:
+            n = 4 if clear else 2
+            q = bytearray(n * w)
+            q[0::n], q[1::n] = r[0::4], r[1::4]
+            if clear:
+                q[2::4] = q[3::4] = r[3::4]
+            r = q
+        elif not clear:
             q = bytearray(3 * w)
             q[0::3], q[1::3], q[2::3] = r[0::4], r[1::4], r[2::4]
             r = q
@@ -302,7 +340,8 @@ def write_png(path, w, h, rows):
     def chunk(t, d):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
     with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if clear else 2, 0, 0, 0))
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(
+            ">IIBBBBB", w, h, 16 if deep else 8, (4 if clear else 0) if deep else 6 if clear else 2, 0, 0, 0))
                 + chunk(b"IDAT", b"".join(parts)) + chunk(b"IEND", b""))
 
 
@@ -360,6 +399,8 @@ def _warp_py(src, dst, sample, sub):
                 if r[k + 3]:
                     v = wx[p] * wy[q]
                     s0, s1, s2, sa = s0 + v * r[k], s1 + v * r[k + 1], s2 + v * r[k + 2], sa + v
+        if src.deep:
+            return [256 * near[0] + near[1] if sa < 0.25 else min(65535.0, max(0.0, (256 * s0 + s1) / sa)), 0, 0, near[3]]
         if sa < 0.25:
             return near
         return [min(255.0, max(0.0, s0 / sa)), min(255.0, max(0.0, s1 / sa)), min(255.0, max(0.0, s2 / sa)), near[3]]
@@ -367,7 +408,11 @@ def _warp_py(src, dst, sample, sub):
         line = bytearray(4 * dst.w)
         for x in range(dst.w):
             got = [g for g in (look(x + a, y + b) for a, b in offs) if g and g[3]]
-            if 2 * len(got) >= len(offs) and got:
+            if src.deep and sample != "nearest" and 2 * len(got) >= len(offs) and got:
+                v = int(math.floor(sum(g[0] if len(g) == 4 and not isinstance(g, (bytes, bytearray)) else 256 * g[0] + g[1] for g in got)
+                                   / float(len(got)) + 0.5))
+                line[4 * x:4 * x + 4] = bytes((v >> 8, v & 255, 0, 255))
+            elif 2 * len(got) >= len(offs) and got:
                 line[4 * x:4 * x + 4] = bytes(int(math.floor(sum(g[c] for g in got) / float(len(got)) + 0.5)) for c in range(4))
         out.append(line)
     return out
@@ -413,7 +458,10 @@ def _warp_np(np, src, dst, sample, sub):
         if not solid:
             thin = sa < 0.25
             tot = np.where(thin[:, None], img[near][:, :3], tot / np.where(thin, 1, sa)[:, None])
-        res[:, :3] = np.clip(tot, 0, 255)
+        if src.deep:
+            res[:, 0], res[:, 1:3] = np.clip(256 * tot[:, 0] + tot[:, 1], 0, 65535), 0
+        else:
+            res[:, :3] = np.clip(tot, 0, 255)
         res[:, 3] = img[near][:, 3]
         return ok, res
     with np.errstate(all="ignore"):
@@ -434,6 +482,9 @@ def _warp_np(np, src, dst, sample, sub):
                     cnt[ok] += 1
                 full = cnt * 2 >= len(offs)
                 acc = np.where(full[:, None], acc / np.maximum(cnt, 1)[:, None], 0)
+                if src.deep:
+                    v = np.floor(acc[:, 0] + 0.5).astype(np.int64)
+                    acc[:, 0], acc[:, 1] = v >> 8, v & 255
                 block = np.floor(acc + 0.5).astype(np.uint8)
             raw = block.tobytes()
             rows += [raw[4 * dst.w * i:4 * dst.w * (i + 1)] for i in range(n)]
@@ -615,8 +666,15 @@ def choose(box, need, width, max_mp, margin=MARGIN):
 
 def compare(a, b):
     """How far picture b is from a: share of a's pixels with no place in b, then over the others the share changed and
-    the mean and largest difference of 255."""
+    the mean and largest difference of 255, or of 65535 for heights."""
     np = _numpy()
+    if np and a.deep:
+        p, q = (np.frombuffer(b"".join(bytes(r) for r in t.rows), dtype=np.uint8).reshape(-1, 4).astype(np.int64) for t in (a, b))
+        on, both = p[:, 3] > 0, (p[:, 3] > 0) & (q[:, 3] > 0)
+        d = np.abs(((p - q) @ np.array([256, 1, 0, 0]))[both])
+        n = max(1, len(d))
+        return dict(gone=1.0 - float(both.sum()) / max(1, int(on.sum())), changed=float((d > 0).sum()) / n, mean=float(d.sum()) / n,
+                    largest=int(d.max()) if len(d) else 0)
     if np:
         p, q = (np.frombuffer(b"".join(bytes(r) for r in t.rows), dtype=np.uint8).reshape(-1, 4).astype(np.int16) for t in (a, b))
         on, both = p[:, 3] > 0, (p[:, 3] > 0) & (q[:, 3] > 0)
@@ -629,7 +687,7 @@ def compare(a, b):
         for i in range(0, 4 * a.w, 4):
             gone += r[i + 3] > 0 and not s[i + 3]
             if r[i + 3] and s[i + 3]:
-                d = [abs(r[i + k] - s[i + k]) for k in range(4)]
+                d = [abs(256 * (r[i] - s[i]) + r[i + 1] - s[i + 1])] * 3 if a.deep else [abs(r[i + k] - s[i + k]) for k in range(4)]
                 n, ch, tot, big = n + 1, ch + (max(d) > 0), tot + sum(d[:3]), max(big, max(d))
     return dict(gone=gone / float(max(1, n + gone)), changed=ch / float(max(1, n)), mean=tot / (3.0 * max(1, n)), largest=big)
 
@@ -645,8 +703,8 @@ def write_notes(pic, out, came, radius, sample):
         fh.write("\n")
 
 
-def _pic(d, rows=None):
-    return Pic(d["size"][0], d["size"][1], Proj(**d["projection"]), tuple(d["affine"]), rows)
+def _pic(d, rows=None, deep=False):
+    return Pic(d["size"][0], d["size"][1], Proj(**d["projection"]), tuple(d["affine"]), rows, deep)
 
 
 def run_picture(path, out, source, to, bounds, gcps, center, back, sample, width, max_mp, radius):
@@ -654,7 +712,7 @@ def run_picture(path, out, source, to, bounds, gcps, center, back, sample, width
         raise ValueError("a picture is written as PNG, since JPEG would lose detail: name it OUT.png")
     if max_mp <= 0 or width is not None and width < 4:
         raise ValueError("--max-mp wants a number above 0, and --width at least 4")
-    w, h, rows = read_rgba(path)
+    w, h, rows, deep = read_any(path)
     notes = None
     if os.path.isfile(path + NOTES):
         with open(path + NOTES, encoding="utf-8") as f:
@@ -665,15 +723,15 @@ def run_picture(path, out, source, to, bounds, gcps, center, back, sample, width
     if back:
         if not notes:
             raise ValueError("--back needs %s, which `project` writes beside its output" % (os.path.basename(path) + NOTES))
-        src, dst = _pic(notes, rows), _pic(notes["made_from"])
+        src, dst = _pic(notes, rows, deep), _pic(notes["made_from"], deep=deep)
         warp(src, dst, sample)
-        write_png(out, dst.w, dst.h, dst.rows)
+        write_png(out, dst.w, dst.h, dst.rows, deep)
         write_notes(dst, out, src, notes["radius"], sample)
         return dict(out=out, kind="picture", back=True, width=dst.w, height=dst.h, source=src.proj.text(), to=dst.proj.text())
     if not to:
         raise ValueError("say where to: --to eqdc, or another name from `project --list`")
     if notes and not source and not bounds and not gcps:
-        src, how = _pic(notes, rows), "notes beside the picture"
+        src, how = _pic(notes, rows, deep), "notes beside the picture"
     else:
         if not source:
             raise ValueError("say how the picture is drawn: --from equirectangular, or another name from `project --list`")
@@ -681,7 +739,7 @@ def run_picture(path, out, source, to, bounds, gcps, center, back, sample, width
         if proj.name == "lonlat":
             proj.name = "equirectangular"
         co, how = place(path, w, h, proj, bounds, gcps, radius)
-        src = Pic(w, h, proj, co, rows)
+        src = Pic(w, h, proj, co, rows, deep)
     proj = Proj.parse(to)
     if proj.name == "lonlat":
         proj.name = "equirectangular"
@@ -703,17 +761,17 @@ def run_picture(path, out, source, to, bounds, gcps, center, back, sample, width
     top = 0.0 if proj.name in CYLINDERS and src.proj.name in CYLINDERS else 1.0        # straight edges need no rim
     if not top:
         H = max(1, int(math.ceil((box[3] - box[1]) * s - 1e-6)))
-    dst = Pic(W, H, proj, (1.0 / s, 0.0, box[0] - pad / s, 0.0, -1.0 / s, box[3] + top / s))
+    dst = Pic(W, H, proj, (1.0 / s, 0.0, box[0] - pad / s, 0.0, -1.0 / s, box[3] + top / s), deep=deep)
     sub = 1 if sample == "nearest" else min(4, max(1, int(math.ceil(need[int(0.9 * (len(need) - 1))] / s - 1e-6))))
     mp = (W * H * sub * sub + w * h) / 1e6
     if mp > 3 and not _numpy():
         sys.stderr.write("note: without numpy this takes about %d minutes; a smaller --width is quicker\n" % math.ceil(mp / 5.0))
     warp(src, dst, sample, sub)
-    again = warp(dst, Pic(w, h, src.proj, src.co), sample)
-    write_png(out, W, H, dst.rows)
+    again = warp(dst, Pic(w, h, src.proj, src.co, deep=deep), sample)
+    write_png(out, W, H, dst.rows, deep)
     write_notes(dst, out, src, radius, sample)
     return dict(out=out, kind="picture", width=W, height=H, source=src.proj.text(), to=proj.text(), placed=how, kept=round(kept, 4),
-                size_from=why, sample=sample, round_trip=compare(src, again), numpy=bool(_numpy()))
+                size_from=why, sample=sample, heights=deep, round_trip=compare(src, again), numpy=bool(_numpy()))
 
 
 # ------------------------------------------------------------------ vector files
@@ -953,11 +1011,11 @@ def say(r):
     out.append("size: %s; %.1f percent of the source pixels keep a pixel of their own" % (r["size_from"], 100 * r["kept"]))
     t = r["round_trip"]
     out.append("there and back (%s): %s" % (r["sample"], "every pixel the same" if not t["changed"] else
-               "%.1f percent of the pixels change, by %.2f of 255 on average over the picture and %d at most" % (
-                   100 * t["changed"], t["mean"], t["largest"])))
+               "%.1f percent of the pixels change, by %.2f of %d on average over the picture and %d at most" % (
+                   100 * t["changed"], t["mean"], 65535 if r["heights"] else 255, t["largest"])))
     if t["gone"]:
         out.append("%.2g percent of the source pixels have no place on this map%s" % (
             100 * t["gone"], ": Web Mercator ends at 85.05 degrees" if r["to"].startswith("webmercator") else " or fell between its pixels"))
     if t["changed"] and r["sample"] == "smooth":
-        out.append("--sample nearest keeps the exact colours of every pixel that is kept, with harder edges")
+        out.append("--sample nearest keeps the exact %s of every pixel that is kept, with harder edges" % ("height" if r["heights"] else "colours"))
     return out

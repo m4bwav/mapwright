@@ -40,13 +40,13 @@ Pick one before building. Option 2 is the closest to what `gen tectonic` already
 
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
-| W8 | An accessible way to give a map texture: hills, mountains and trees. These take long practice to draw by hand, so many maps stay flat colour | Shipped in 1.10.0: `render PICTURE --mountains --hills --forest` draws the fantasy style's symbols over any map picture, in areas named by colour, box or `trace` outline, or as a clear layer. `render --style fantasy` and `limned` work on an imported map since 1.6.0 | The user names the areas. Roads in colours other than ink or blue are not avoided |
+| W8 | An accessible way to give a map texture: hills, mountains and trees. These take long practice to draw by hand, so many maps stay flat colour | Shipped in 1.10.0: `render PICTURE --mountains --hills --forest` draws the fantasy style's symbols over any map picture, in areas named by colour, box or `trace` outline, or as a clear layer. `render --style fantasy` and `limned` work on an imported map since 1.6.0 | The user names the areas. Roads in colours other than ink or blue are avoided when their colour is given (`--avoid`, 1.16.0) |
 
 ## Projections
 
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
-| W9 | Convert a map picture from one projection to another, in either direction, without the output degrading. The named pair is equidistant conic and equirectangular. A free converter people use now was called too lossy for more than tracing over. A related use: recentre a projection on a chosen continent | Shipped in 1.13.0: `project MAP --from equirectangular --to eqdc` moves a whole picture or vector file, both ways, with `--center` and `--back`. With `--sample nearest` every pixel comes back; the error of `smooth` is measured and printed | Sphere only. 16-bit heightmaps are refused. Labels in a picture turn with the map |
+| W9 | Convert a map picture from one projection to another, in either direction, without the output degrading. The named pair is equidistant conic and equirectangular. A free converter people use now was called too lossy for more than tracing over. A related use: recentre a projection on a chosen continent | Shipped in 1.13.0: `project MAP --from equirectangular --to eqdc` moves a whole picture or vector file, both ways, with `--center` and `--back`. With `--sample nearest` every pixel comes back; the error of `smooth` is measured and printed | Sphere only. Labels in a picture turn with the map |
 
 ## Hex maps
 
