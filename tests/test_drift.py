@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import math
 import os
 import shutil
 import sys
@@ -16,6 +17,7 @@ import mpw_edit             # noqa: E402
 import mpw_gen as G         # noqa: E402
 import mpw_geology as T     # noqa: E402
 import mpw_import           # noqa: E402
+import mpw_plates as P      # noqa: E402
 
 SVG = "{http://www.w3.org/2000/svg}"
 
@@ -126,6 +128,28 @@ class Toys(unittest.TestCase):
         self.assertEqual([e for e in r.events if e["kind"] == "join"], [])
         self.assertGreater(abs(r.vel[0][0] - r.vel[1][0]) * 50.0, 0.8 * 60.0)
 
+    def test_a_cell_keeps_the_event_behind_most_of_what_stands_there(self):
+        r = toy(6, 6, 50.0, lambda i, j: True, lambda i, j: 0, [[0.0, 0.0]], thick=60.0)
+        r.credit(7, 4, 6.0)
+        r.credit(7, 5, 2.0)                                             # less than the first one gave: it stays the first
+        self.assertEqual((r.pair[7], r.hold[7]), (4, 4.0))
+        r.wear(80.0)                                                    # 63 percent of the high ground is gone, and of its weight
+        self.assertAlmostEqual(r.hold[7], 4.0 * math.exp(-1.0))
+        r.credit(7, 5, 2.0)
+        self.assertEqual(r.pair[7], 5)
+
+    def test_land_that_comes_in_over_the_frame_runs_out_and_no_coast_is_straight(self):
+        r = toy(80, 60, 50.0, lambda i, j: i < 20 and 15 <= j < 45, lambda i, j: 0, [[50.0, 0.0]], thick=44.0)
+        for _ in range(40):
+            r.step(1.0)
+        new = {(c % 80, c // 80) for c in range(80 * 60) if r.home[c] < 0 and r.thick[c] >= 35.0}
+        self.assertGreater(len(new), 150)                               # the land goes on beyond the old frame ...
+        self.assertAlmostEqual(r.flow["came"], sum(r.thick[c] for c in range(80 * 60) if r.home[c] < 0), delta=0.1 * r.flow["came"])
+        north = [min(j for i, j in new if i == k) for k in range(40) if any(i == k for i, _ in new)]
+        south = [max(j for i, j in new if i == k) for k in range(40) if any(i == k for i, _ in new)]
+        self.assertGreater(len(set(north)) + len(set(south)), 6)        # ... with coasts that wander
+        self.assertLess(sum(r.thick[c] for c in range(0, 80 * 60, 80)) / 60.0, 0.5 * 44.0)      # and thins out towards the west
+
     def test_the_ledger_shows_a_leak(self):
         rows = [[0, 100.0, 0, 0, 0, 0, 0], [1, 99.0, 1.0, 0, 2.0, 0, 0]]
         self.assertEqual(D.off_balance(rows), 0.0)
@@ -210,6 +234,16 @@ class Worlds(unittest.TestCase):
         self.assertEqual(load(self.at("on2"), "recipe.json")["title"], "World seed 5 in 30 million years")
         when = [t.text for t in ET.parse(self.at("on2", "history.svg")).getroot().iter(SVG + "text") if t.get("class") == "when"]
         self.assertEqual((when[0], when[-1]), ("in 20 million years", "in 30 million years"))
+
+    def test_plates_fitted_to_a_drawn_map_are_large(self):
+        """A scrap of a plate would tear a hole in the land."""
+        mpw_import.run_import([os.path.join(self.gen, "heights.png")], self.at("im"), sea_value=10000, high_m=3000.0, km=5000.0, cells=2500)
+        s, w = D.start(None, self.at("im"), myr=10.0)
+        self.assertEqual(w["how"], "fitted to the land")
+        n = len(s["plate"])
+        self.assertGreaterEqual(min(s["plate"].count(p) for p in set(s["plate"])) / n, 0.8 * D.LEAST)
+        small = P.fit(load(self.at("im"), "mesh.json"), load(self.at("im"), "recipe.json")["seed"])["plate"]
+        self.assertGreater(len(set(small)), len(set(s["plate"])))       # a plate map keeps the small ones
 
     def test_from_plates_drawn_by_hand(self):
         T.gen_tectonic(1, self.at("tec"), self.gen, lines=[("parting", [[500.0, 0.0], [500.0, 1000.0]])])

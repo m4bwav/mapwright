@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.40.0"
+VERSION = "1.41.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {

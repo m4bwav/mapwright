@@ -890,7 +890,7 @@ def tell(d):
             out.extend([head] + ["  %-*s  %s" % (wide, a, b) for a, b in rows])
     part("Lands that tore apart", [(pair(e, "and"), "%s km, %s" % (num(e["km"], 50), begin(e["start"])))
                                    for e in f["apart"]])
-    part("Continents that met", [(pair(e, "and"), span(e["start"], e["end"]) if e["joined"] is None else
+    part("Continents that met", [(pair(e, "and"), span(e["start"], e["end"]) if e["joined"] is None or e["joined"] > myr - 1 else
                                   span(e["start"], e["joined"], True) + ", then one plate") for e in most(f["met"])])
     part("Sea floor that went under", [(pair(dict(plates=e["plates"][::-1]), "under"), "%s million km2, %s" % (
         "%.1f" % e["mkm2"] if e["mkm2"] >= 0.1 else "under 0.1", span(e["start"], e["end"])))
