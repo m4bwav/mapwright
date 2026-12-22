@@ -852,6 +852,19 @@ def _pick(cands, size_of, k=0.62):
 
 
 PEAK_SHAPES = ("pointed", "notched", "twin", "rounded", "spire")
+HUMP = 5        # a plain arch, as many old maps draw their mountains; only when asked for with --peaks
+
+
+def peak_list(text):
+    """'rounded,spire' to the numbers of those outlines, None for the usual mix."""
+    if not text:
+        return None
+    names, out = PEAK_SHAPES + ("hump",), []
+    for t in text.split(","):
+        if t.strip().lower() not in names:
+            raise ValueError("--peaks: no outline %r; there are %s" % (t.strip(), ", ".join(names)))
+        out.append(names.index(t.strip().lower()))
+    return out
 
 
 def peak_shape(seed, i):
@@ -862,6 +875,9 @@ def peak_shape(seed, i):
 def peak_sides(shape, lx, rx, y, tx, top, hw):
     """Open outline of a peak from its left foot over the summit to its right foot."""
     ht = y - top
+    if shape == HUMP:
+        return "M%.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1f" % (
+            lx, y, lx, y - ht * 0.55, tx - (tx - lx) * 0.55, top, tx, top, tx + (rx - tx) * 0.55, top, rx, y - ht * 0.55, rx, y)
     if shape == 1:  # notched: a step on the west slope
         nx, ny = lx + (tx - lx) * 0.55, top + ht * 0.42
         return "M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fQ%.1f %.1f %.1f %.1f" % (
@@ -1197,16 +1213,24 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=(), area=None):
         top = y - ht
         lx, rx = x - hw, x + hw
         shape = 0 if ft else peak_shape(seed, i)
+        if st.get("peaks"):
+            only = st["peaks"]
+            shape = only[int(G.u01(seed, 938, i) * len(only)) % len(only)] if not ft or HUMP in only else 0
         if shape == 4:  # spire: taller and narrower at the top
             top = y - ht * 1.2
             ht = y - top
         sides = peak_sides(shape, lx, rx, y, tx, top, hw)
         o.append('<path fill="%s" stroke="none" d="%sZ"/>' % (paper, sides))
         solid = not ft and h >= t_top  # the highest summits get a solid east face
-        o.append('<path class="east-face" fill="%s" fill-opacity="%.2f" stroke="none" '
-                 'd="M%.1f %.1fQ%.1f %.1f %.1f %.1fL%.1f %.1fZ"/>'
-                 % (ink, 0.5 if solid else 0.13, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y,
-                    x + hw * 0.1, y))
+        if shape == HUMP:
+            o.append('<path class="east-face" fill="%s" fill-opacity="%.2f" stroke="none" '
+                     'd="M%.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1fL%.1f %.1fZ"/>'
+                     % (ink, 0.5 if solid else 0.13, tx, top, tx + (rx - tx) * 0.55, top, rx, y - ht * 0.55, rx, y, x + hw * 0.1, y))
+        else:
+            o.append('<path class="east-face" fill="%s" fill-opacity="%.2f" stroke="none" '
+                     'd="M%.1f %.1fQ%.1f %.1f %.1f %.1fL%.1f %.1fZ"/>'
+                     % (ink, 0.5 if solid else 0.13, tx, top, (tx + rx) / 2 - hw * 0.08, (y + top) / 2, rx, y,
+                        x + hw * 0.1, y))
         n = 3 if ft else 4 + int(hw / (4.0 * k))
         hatch = []
         for q in range(n):
@@ -1455,13 +1479,13 @@ def gazetteer(d, cols):
     return sorted(set(rows), key=lambda r: (r[0].lower(), r[1], r[2]))
 
 
-def render_svg(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None, gyres=False):
+def render_svg(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None, gyres=False, peaks=None):
     """Return (svg_text, info). info: placed, dropped, legend, times, style."""
-    p, info = render_parts(d, style_name, font, title, currents, grid, realms, gyres)
+    p, info = render_parts(d, style_name, font, title, currents, grid, realms, gyres, peaks)
     return "\n".join(p["head"] + p["ground"] + p["water"] + p["coast"] + p["over"] + ["</svg>"]) + "\n", info
 
 
-def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None, gyres=False):
+def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None, gyres=False, peaks=None):
     """Return (parts, info). parts holds the SVG lines of the map in drawing order:
 
     head: the opening tag. ground: sea, land raster, star field, grid. water: lakes and rivers.
@@ -1471,6 +1495,10 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     """
     t0 = time.perf_counter()
     st = style(style_name)
+    if peaks:
+        if not (bool(st.get("fantasy"))):
+            raise ValueError("--peaks goes with a style that draws mountains, such as fantasy")
+        st = dict(st, peaks=peak_list(peaks))
     rc, m, feats = load(d)
     metrics = TTFMetrics(font) if font else None
     frame = _frame(rc)

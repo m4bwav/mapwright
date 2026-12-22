@@ -93,6 +93,47 @@ class Symbols(unittest.TestCase):
         self.assertEqual(len(got), len(near))
         self.assertEqual(S.find(s.image(), [(150, 150, 400, 330)]), [])
 
+    def test_round_humps_are_found_when_they_are_the_mountains(self):
+        def hump(s, x, foot, r):
+            """An arch with a flat foot, drawn over what lies behind it."""
+            for q in range(-r, r + 1):
+                top = foot - int(round(1.1 * r * math.sqrt(max(0.0, 1.0 - q * q / float(r * r)))))
+                for y in range(top, foot):
+                    s.rows[y][3 * (x + q):3 * (x + q) + 3] = bytes((235, 225, 195))
+            for i in range(-90, 91):
+                t = math.radians(i)
+                px, py = x + r * math.sin(t), foot - 1.1 * r * math.cos(t)
+                for dx in (0, 1):
+                    s.rows[int(py)][3 * (int(px) + dx):3 * (int(px) + dx) + 3] = bytes((50, 40, 30))
+        s = Sheet()
+        clutter(s)
+        self.assertEqual(S.find(s.image()), [])                 # hills, trees and words alone
+        # three rows, the nearer ones over the feet of those behind
+        true = [(200 + 32 * i + 14 * (j % 2), 200 + 17 * j, 13 + (i + j) % 3) for j in range(3) for i in range(5)]
+        for t in true:
+            hump(s, *t)
+        got = S.find(s.image())
+        hit = [t for t in true if any(math.hypot(t[0] - q[0], t[1] - 1.1 * t[2] - q[1]) < 5 for q in got)]
+        self.assertGreaterEqual(len(hit), 11)
+        self.assertLessEqual(len(got), len(hit) + 2)
+        self.assertEqual(S.find(s.image(), (), False), [])
+        for p in PEAKS:                                         # beside pointed peaks an arch is a hill
+            s.peak(p[0], p[1] + 120, p[2])
+        self.assertGreater(len(S.find(s.image())), 9)
+
+    def test_the_outline_of_the_peaks_can_be_chosen(self):
+        import mpw_gen as G
+        import mpw_render as D
+        w = os.path.join(self.tmp, "w")
+        G.gen_world(11, 3000, w, raster_px=128, version="1.29.0")
+        usual, hump = D.render_svg(w, "fantasy")[0], D.render_svg(w, "fantasy", peaks="hump")[0]
+        self.assertEqual(usual, D.render_svg(w, "fantasy", peaks=None)[0])
+        self.assertNotEqual(usual, hump)
+        self.assertEqual(usual.count("east-face"), hump.count("east-face"))     # the same mountains, another outline
+        for style, peaks, said in (("fantasy", "lump", "no outline 'lump'"), ("atlas", "hump", "draws mountains")):
+            with self.assertRaisesRegex(ValueError, said):
+                D.render_svg(w, style, peaks=peaks)
+
     def test_a_few_strays_are_not_a_range(self):
         s = Sheet()
         for p in ((200, 200, 14), (400, 250, 14), (300, 420, 14), (215, 225, 14)):

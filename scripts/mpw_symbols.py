@@ -1,4 +1,4 @@
-"""Find drawn mountain symbols on a map picture by their shape: a point with a stroke down each side.
+"""Find drawn mountain symbols on a map picture by their shape: a point with a stroke down each side, or a round hump.
 
 Rule based, standard library only. A stroke is a pixel darker than the paper around it. From each point
 the outer edge of the ink is followed down to the left and to the right; the two sides have to be long,
@@ -11,7 +11,17 @@ DARK = 38               # a stroke is this much darker than the mean of the pape
 AROUND = 12             # half width of that surrounding, px
 LEAST = 6               # least height of a side, px
 WIDE = (0.55, 1.9)      # half width over height of a mountain
+FREE = (0.5, 2.4)       # half width over height of a hump that stands free
+BROAD = 2.4             # width over height from which an arch is no letter
+ARCH = 0.7              # how wide it is halfway up, against its foot
+ROUND = (0.6, 0.75, 0.9, 1.1, 1.35)     # half width over height of a round hump, tried on each side by itself
+ARC = [(math.sin(math.radians(a)), math.cos(math.radians(a))) for a in (20, 32, 44, 56, 66, 76, 84)]
+OPEN = 0.5              # share of the arch with bare paper outside it, at least: the hump behind may touch it
+CURL = 0.35             # share of its half width by which the ink below both feet turns inward
+TALLEST = 40            # px, the highest hump looked for
 LEAN = 2.6              # one side at most this many times as wide as the other
+MOSTLY = 0.7            # round humps for each point, before the humps are the mountains
+SPREAD = 1              # times the search goes on from the humps it has just added
 GROUP = 4               # points in one group, at least
 BESIDE, BARE = 0.12, 0.25  # share of ink beside a letter, and how much less there is above and below its line
 ALIKE = 3.0             # two points of one group differ at most this much in height
@@ -107,6 +117,129 @@ def points(ink, w, h, least=LEAST):
     return out
 
 
+def _closes(ink, w, h, x, y, way, ht):
+    """Whether the edge that came down to (x, y) turns back inward below: a tree crown or a letter o, not a hump."""
+    cx, gone = x, 0
+    for j in range(y + 1, min(h, y + 2 + ht)):
+        q = next((cx - way * t for t in (-1, 0, 1, 2) if 0 <= cx - way * t < w and ink[j][cx - way * t]), None)
+        if q is None:
+            break
+        cx, gone = q, gone + 1
+    return gone >= 2 and (x - cx) * way >= max(2, 0.3 * ht)
+
+
+def domes(ink, w, h, least=LEAST):
+    """Round humps that stand free at the top, as points() gives them: an arch, wide halfway up, that does not close below."""
+    out = []
+    for y in range(2, h - least):
+        row, up = ink[y], ink[y - 1]
+        x = 1
+        while x < w - 1:
+            if not row[x]:
+                x += 1
+                continue
+            a = x
+            while x < w and row[x]:
+                x += 1
+            b = x - 1
+            if any(up[max(0, a - 1):b + 2]):
+                continue
+            lp, rp = _side(ink, w, h, a, y, -1)[2], _side(ink, w, h, b, y, 1)[2]
+            ht = min(len(lp), len(rp)) - 1
+            if ht < least or max(len(lp), len(rp)) - 1 > 2.5 * ht:
+                continue
+            full, mid = rp[ht] - lp[ht], (a + b) / 2.0
+            if not FREE[0] <= full / 2.0 / ht <= FREE[1] or b - a > 0.6 * full:
+                continue
+            if max(mid - lp[ht], rp[ht] - mid) > LEAN * max(1.0, min(mid - lp[ht], rp[ht] - mid)):
+                continue
+            if rp[ht // 2] - lp[ht // 2] < ARCH * full:             # straight sides: a point, or a bend in a road
+                continue
+            if _closes(ink, w, h, lp[ht], y + ht, -1, ht) and _closes(ink, w, h, rp[ht], y + ht, 1, ht):
+                continue
+            if not any(abs(mid - q[0]) + abs(y - q[1]) < 0.7 * ht for q in out[-12:]):
+                out.append((mid, y, lp[ht], rp[ht], ht))
+    return out
+
+
+def _quarter(ink, w, h, x, y, half, ht, way, miss=1):
+    """How well a quarter of an arch, from its top (x, y) out to its foot, lies on ink with paper outside: 0 to 1, 0 when not."""
+    lost = bare = 0
+    for sn, cs in ARC:
+        px, py = x + way * half * sn, y + ht * (1.0 - cs)
+        i, j = int(px + 0.5), int(py + 0.5)
+        if not (1 <= i < w - 1 and 1 <= j < h - 1):
+            return 0.0
+        if not (ink[j][i] or ink[j][i - way] or ink[j][i + way] or ink[j - 1][i] or ink[j + 1][i]):
+            lost += 1
+            if lost > miss:
+                return 0.0
+        i, j = int(px + way * 3.0 * sn + 0.5), int(py - 3.0 * cs + 0.5)
+        bare += 0 <= i < w and 0 <= j < h and not ink[j][i]
+    share = bare / float(len(ARC))
+    return share * (1.0 - 0.5 * lost / len(ARC)) if share >= OPEN else 0.0
+
+
+def _curls(ink, w, h, x, y, half, way):
+    """Whether the ink goes on below the foot (x, y) of an arch and turns inward: a tree crown or a letter, not a hump."""
+    cx, y, gone = int(x + 0.5), int(y + 0.5), 0
+    for j in range(max(1, y - 2), min(h, y + int(2 * half) + 2)):
+        q = next((cx - way * t for t in (-1, 0, 1, 2, 3, 4) if 0 <= cx - way * t < w and ink[j][cx - way * t]), None)
+        if q is None:
+            if j < y:
+                continue
+            break
+        cx, gone = q, gone + 1
+    return gone > 2 and (x - cx) * way >= CURL * half
+
+
+def arches(ink, w, h, least=LEAST):
+    """Everything that fits an arch of ink, open below, also where humps overlap. Many letters fit too: see find()."""
+    got = []
+    sizes = [v for v in range(least + 1, 13)] + list(range(14, TALLEST + 1, 2))
+    for y in range(3, h - least):
+        row, up = ink[y], ink[y - 1]
+        x = 1
+        while x < w - 1:
+            if not row[x] or up[x]:
+                x += 1
+                continue
+            a = x
+            while x < w and row[x] and not up[x]:
+                x += 1
+            if x - a < 3:                       # a round top lies flat for a few pixels
+                continue
+            mid, best = (a + x - 1) / 2.0, None
+            for ht in sizes:
+                if y + ht >= h:
+                    break
+                sides = []
+                for way in (-1, 1):
+                    fit = max((_quarter(ink, w, h, mid, y, ht * r, ht, way), r) for r in ROUND)
+                    if not fit[0]:
+                        break
+                    sides.append(fit)
+                if len(sides) < 2:
+                    continue
+                score = min(sides)[0] + 0.02 * ht
+                if best is None or score >= best[0]:
+                    best = (score, ht, sides[0][1] * ht, sides[1][1] * ht)
+            if not best:
+                continue
+            score, ht, lw, rw = best
+            below = [(way * r * sn, ht * (1.0 + cs)) for way, r in ((-1, lw), (1, rw)) for sn, cs in ARC[1:-1]]
+            shut = sum(any(0 <= int(mid + dx + 0.5) + k < w and y + dy < h - 1 and ink[int(y + dy + 0.5)][int(mid + dx + 0.5) + k]
+                           for k in (-1, 0, 1)) for dx, dy in below)
+            if shut >= 0.8 * len(below) or all(_curls(ink, w, h, mid + way * r, y + ht, r, way) for way, r in ((-1, lw), (1, rw))):        # a ring: a tree crown or a letter o
+                continue
+            got.append((score, (mid, y, mid - lw, mid + rw, ht)))
+    out = []
+    for _, p in sorted(got, key=lambda q: (-q[0], q[1])):
+        if all(abs(p[0] - q[0]) + abs(p[1] - q[1]) > 0.6 * max(p[4], q[4]) for q in out):
+            out.append(p)
+    return sorted(out, key=lambda p: (p[1], p[0]))
+
+
 def lettered(ink, w, h, p):
     """Whether the point stands in a line of lettering: ink beside it, bare paper above and below the line."""
     x, y, lf, rt, ht = p
@@ -145,11 +278,32 @@ def grouped(pts, least=GROUP, reach=REACH):
     return [pts[i] for i in sorted(keep)]
 
 
-def find(img, skip=()):
-    """Mountain symbols of a picture, as points() gives them. skip: pixel boxes to leave out."""
+def find(img, skip=(), humps=True):
+    """Mountain symbols of a picture, as points() gives them. skip: pixel boxes to leave out.
+
+    humps: also round ones, when they are the mountains of this map: there are MOSTLY or more of them for each point.
+    Beside pointed mountains an arch is a hill."""
     ink = ink_mask(img)
     for x0, y0, x1, y1 in skip:
         for y in range(max(0, int(y0)), min(img.h, int(math.ceil(y1)))):
             for x in range(max(0, int(x0)), min(img.w, int(math.ceil(x1)))):
                 ink[y][x] = 0
-    return grouped([p for p in points(ink, img.w, img.h) if not lettered(ink, img.w, img.h, p)])
+    free = lambda some: [p for p in some if not lettered(ink, img.w, img.h, p)]         # noqa: E731
+    pts = grouped(free(points(ink, img.w, img.h)))
+    if not humps:
+        return pts
+    # a neat row of humps looks like a word, but no letter is so wide for its height
+    sure = grouped([p for p in domes(ink, img.w, img.h) if p[3] - p[2] >= BROAD * p[4] or not lettered(ink, img.w, img.h, p)])
+    if len(sure) <= MOSTLY * len(pts):
+        return pts
+    out, last = sure + [p for p in pts if all(abs(p[0] - q[0]) + abs(p[1] - q[1]) > 0.6 * max(p[4], q[4]) for q in sure)], sure
+    more = free(arches(ink, img.w, img.h))
+    for _ in range(SPREAD):                     # then those that overlap, beside a known one and about as large
+        new = []
+        for p in more:
+            if any(math.hypot(p[0] - q[0], p[1] - q[1]) <= REACH * q[4] and max(p[4], q[4]) <= 2 * min(p[4], q[4]) for q in last) and all(
+                    abs(p[0] - q[0]) + abs(p[1] - q[1]) > 0.6 * max(p[4], q[4]) for q in out):
+                out.append(p)
+                new.append(p)
+        last = new
+    return out

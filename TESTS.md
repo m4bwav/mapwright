@@ -8,6 +8,20 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-17 · 2026-12-22 · unittest (tests/), one process per file, and round humps found by shape · Windows · 665 passed, 2 skipped
+- Sheets drawn for the test: the coast of a generated world, humps on its high ground in three hands (hatched, plain, shaky), round trees and 14 names. Tuned on seeds 1, 4 and 7 (79 to 93 percent of the humps found after the last change). Correlation of the estimated heights with the true ones, held out, mean of the three hands; the last two rows are the fantasy style with `--peaks hump`:
+
+| Seed | 2 | 3 | 8 | 9 | 13 | 16 | 20 | 21 | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| sheets, humps not looked for | 0.05 | 0.12 | 0.33 | 0.07 | 0.26 | 0.20 | 0.21 | 0.39 | 0.20 |
+| sheets, humps found | 0.63 | 0.66 | 0.69 | 0.68 | 0.77 | 0.69 | 0.65 | 0.70 | 0.68 |
+| fantasy style, not looked for | 0.19 | -0.01 | -0.26 | 0.16 | 0.21 | -0.22 | 0.01 | -0.22 | -0.02 |
+| fantasy style, found | 0.45 | 0.29 | 0.30 | 0.48 | 0.63 | 0.23 | 0.09 | -0.22 | 0.28 |
+
+- Limit between the two kinds of map, in free-standing humps for each point: at most 0.37 on maps with pointed peaks (0 on most), at least 1.33 on maps with humps; set at 0.7. On seed 21 in the fantasy style fewer than four humps stand free, and none is found.
+- Dead end: fitting an arch to every flat top finds 73 to 92 percent of the humps, and also 50 to 480 letters on ordinary maps with names. It is now used only beside humps that stand free.
+- 81 gallery and test pictures without humps: the same symbols as before on every one.
+
 ### T-20261222-16 · 2026-12-22 · unittest (tests/), one process per file, and realms grown from names · Windows · 663 passed, 2 skipped
 - Eight worlds drawn in the atlas style without borders, six realms each. The names stand at the deepest point inside each realm, the capitals where they are. Share of the land in the right realm:
 

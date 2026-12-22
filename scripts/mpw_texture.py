@@ -88,7 +88,7 @@ def _sheet(path, w0, h0, layer, lines):
     return "\n".join(o + lines + ["</svg>"]) + "\n"
 
 
-def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0, over=(), avoid=()):
+def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0, over=(), avoid=(), peaks=None):
     """SVG of the picture at `path` with symbols in the areas of `sources` (kind -> list). over: SVG lines laid on top, such as
     a hex grid, on a sheet 1000 wide. avoid: colours of roads or borders that symbols keep clear of. Returns (svg, info)."""
     if not any(sources.values()) and not over:
@@ -191,6 +191,8 @@ def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cove
     high = sorted(v for v in H if v >= PEAK)
     st = dict(D.STYLES["fantasy"])
     st["ink"] = ink or st["ink"]
+    if peaks:
+        st["peaks"] = D.peak_list(peaks)
     top = high[int(len(high) * 0.85)] if high else 1.0
     mesh = dict(x=X, y=Y, h=H, ocean=sea, lake=[-1] * len(X), biome=bio, sp=step)
     sym, counts = D.relief_symbols(dict(seed=seed), mesh, (0.0, 0.0, 1.0, Hs), st, area=Area(size, top, ok, paper))

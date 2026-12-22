@@ -6,6 +6,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-16 · 2026-12-22 · 1.29.0: mountains drawn as round humps
+- because: many hand-drawn maps show mountains as round humps, and `import` read no height from them (gap in wishlist W6).
+- files: scripts/mpw_symbols.py, scripts/mpw_render.py, scripts/mpw_texture.py, scripts/mpw.py, tests/test_symbols.py, references/importing-maps.md, references/cli-render.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import PICTURE` finds round humps by their shape when they are the mountains of the map. Pictures with pointed peaks, or with none, give what they gave before.
+- `render --peaks hump` draws mountains that way, in the fantasy styles and over a picture; `--peaks` also picks among the five outlines there were. Without the option every map keeps its bytes.
+
 ### C-20261222-15 · 2026-12-22 · 1.28.0: realms grown from their names on a map
 - because: many maps write the names of their realms and draw no borders, and `import` refused a `realm` row without `--border-colour` (gap in wishlist W7).
 - files: scripts/mpw_import.py, scripts/mpw_more.py, tests/test_realms.py, references/importing-maps.md, references/more-map-types.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
