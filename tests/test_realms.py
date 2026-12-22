@@ -81,6 +81,33 @@ class Realms(unittest.TestCase):
                 if o >= 0 and d["owner"][q] >= 0 and d["owner"][q] != o and (q != c + 1 or q % m["nx"]):
                     self.assertNotEqual(tint[c], tint[q])
 
+    def test_borders_on_the_main_map(self):
+        import mpw_borders as B
+        import mpw_gen as G
+        import mpw_render as R
+        w, kid, r = self.path("w"), self.path("kid"), self.path("wr")
+        G.gen_world(5, 3000, w, raster_px=128, version="1.21.0")
+        G.gen_region(w, (300, 300, 700, 700), 2000, kid, raster_px=128, version="1.21.0")
+        M.gen_realms(2, r, w, 5)
+        m, own = self.load("w", "mesh.json"), self.load("wr", "realms.json")["owner"]
+        g = G.Grid(m["x"], m["y"], m["sp"])
+        segs = B.segments(m, own)
+        self.assertGreater(len(segs), 50)
+        for a, b in segs:                                       # two owners stand beside every piece
+            x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            self.assertGreater(len({own[c] for _, c in g.near(x, y, 6)}), 1)
+        joined = sum(len(ln) - (0 if closed else 1) for ln, closed in B.chains(segs))
+        self.assertEqual(joined, len(segs))
+        for d in (w, kid):
+            svg, info = R.render_svg(d, "fantasy", realms=r)
+            self.assertIn('class="borders"', svg)
+            self.assertIn("realm border", info["legend"])
+            self.assertTrue([x for x in info["labels"] if x["kind"] == "realm"])
+            self.assertNotIn('class="borders"', R.render_svg(d, "fantasy")[0])
+        with self.assertRaises(ValueError):                     # realms of another map
+            G.gen_world(6, 3000, self.path("w6"), raster_px=128, version="1.21.0")
+            R.render_svg(self.path("w6"), realms=r)
+
     def azgaar(self, states):
         rec = T.azgaar().split("\r\n")
         rec[14] = json.dumps([{"i": 0, "name": "Neutrals"}, {"i": 1, "name": "Upland"}, {"i": 2, "name": "Downland"},

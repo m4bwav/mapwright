@@ -12,6 +12,20 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-7 · 2026-12-22 · unittest (tests/), one process per file, and plate fits on pictures · Windows · 643 passed, 2 skipped
+- Every piece of a drawn border has two owners beside it, and joining the pieces into lines loses none.
+- Plates fitted to fantasy pictures without heights, F1 of closing boundaries within 40 and 70 units, mean over worlds:
+
+| Seen as | worlds 11 to 22 | worlds 1 to 10 |
+|---|---|---|
+| plates of other seeds (chance) | 0.19, 0.34 | 0.22, 0.37 |
+| picture, peaks left out | 0.22, 0.37 | 0.22, 0.37 |
+| picture, peaks found by shape | 0.31, 0.45 | 0.32, 0.47 |
+| middle of the land taken as high | 0.29, 0.48 | 0.21, 0.34 |
+| true heights | 0.43, 0.60 | not run |
+
+- Peaks found beat chance within 40 units on 10 of 12 and 8 of 10. The middle-of-the-land idea did not repeat, so a bare coast stays near chance and that gap is closed. In its first column that idea was tried on the true coast, in the second on the imported one.
+
 ### T-20261222-6 · 2026-12-22 · unittest (tests/), one process per file, and realms on eight maps imported again · Windows · 642 passed, 2 skipped
 - Worlds 1, 4, 5, 7, 11, 12, 23, 31 (8000 cells), six realms, share of land in the same realm under the best pairing:
 

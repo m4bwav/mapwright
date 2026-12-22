@@ -131,6 +131,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new: work on a map you already have
 
+- **Kingdoms on the drawn map** (1.21.0). `render WORLD --realms DIR` puts the borders and names of your realms on the map in any style, and on every region you zoom into.
 - **Your borders and capitals stay yours** (1.20.0). Countries in a GeoJSON file and states in an Azgaar save keep their borders, names and capitals, and `gen realms` draws them. `--capitals "First;Second"` grows new realms from the towns you name.
 - **Drawn mountains become high ground** (1.19.0). `import` finds the peaks drawn on a picture by their shape and raises the land under them, so heights, climate and plates follow the drawing without a box or a colour.
 - **Draw mountains, hills and trees on your picture** (1.10.0). `render map.png` with `--mountains`, `--hills` or `--forest` puts drawn symbols in the colours, boxes or outlines you name. Lettering and rivers stay clear, and `--layer` gives you the symbols alone. See [Draw on your map](https://github.com/m4bwav/mapwright/wiki/Draw-On-Your-Map).

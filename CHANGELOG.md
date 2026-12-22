@@ -6,6 +6,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-7 · 2026-12-22 · 1.21.0: realm borders on the main map
+- because: realms could only be seen as a flat diagram of their own; the drawn map of a world showed no borders (gap in wishlist W7).
+- files: scripts/mpw_borders.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_realms.py, references/cli-render.md, references/geologic-maps.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `render WORLD --realms DIR` draws the borders and names of a `gen realms` folder in every map style, on the world and on regions cut from it. Without the option a map keeps every byte.
+- `gen tectonic` no longer asks for marked mountains on a map whose mountains were marked or found.
+
 ### C-20261222-6 · 2026-12-22 · 1.20.0: realms follow the imported map
 - because: `gen realms` on an imported map ranked its towns by a computed score, so a village could become a capital while the map's own capital did not; and borders that came with a map were dropped (gaps left in wishlist W1 and W7).
 - files: scripts/mpw_import.py, scripts/mpw_more.py, scripts/mpw.py, tests/test_realms.py, references/importing-maps.md, references/more-map-types.md, references/cli-generate.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
