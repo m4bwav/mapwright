@@ -17,6 +17,7 @@ KINDS = ("mountains", "hills", "forest")
 WORK_PX = 1000          # working raster, long side
 STEP = 6.0              # spacing of candidate points, map px at symbol size 1
 LEAST = 30              # an area smaller than this many working pixels is a speck
+AROUND = 6              # working pixels around a foot whose usual colour fills the symbol
 COVERED = 0.05          # share of a symbol's box that may be ink or water
 HILL, PEAK = 0.4, 0.6   # grid heights that make a point a hill or a mountain
 
@@ -71,6 +72,35 @@ def _mask(src, img, w0, h0, k, tol, to_px):
     return m
 
 
+def from_world(d, w, h):
+    """Masks of the mountains, hills and forests of a world folder on a raster of its map, by the levels of the fantasy style;
+    and how high the ground stands between the lowest mountain and the top, 0 to 1."""
+    rc = G.load(d, "recipe.json")
+    if rc.get("kind") not in ("world", "region"):
+        raise ValueError("%s is not a world or region folder" % d)
+    m = G.load(d, "mesh.json")
+    x0, y0, x1, y1 = rc["extent"]
+    if abs((x1 - x0) / float(y1 - y0) - w / float(h)) > 0.02 * w / h:
+        raise ValueError("%s has another shape than the picture; it has to come from this picture, uncropped" % d)
+    ground = [not o and v < 0 for o, v in zip(m["ocean"], m["lake"])]
+    high = sorted(v for v, g in zip(m["h"], ground) if g)
+    if not high:
+        raise ValueError("%s has no land" % d)
+    t_m = max(high[int(len(high) * 0.90)], 900.0 / G.ELEV_LAND)
+    t_h = max(high[int(len(high) * 0.72)], 350.0 / G.ELEV_LAND)
+    woods = {G.BIOME_ID[b] for b in D.FOREST_BIOMES}
+    kind = [0 if not g else 1 if v >= t_m else 2 if v >= t_h else 3 if b in woods else 0
+            for g, v, b in zip(ground, m["h"], m["biome"])]
+    grid, s = G.Grid(m["x"], m["y"], m["sp"]), 4
+    rows, rise = [], []
+    for j in range(0, h, s):
+        near = [grid.near(x0 + (i + s / 2.0) * (x1 - x0) / w, y0 + (j + s / 2.0) * (y1 - y0) / h, 1)[0][1] for i in range(0, w, s)]
+        for _ in range(min(s, h - j)):
+            rows.append([kind[near[i // s]] for i in range(w)])
+            rise.append([max(0.0, m["h"][near[i // s]] - t_m) / max(1e-9, high[-1] - t_m) for i in range(w)])
+    return {k: [bytearray(1 if v == c else 0 for v in r) for r in rows] for c, k in enumerate(KINDS, 1)}, rise
+
+
 def _sheet(path, w0, h0, layer, lines):
     """The picture, or a clear ground, with SVG lines over it."""
     Hs = h0 * D.W / w0
@@ -88,16 +118,19 @@ def _sheet(path, w0, h0, layer, lines):
     return "\n".join(o + lines + ["</svg>"]) + "\n"
 
 
-def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0, over=(), avoid=(), peaks=None):
+def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cover=False, tol=40.0, over=(), avoid=(), peaks=None,
+         world=None):
     """SVG of the picture at `path` with symbols in the areas of `sources` (kind -> list). over: SVG lines laid on top, such as
-    a hex grid, on a sheet 1000 wide. avoid: colours of roads or borders that symbols keep clear of. Returns (svg, info)."""
-    if not any(sources.values()) and not over:
-        raise ValueError("say where symbols go: --mountains, --hills or --forest with a colour, a box or a GeoJSON file")
+    a hex grid, on a sheet 1000 wide. avoid: colours of roads or borders that symbols keep clear of.
+    world: folder of the same map, for areas that `sources` does not name. Returns (svg, info)."""
+    if not any(sources.values()) and not over and not world:
+        raise ValueError("say where symbols go: --mountains, --hills or --forest with a colour, a box or a GeoJSON file, or "
+                         "--symbols-from the folder `import` made of this picture")
     if not 0.3 <= size <= 5:
         raise ValueError("--symbol-size wants 0.3 to 5")
     img = R.load_image(path)
     w0, h0 = img.w, img.h
-    if not any(sources.values()):
+    if not any(sources.values()) and not world:
         return _sheet(path, w0, h0, layer, list(over)), dict(peaks=0, hills=0, trees=0, width=w0, height=h0,
                                                              layer=layer, kept_clear=0)
     k = max(1, int(math.ceil(max(w0, h0) / float(WORK_PX))))
@@ -118,6 +151,11 @@ def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cove
         for src in sources.get(kind) or ():
             m = _mask(src, img, w0, h0, k, tol, to_px)
             area[kind] = [bytearray(p | q for p, q in zip(r, s)) for r, s in zip(area[kind], m)] if kind in area else m
+    rise = None
+    if world:                                       # areas that were named beat the ones of the folder
+        found, rise = from_world(world, w, h)
+        rise = None if "mountains" in area else rise
+        area = {**found, **area}
     kind_at = [[0] * w for _ in range(h)]           # a mountain wins over a hill, a hill over a forest
     for code, kind in ((3, "forest"), (2, "hills"), (1, "mountains")):
         for y, row in enumerate(area.get(kind) or ()):
@@ -167,8 +205,12 @@ def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cove
         return True
 
     def paper(x, y):
+        """The usual colour of the ground around the foot, not that of a road or a letter it stands on."""
         px, py = under(x, y)
-        return R.hexc(img.rows[py][3 * px:3 * px + 3])
+        near = [(b, a) for b in range(max(0, py - AROUND), min(h, py + AROUND + 1)) for a in range(max(0, px - AROUND), min(w, px + AROUND + 1))]
+        near = [p for p in near if shut[p[0] + 1][p[1] + 1] - shut[p[0]][p[1] + 1] - shut[p[0] + 1][p[1]] + shut[p[0]][p[1]] == 0
+                and kind_at[p[0]][p[1]]] or [(py, px)]
+        return R.hexc([sorted(img.rows[b][3 * a + c] for b, a in near)[len(near) // 2] for c in (0, 1, 2)])
     # candidate points on a grid; a mountain rises toward the middle of its area
     deep = I.chamfer([bytearray(0 if v == 1 else 1 for v in r) for r in kind_at], w, h) if "mountains" in area else None
     step = STEP * size
@@ -184,7 +226,7 @@ def draw(path, sources, seed=1, size=1.0, ink=None, layer=False, ignore=(), cove
             v = kind_at[py][px]
             X.append(x)
             Y.append(y)
-            t = 0.7 * min(1.0, deep[py][px] / most) + 0.3 * G.u01(seed, 981, i, j) if v == 1 else 0.0
+            t = 0.7 * (rise[py][px] if rise else min(1.0, deep[py][px] / most)) + 0.3 * G.u01(seed, 981, i, j) if v == 1 else 0.0
             H.append(PEAK + 0.4 * t if v == 1 else 0.5 if v == 2 else 0.1)
             sea.append(0 if v else 1)
             bio.append(forest)

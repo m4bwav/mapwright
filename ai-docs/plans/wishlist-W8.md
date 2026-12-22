@@ -19,5 +19,5 @@ Problem: drawn mountains, hills and trees take long practice, so many maps stay 
 
 ## Limits
 
-- Areas come from the user. Nothing guesses where the forests should be.
+- Areas come from the user, or since 1.31.0 from the world folder `import` made of the picture (`--symbols-from`).
 - A map with a dark ground reads as ink everywhere; `--cover` draws over it.

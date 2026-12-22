@@ -95,7 +95,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures, or the whole map in another projection |
 | More from a map you already have | `import` | Your picture, heightmap, GeoJSON or Azgaar save as a world folder: restyle it, zoom in, add climate, roads, realms and travel times. A Watabou dungeon or city export becomes a dungeon or city folder |
-| Hills, mountains, trees or hexes on your own map | `render map.png` with `--mountains`, `--hills`, `--forest`, `--hexes 10km` | Your picture with drawn symbols in the colours or outlines you name and a numbered hex grid at its real scale, or those alone on a clear layer |
+| Hills, mountains, trees or hexes on your own map | `render map.png` with `--mountains`, `--hills`, `--forest`, `--hexes 10km` | Your picture with drawn symbols in the colours or outlines you name, or where `import` found high ground and woods, and a numbered hex grid at its real scale, or those alone on a clear layer |
 | Open map data | `find`, `fetch` | Sources with their licence and a credit line |
 | The map in another tool | `export` | Unity, Unreal, Godot, Roblox, Tiled, Universal VTT, 3D print, print PDF |
 
@@ -131,6 +131,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new: work on a map you already have
 
+- **Drawn mountains without pointing** (1.31.0). `render map.png --symbols-from mine` puts peaks, hills and trees on your picture where `import` found high ground and woods.
 - **Heights from light and shadow** (1.30.0). Does your map show its mountains by shading alone? `import --shaded-relief` works out high and low ground from it. On shaded maps of real countries it was a clear gain on seven of nine.
 - **Round mountains, both ways** (1.29.0). `render --peaks hump` draws mountains as the round humps of old maps, and `import` now raises the land under humps on a map you already have.
 - **Kingdoms from their names alone** (1.28.0). Does your map name its realms but draw no borders? List the names where they stand, and `gen realms` works out likely borders.

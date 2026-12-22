@@ -135,6 +135,27 @@ class Texture(unittest.TestCase):
         self.assertTrue(all(p[0] > 245 for p in feet(svg)["peak"]))
         self.assertLess(self.colours(size=2.0)[1]["peaks"], 0.5 * self.colours()[1]["peaks"])
 
+    def test_areas_come_from_the_world_made_of_the_picture(self):
+        import mpw_import as I
+        world = os.path.join(self.tmp, "world")
+        I.run_import([self.png], world, cells=2500, version="t", mountain_box=[AREAS["mountains"]], ignore=[LABEL], find_mountains=False)
+        high = T.from_world(world, 200, 150)[0]["mountains"]
+        svg, info = T.draw(self.png, {}, world=world)
+        self.assertGreater(info["peaks"], 10)
+        for x, y in feet(svg)["peak"]:              # foothills stand beside the range
+            self.assertTrue(any(high[min(149, max(0, int(y / 4) + j))][min(199, max(0, int(x / 4) + i))] for i in range(-9, 10, 3) for j in range(-9, 10, 3)))
+        self.assertGreater(sum(inside(p, AREAS["mountains"], 20) for p in feet(svg)["peak"]), 0.7 * info["peaks"])
+        named = T.draw(self.png, {"mountains": ["450,100,750,350"]}, world=world)[0]        # what is named wins
+        self.assertTrue(all(inside(p, AREAS["hills"], 25) for p in feet(named)["peak"] if p[1] < 300 and p[0] > 430))
+        self.assertGreater(sum(inside(p, AREAS["hills"]) for p in feet(named)["peak"]), 10)
+        with self.assertRaisesRegex(ValueError, "another shape"):
+            T.from_world(world, 200, 200)
+
+    def test_a_symbol_takes_the_colour_of_the_ground_not_of_a_letter(self):
+        svg = self.colours(cover=True)[0]
+        fills = set(re.findall(r'<path fill="(#[0-9a-f]{6})" stroke="none"', svg))
+        self.assertTrue(fills <= {"#%02x%02x%02x" % c for c in (ROCK, DOWN, LAND)}, fills)
+
     def test_refusals(self):
         for src, why in (("#ff00ff", "no area"), ("0,0,9999,5", "outside"), ("nowhere.geojson", "want a colour")):
             with self.assertRaisesRegex(ValueError, why):

@@ -8,6 +8,17 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-19 · 2026-12-22 · unittest (tests/), one process per file, and symbols placed from an imported map · Windows · 670 passed, 2 skipped
+- Eight held-out worlds drawn in the atlas style and imported. Share of the ground marked for mountains that is hill or mountain in the original (28 percent of the land is):
+
+| Seed | 2 | 3 | 8 | 9 | 13 | 16 | 20 | 21 | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| imported plainly | 0.14 | 0.21 | 0.36 | 0.17 | 0.36 | 0.39 | 0.51 | 0.29 | 0.30 |
+| imported with `--shaded-relief` | 0.93 | 0.86 | 0.74 | 0.84 | 0.89 | 0.70 | 0.70 | 0.87 | 0.82 |
+
+- So the option is only as good as the heights behind it. From a coast and rivers alone the peaks stand no better than by chance.
+- Fill of the symbols: in three gallery pictures drawn again no pixel moved by more than 60 levels.
+
 ### T-20261222-18 · 2026-12-22 · unittest (tests/), one process per file, and heights from shaded relief · Windows · 668 passed, 2 skipped
 - Pictures imported with and without `--shaded-relief`, correlation of the heights in the finished folder with the true ones. Settings were chosen on generated worlds 1, 4 and 7 and on Italy, Taiwan and Ireland; everything below took no part in that.
 - Generated worlds in the atlas style, seeds 2, 3, 8, 9, 13, 16, 20 and 21: 0.61 to 0.76, mean 0.69, against 0.02 to 0.33, mean 0.19. In three other styles, seeds 1, 4 and 11: topographic 0.77 to 0.82 against 0.32 to 0.40, Koppen 0.63 to 0.77 against 0.13 to 0.36, satellite 0.48 to 0.64 against 0.34 to 0.43.

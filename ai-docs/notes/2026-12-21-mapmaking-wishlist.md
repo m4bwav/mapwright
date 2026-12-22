@@ -40,7 +40,7 @@ Pick one before building. Option 2 is the closest to what `gen tectonic` already
 
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
-| W8 | An accessible way to give a map texture: hills, mountains and trees. These take long practice to draw by hand, so many maps stay flat colour | Shipped in 1.10.0: `render PICTURE --mountains --hills --forest` draws the fantasy style's symbols over any map picture, in areas named by colour, box or `trace` outline, or as a clear layer. `render --style fantasy` and `limned` work on an imported map since 1.6.0 | The user names the areas. Roads in colours other than ink or blue are avoided when their colour is given (`--avoid`, 1.16.0) |
+| W8 | An accessible way to give a map texture: hills, mountains and trees. These take long practice to draw by hand, so many maps stay flat colour | Shipped in 1.10.0: `render PICTURE --mountains --hills --forest` draws the fantasy style's symbols over any map picture, in areas named by colour, box or `trace` outline, or as a clear layer. `render --style fantasy` and `limned` work on an imported map since 1.6.0. 1.31.0: `--symbols-from` places the symbols by the imported map (82 percent of the marked ground is high, with shaded relief) | From a bare coast the user still names the areas. Roads in colours other than ink or blue are avoided when their colour is given (`--avoid`, 1.16.0) |
 
 ## Projections
 

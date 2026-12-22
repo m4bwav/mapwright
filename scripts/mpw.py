@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.30.0"
+VERSION = "1.31.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2529,7 +2529,7 @@ def _render_picture(a, r):
         if a.ink:
             _read().parse_hex(a.ink)
         svg, info = mpw_texture.draw(a.dir, {k: getattr(a, k) for k in TEXTURE}, seed=a.seed, size=a.symbol_size,
-                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol, avoid=a.avoid or (), peaks=a.peaks,
+                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol, avoid=a.avoid or (), peaks=a.peaks, world=a.symbols_from,
                                      over=hexed[1] if hexed else ())
         r.write_out(svg, a.out, clear=a.layer)
     except (ValueError, RuntimeError, OSError) as e:
@@ -2546,7 +2546,7 @@ def _render_picture(a, r):
         return
     if hexed:
         _say_hexes(a, hexed[0], hexed[2], hexed[4])
-        if not any(getattr(a, k) for k in TEXTURE):
+        if not any(getattr(a, k) for k in TEXTURE + ("symbols_from",)):
             print("wrote %s" % a.out)
             return
     print("wrote %s: %d peaks, %d hills, %d trees%s" % (a.out, info["peaks"], info["hills"], info["trees"],
@@ -2561,8 +2561,8 @@ def cmd_render(a):
         return _render_picture(a, r)
     if a.realms and _kind(a.dir) not in ("world", "region"):
         die("--realms goes over a world or a region, not a %s" % _kind(a.dir))
-    if any(getattr(a, k) for k in TEXTURE):
-        die("--mountains, --hills and --forest draw over a picture; a recipe folder places its own (--style fantasy)")
+    if any(getattr(a, k) for k in TEXTURE + ("symbols_from",)):
+        die("--mountains, --hills, --forest and --symbols-from draw over a picture; a recipe folder places its own (--style fantasy)")
     if a.hexes and os.path.isfile(os.path.join(a.dir, "recipe.json")):
         if _kind(a.dir) not in ("world", "region", "city"):
             die("--hexes goes over a picture, a world, a region or a city, not a %s" % _kind(a.dir))
@@ -3351,6 +3351,8 @@ def build_parser():
         s.add_argument("--" + what, action="append", metavar="AREA",
                        help="picture: where to draw %s: a colour #rrggbb, a box x0,y0,x1,y1 in pixels or a GeoJSON "
                             "file of outlines from `trace` (repeatable)" % what)
+    s.add_argument("--symbols-from", metavar="DIR", help="picture: take the mountains, hills and forests from the world folder "
+                                                         "`import` made of this picture; an area named above beats it")
     s.add_argument("--layer", action="store_true", help="picture: only the symbols, on a clear ground")
     s.add_argument("--symbol-size", type=float, default=1.0, help="picture: symbol size, 0.3 to 5 (default 1)")
     s.add_argument("--ink", help="picture: #rrggbb of the pen (default dark brown)")
