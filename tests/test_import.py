@@ -146,7 +146,7 @@ class RoundTrip(Base):
 
     def test_geojson(self):
         for s, w, out, r in self.trip("geojson", 0.85):
-            self.assertEqual(r["layers"]["heights"], "filled in")
+            self.assertEqual(r["layers"]["heights"], "estimated")
             for kind, share in (("settlement", 0.95), ("river", 0.8), ("lake", 0.7), ("land", 0.7)):
                 a, b = names(w, kind), names(out, kind)
                 if kind == "lake":           # a generated lake of a few cells is exported without an outline

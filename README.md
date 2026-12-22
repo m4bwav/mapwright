@@ -103,7 +103,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new in 1.6.0
 
-- **Import a map made elsewhere.** `import` turns a map picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save into a world folder. Boxes such as a legend or title can be skipped with `--ignore` (1.6.1). The JSON export of One Page Dungeon or Medieval Fantasy City Generator becomes a dungeon or city folder (1.7.0), so a dungeon goes on to Universal VTT, Tiled or a player copy. `--km` states the map's real width, and travel times, town spacing and climate follow it (1.8.0). It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. Then every world command runs on your map. See [Importing maps](references/importing-maps.md).
+- **Import a map made elsewhere.** `import` turns a map picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save into a world folder. Boxes such as a legend or title can be skipped with `--ignore` (1.6.1). The JSON export of One Page Dungeon or Medieval Fantasy City Generator becomes a dungeon or city folder (1.7.0), so a dungeon goes on to Universal VTT, Tiled or a player copy. `--km` states the map's real width, and travel times, town spacing and climate follow it (1.8.0). A flat drawing gets estimated heights from its coast, rivers and the mountains you point at (1.9.0). It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. Then every world command runs on your map. See [Importing maps](references/importing-maps.md).
 - **Cleaner river tracing.** `trace --mode lines` keeps a slanting line in one piece instead of breaking it at every pixel step.
 
 ```

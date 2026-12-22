@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1683,6 +1683,9 @@ def cmd_import(a):
         boxes = [tuple(float(v) for v in b.split(",")) for b in a.ignore or ()]
         if any(len(b) != 4 for b in boxes):
             raise ValueError("--ignore wants x0,y0,x1,y1 in pixels")
+        peaks = [tuple(float(v) for v in b.split(",")) for b in a.mountain_box or ()]
+        if any(len(b) != 4 for b in peaks):
+            raise ValueError("--mountain-box wants x0,y0,x1,y1 in pixels")
         import mpw_watabou
         kind, doc = mpw_watabou.read(a.inputs[0])
         if kind:
@@ -1695,7 +1698,8 @@ def cmd_import(a):
             raster_px=a.raster, version=VERSION, title=a.title, plates=a.plates, max_places=a.max_places, km=a.km,
             sea_value=a.sea_value, high_m=a.high_m, sea_colour=a.sea_colour, land_colour=a.land_colour, tol=a.tol,
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
-            polygons=a.polygons, ignore=boxes)
+            polygons=a.polygons, ignore=boxes,
+            mountain_colour=a.mountain_colour, mountain_box=peaks)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -1706,7 +1710,7 @@ def cmd_import(a):
              r["seconds"]))
     print("scale:     %s km across%s" % (format(r["km"], ",.0f"), "" if r["layers"]["scale"] != "filled in" else
                                           " (assumed; --km states the real width)"))
-    for how in ("imported", "stated", "computed", "filled in", "none"):
+    for how in ("imported", "stated", "computed", "estimated", "filled in", "none"):
         ks = [k for k, v in r["layers"].items() if v == how]
         if ks:
             print("%-10s %s" % (how + ":", ", ".join(ks)))
@@ -1716,8 +1720,10 @@ def cmd_import(a):
               % (f["cells"], f["bridged"], f["extended"], f["lowered"], f["deepest_cut_m"]))
     if r["places_left_out"]:
         print("%d settlements left out (over --max-places, or no dry cell near them)" % r["places_left_out"])
-    if r["layers"]["heights"] == "filled in":
-        print("note: heights are a placeholder (higher away from the coast), so relief and climate are too")
+    if r["layers"]["heights"] == "estimated":
+        print("note: heights are an estimate from the coast%s, not a reading of the map; relief and climate "
+              "follow it" % (", the rivers and the mountain marks" if "mountains" in r["layers"] else
+                             " and rivers alone (mark the mountains with --mountain-colour, --mountain-box or GeoJSON)"))
     for n in r["notes"]:
         print("note: " + n)
 
@@ -2583,6 +2589,9 @@ def build_parser():
     s.add_argument("--tol", type=float, default=40.0, help="RGB distance for the two colours")
     s.add_argument("--river-px", type=float, default=3.0, help="picture: water up to twice this wide is a river")
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
+    s.add_argument("--mountain-colour", help="picture: #rrggbb the mountains are drawn in, to estimate heights")
+    s.add_argument("--mountain-box", action="append", metavar="X0,Y0,X1,Y1",
+                   help="picture: pixel box that holds mountains (repeatable)")
     s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1",
                    help="picture: a box in pixels to skip, such as a legend or title (repeat for more)")
     s.add_argument("--pps", type=int, help="Watabou dungeon: pixels per square of map.png (default 70)")

@@ -27,7 +27,13 @@ STEP = 2e-5             # least drop per cell along a drawn river, height units 
 LAKE_DEPTH = 0.01       # depth given to a drawn lake, height units (30 m)
 GAP = 3                 # a drawn river may be bridged over this many cells to the next water
 MAX_PLACES = 150
-IMPORT_VERSION = "import-1"
+IMPORT_VERSION = "import-2"     # import-1 had a placeholder where import-2 estimates heights
+STEEP = (300.0, 200.0, 1500.0)  # metres per km at 1 km2 drained: no marks on the map; off the marks; on them
+SPARSE = 0.08           # marks on less of the land than this (a few labels) say nothing about the rest
+CONCAVE = 0.45          # how fast a river flattens as the land it drains grows
+TOP_M = 6000.0          # estimated heights level off below this
+MARK_LINE, MARK_POINT, MARK_INK = 20.0, 30.0, 6.0      # reach of a mountain mark, map units
+MOUNTAIN_WORDS = {"mountain", "mountains", "mountain_range", "range", "ridge", "peak", "volcano", "massif", "range/mtn"}
 KM_DEG = 111.2          # km per degree of latitude
 DISTANCE_UNITS = {"km": 1.0, "m": 0.001, "mi": 1.609344, "lg": 4.828032, "vr": 1.0668, "nmi": 1.852, "nlg": 5.556}
 
@@ -41,6 +47,7 @@ class Layers:
         self.water = None              # rows, 1 = water
         self.lake = None               # rows, 1 = lake (split off water later when None)
         self.z = None                  # rows, metres
+        self.mount = None              # rows, 1 = marked as mountains
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
         self.names = []                # (kind, x, y, name) of rivers, lakes, seas, land, ranges
@@ -139,6 +146,11 @@ def fill_rings(rings, w, h, sx, sy, mask=None):
             for x in range(max(0, int(math.ceil(a - 0.5))), min(w, int(math.ceil(b - 0.5)))):
                 mask[y][x] = 1
     return mask
+
+
+def spread(mask, w, h, px):
+    """The mask grown by px pixels."""
+    return [bytearray(1 if v <= px else 0 for v in r) for r in chamfer(mask, w, h)]
 
 
 # ------------------------------------------------------------------ georeference
@@ -255,6 +267,19 @@ def read_picture(path, opts):
             for x in range(int(x0 // k), min(w, int(math.ceil(x1 / float(k))))):
                 ink[y][x] = 1
     _vote_ink(water, ink, w, h)
+    marks = [bytearray(w) for _ in range(h)]
+    if opts.get("mountain_colour"):
+        marks = spread(R.make_mask(img, colour=R.parse_hex(opts["mountain_colour"]), tol=tol), w, h, MARK_INK * w / L.w)
+        if not any(map(any, marks)):
+            raise ValueError("%s: --mountain-colour matches no pixel" % os.path.basename(path))
+    for x0, y0, x1, y1 in opts.get("mountain_box") or ():
+        if not (0 <= x0 < x1 <= w0 and 0 <= y0 < y1 <= h0):
+            raise ValueError("--mountain-box %g,%g,%g,%g lies outside the %d x %d picture" % (x0, y0, x1, y1, w0, h0))
+        for y in range(int(y0 // k), min(h, int(math.ceil(y1 / float(k))))):
+            for x in range(int(x0 // k), min(w, int(math.ceil(x1 / float(k))))):
+                marks[y][x] = 1
+    if any(map(any, marks)):
+        L.mount = marks
     # thin water on land is a river
     r = float(opts.get("river_px", 3))
     land = [bytearray(1 - v for v in row) for row in water]
@@ -341,10 +366,16 @@ def read_geojson(path, opts, base=None):
     if feats is None:
         raise ValueError("%s: not a GeoJSON Feature or FeatureCollection" % os.path.basename(path))
     land, lakes, coast, rivers, places, names = [], [], [], [], [], []
+    peaks = dict(Polygon=[], LineString=[], Point=[])
     for f in feats:
         g, pr = f.get("geometry") or {}, f.get("properties") or {}
         words = _words(pr)
         name = str(pr["name"]) if pr.get("name") else None
+        if words & MOUNTAIN_WORDS:
+            for what in peaks:
+                peaks[what] += _parts(g, what)
+            if not _parts(g, "Point"):
+                continue
         for poly in _parts(g, "Polygon"):
             if name and words & LAKE_WORDS:
                 names += [("lake", p, name) for p in poly[0]] + [("lake", _middle(poly[0]), name)]
@@ -432,6 +463,23 @@ def read_geojson(path, opts, base=None):
                         L.lake[y][x] = 1
                         if L.water is not None:
                             L.water[y][x] = 1
+    if any(peaks.values()):
+        L.mount = [bytearray(L.pw) for _ in range(L.ph)]
+        for poly in peaks["Polygon"]:
+            part = fill_rings([ring(r) for r in poly], L.pw, L.ph, sx, sy)
+            L.mount = [bytearray(a | b for a, b in zip(p, q)) for p, q in zip(L.mount, part)]
+        for lines, reach in ((peaks["LineString"], MARK_LINE), ([[p, p] for p in peaks["Point"]], MARK_POINT)):
+            dots = [bytearray(L.pw) for _ in range(L.ph)]
+            for ln in map(ring, lines):
+                for (ax, ay), (bx, by) in zip(ln, ln[1:]):
+                    n = int(math.hypot((bx - ax) * sx, (by - ay) * sy)) + 1
+                    for i in range(n + 1):
+                        x, y = int((ax + (bx - ax) * i / n) * sx), int((ay + (by - ay) * i / n) * sy)
+                        if 0 <= x < L.pw and 0 <= y < L.ph:
+                            dots[y][x] = 1
+            if any(map(any, dots)):
+                L.mount = [bytearray(a | b for a, b in zip(p, q))
+                           for p, q in zip(L.mount, spread(dots, L.pw, L.ph, reach * sx))]
     if rivers:
         L.rivers = [ring(r) for r in rivers]
     L.names = [(k,) + tuple(tf(p[0], p[1])) + (n,) for k, p, n in names]
@@ -668,6 +716,9 @@ def sample(L, M):
         out["lake"].append(1 if L.lake[py][px] else 0)
         if L.z is not None:
             out["z"].append(round(bilinear(L.z, pw, ph, fx, fy), 1))
+    if L.mount is not None and L.z is None:
+        out["mount"] = [c for c, (x, y) in enumerate(zip(M["X"], M["Y"])) if out["sd"][c] > 0
+                        and L.mount[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))]]
     # a lake smaller than a cell keeps the nearest land cell, so it is not lost
     grid = None
     for comp in blobs(L.lake, pw, ph, diagonal=False):
@@ -686,8 +737,8 @@ def sample(L, M):
 
 
 def base_heights(seed, M, data):
-    """Height units per cell. With metres, those; without, a stated placeholder: land rises with distance from
-    the coast plus noise. The coast always follows the drawn one."""
+    """Height units per cell. With metres, those; without, a first guess: land rises with distance from the
+    coast plus noise. `estimate_heights` replaces the land part. The coast always follows the drawn one."""
     H = []
     for c, d in enumerate(data["sd"]):
         x, y = M["X"][c], M["Y"][c]
@@ -705,6 +756,66 @@ def base_heights(seed, M, data):
             h = min(h, -1e-4)
         H.append(h)
     return H
+
+
+def estimate_heights(seed, M, H0, data):
+    """Land heights guessed from the coast, the drawn rivers and the mountain marks (H0 gives sea and first guess).
+
+    Every land cell drains to a drawn river or the coast by the shortest way; the ground then climbs upstream at
+    a slope k * area ** -CONCAVE, the usual river profile, with a larger k inside a mountain mark."""
+    X, Y, nb = M["X"], M["Y"], M["nb"]
+    n, km = len(X), data.get("kmu") or 1.0
+    ocean = [h < 0 for h in H0]
+    down, _, outlets, _ = fit_water(M, H0[:], data["rivers"], data["lake"])
+    dist = lambda a, b: math.hypot(X[a] - X[b], Y[a] - Y[b])    # noqa: E731
+    pq = [(0.0, c, t) for c, t in down.items()]
+    for c in range(n):
+        wet = [q for q in nb[c] if ocean[q]] if not ocean[c] and c not in down else ()
+        if wet:
+            q = min(wet, key=lambda q: (dist(q, c), q))
+            pq.append((dist(q, c), c, q))
+    heapq.heapify(pq)
+    rcv, order = [-1] * n, []
+    done = [False] * n
+    while len(order) < n:
+        if not pq:                      # land with no coast and no river in reach: it drains off the map edge
+            left = [c for c in range(n) if not done[c] and not ocean[c]]
+            if not left:
+                break
+            edge = [c for c in left if M["border"][c]]
+            pq = [(0.0, c, -1) for c in edge or left[:1]]
+        d, c, t = heapq.heappop(pq)
+        if done[c]:
+            continue
+        done[c] = True
+        rcv[c] = t
+        order.append(c)
+        for q in nb[c]:
+            if not ocean[q] and not done[q] and q not in down:   # uneven steps keep the side valleys from being straight
+                heapq.heappush(pq, (d + dist(c, q) * (0.6 + 0.8 * G.u01(seed, 77, q)), q, c))
+    # downstream first (a river cell can be popped before the cell it runs to)
+    kids = [[] for _ in range(n)]
+    todo = []
+    for c in order:
+        (todo if rcv[c] < 0 or ocean[rcv[c]] else kids[rcv[c]]).append(c)
+    for c in todo:
+        todo += kids[c]
+    area = [(M["sp"] * km) ** 2] * n
+    for c in reversed(todo):
+        if rcv[c] >= 0 and not ocean[rcv[c]]:
+            area[rcv[c]] += area[c]
+    marks = set(data.get("mount") or ())
+    off = STEEP[0] if len(marks) < SPARSE * len(todo) else STEEP[1]
+    z, out = [0.0] * n, H0[:]
+    for c in todo:
+        t = rcv[c]
+        k = STEEP[2] if c in marks else off
+        if not data["lake"][c]:
+            z[c] = k * area[c] ** -CONCAVE * (dist(c, t) if t >= 0 else M["sp"]) * km
+        if t >= 0:
+            z[c] += z[t]
+        out[c] = max(1e-4, TOP_M * (1.0 - math.exp(-z[c] / TOP_M)) / G.ELEV_LAND)
+    return out
 
 
 # ------------------------------------------------------------------ rivers and lakes on the mesh
@@ -734,8 +845,9 @@ def _line_cells(line, grid, X, Y, nb, sp):
     return out
 
 
-def fit_water(M, H, lines, lake_flag):
-    """Fit drawn rivers and lakes to the heights. Changes H in place.
+def fit_water(M, H, lines, lake_flag, hold=True):
+    """Fit drawn rivers and lakes to the heights. Changes H in place. hold: a lake floor lies under every rim cell,
+    also under a second river along the shore (import-1 folders were built without).
 
     Returns (down: river cell -> next cell, river cells, outlets, report)."""
     X, Y, nb, sp, border = M["X"], M["Y"], M["nb"], M["sp"], M["border"]
@@ -883,6 +995,23 @@ def fit_water(M, H, lines, lake_flag):
                     comp.append(q)
         rim = sorted({q for a in comp for q in nb[a] if not lake[q]})
         top = 1e-4                       # stays when the rim is all sea at this cell size
+        shut = []
+        wet = [q for q in rim if ocean[q]] if hold else []
+        if wet and len(wet) <= max(2, 0.1 * len(rim)):
+            # the strip of land between this lake and the sea is thinner than a cell: make it land again
+            cells = set(comp)
+            for q in wet:
+                feeds = [a for a, t in down.items() if t == q]
+                sea = [t for t in nb[q] if ocean[t] and t not in wet]
+                if any(a not in cells for a in feeds) or feeds and not sea:
+                    continue             # another river ends here
+                ocean[q] = False
+                if feeds:                # the river out of the lake crosses the strip
+                    H[q] = G.LAKE_MIN * 1.5
+                    down[q] = min(sea, key=lambda t: (H[t], t))
+                    river.add(q)
+                else:
+                    shut.append(q)
         outs = [down[a] for a in comp if a in down and down[a] in rim]
         inside = set(comp)
         flow_in = {q for q in rim if down.get(q) in inside}
@@ -896,6 +1025,10 @@ def fit_water(M, H, lines, lake_flag):
         elif dry:
             free = [q for q in dry if q not in flow_in] or dry
             top = min(H[q] for q in free)
+        if hold and dry:
+            top = min([top] + [H[q] for q in dry if q not in flow_in or q in outs])
+            for q in shut:
+                H[q] = max(top, G.LAKE_MIN * 2) + 4 * STEP
         for a in comp:
             H[a] = max(1e-7, top - LAKE_DEPTH) if top > LAKE_DEPTH else 1e-7
         if top <= LAKE_DEPTH:            # low ground: lift the rim so the hollow is deep enough to be a lake
@@ -965,8 +1098,10 @@ def build(data, out, version, language=None):
     if len(data["sd"]) != n:
         raise ValueError("import.json holds %d cells, the mesh has %d" % (len(data["sd"]), n))
     H = base_heights(seed, M, data)
+    if data["z"] is None and data["version"] != "import-1":
+        H = estimate_heights(seed, M, H, data)
     drawn_lakes = data["layers"]["lakes"] == "imported"
-    down, river, outl, rep = fit_water(M, H, data["rivers"], data["lake"])
+    down, river, outl, rep = fit_water(M, H, data["rivers"], data["lake"], data["version"] != "import-1")
     ocean = [v < 0 for v in H]
     outl = edge_outlets(M, H, ocean, outl)
     if drawn_lakes or data["z"] is None:     # the only hollows wanted are the drawn lakes
@@ -988,7 +1123,7 @@ def build(data, out, version, language=None):
     climate = dict(G.CLIMATE_DEFAULT)
     temp, prec, biome = G.climate(seed, M, H, hyd, top, low, climate, extra=ex)
     lang = language or mpw_names.make_language(seed)
-    recipe = dict(kind="world", seed=seed, generator=IMPORT_VERSION, tool="mapwright", tool_version=version,
+    recipe = dict(kind="world", seed=seed, generator=data["version"], tool="mapwright", tool_version=version,
                   title=data["title"],
                   params=dict(cells=p["cells"], cells_actual=n, spacing_km=M["sp"], plates=p["plates"],
                               erosion_steps=0, lat_top=top, lat_bottom=low, river_threshold=thr,
@@ -1050,14 +1185,14 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         notes += L.notes
         if base is None:
             base = L
-            where = {k: k for k in ("water", "z", "rivers", "places") if getattr(L, k) is not None}
+            where = {k: k for k in ("water", "z", "mount", "rivers", "places") if getattr(L, k) is not None}
             continue
         if abs(L.w / L.h - base.w / base.h) > 0.02 * base.w / base.h:
             raise ValueError("%s has another shape than %s; crop both to the same frame"
                              % (os.path.basename(path), os.path.basename(paths[0])))
-        for k in ("water", "z", "rivers", "places"):
+        for k in ("water", "z", "mount", "rivers", "places"):
             if getattr(base, k) is None and getattr(L, k) is not None:
-                if k in ("water", "z") and (L.pw, L.ph) != (base.pw, base.ph):
+                if k in ("water", "z", "mount") and (L.pw, L.ph) != (base.pw, base.ph):
                     rows = getattr(L, k)
                     setattr(base, k, [[rows[min(L.ph - 1, (2 * y + 1) * L.ph // (2 * base.ph))]
                                        [min(L.pw - 1, (2 * x + 1) * L.pw // (2 * base.pw))]
@@ -1096,7 +1231,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
     if not (-90 <= lat_bottom <= 90 and -90 <= lat_top <= 90) or lat_top == lat_bottom:
         raise ValueError("latitudes run from 90 to -90 and must differ")
     lakes = any(s["lake"])
-    layers = dict(coast="imported", heights="imported" if s["z"] is not None else "filled in",
+    layers = dict(coast="imported", heights="imported" if s["z"] is not None else "estimated",
                   lakes="imported" if lakes else "computed" if s["z"] is not None else "none",
                   rivers="imported" if base.rivers else "computed",
                   names="imported" if base.names else "computed",
@@ -1112,6 +1247,9 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                 rivers=[rnd(ln) for ln in base.rivers or []], names=_name_cells(M, base),
                 places=[dict(x=round(p["x"], 2), y=round(p["y"], 2), name=p["name"], size=p["size"])
                         for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
+    if s.get("mount"):
+        data["mount"] = s["mount"]
+        layers["mountains"] = "imported"
     if kmu:
         data["kmu"] = round(kmu, 9)
     r = build(data, out, version)

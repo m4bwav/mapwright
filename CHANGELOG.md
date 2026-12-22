@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-5 · 2026-12-21 · 1.9.0: heights from a flat drawing, estimated
+- because: a map imported without heights got flat, low land, so its climate came out 5 to 8 degrees too warm, and some drawn lakes were lost (wishlist W6).
+- files: scripts/mpw_import.py, scripts/mpw.py, tests/test_import_heights.py, tests/test_import.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`import` now estimates heights when the input holds none: every land cell drains to a drawn river or the coast and the ground climbs upstream along a river profile. `--mountain-colour`, `--mountain-box` and GeoJSON features tagged as mountains, ranges, ridges or peaks make the ground steeper there. The report and the recipe say "estimated". A drawn lake with a second river along its shore, or one cell from the sea, is now kept; on a very coarse mesh a tiny one can still go missing. Folders imported by an earlier release still check and keep their old heights. Measured agreement is in TESTS.md T-20261221-5.
+
 ### C-20261221-4 · 2026-12-21 · 1.8.0: climate, currents and towns on an imported map, at its real size
 - because: an imported map was always taken to be 1000 km across, so travel times, town spacing and rain shadows were wrong for any other size, and nothing showed whether the analysis of an import could be trusted (wishlist W3, W4, W7).
 - files: scripts/mpw_import.py, scripts/mpw_gen.py, scripts/mpw_human.py, scripts/mpw_path.py, scripts/mpw_render.py, scripts/mpw_export.py, scripts/mpw_more.py, scripts/mpw.py, tests/test_import_analysis.py, tests/test_import.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
