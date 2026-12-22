@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-10 · 2026-12-21 · 1.14.0: plates fitted to the land of an imported map
+- because: an imported map has no plates of its own, and the ones drawn for it came from the seed and ignored its mountains and coasts (wishlist W5).
+- files: scripts/mpw_plates.py, scripts/mpw_geology.py, scripts/mpw.py, tests/test_plates.py, references/geologic-maps.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`gen tectonic --parent IMPORTED` finds plates, motions and boundary kinds that explain the land as drawn, with `--plates N` to set how many. This is the default on an imported map; `--no-fit` draws the seed's plates as before, and `--fit` works on a generated world. Folders made by an earlier release have no `fit` key and still check. A generated world without `--fit` gives the same bytes as before.
+
 ### C-20261221-9 · 2026-12-21 · 1.13.0: a whole map in another projection
 - because: only single points could be moved between projections, and a converter that blurs a map picture leaves it good for tracing only (wishlist W9).
 - files: scripts/mpw_project.py, scripts/mpw.py, tests/test_project_files.py, references/cli-read-write.md, references/projections.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

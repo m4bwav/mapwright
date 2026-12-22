@@ -586,12 +586,53 @@ def _geology_bars(d):
 
 # ---------------------------------------------------------------- 2. plate tectonic map of a world
 
-def gen_tectonic(seed, out, parent, version="0"):
+def _coast(parent):
+    """Coast lines in map units, from the world's features. Lines that run off the map are open."""
+    return [[(p[0] / 1000.0, 1000.0 - p[1] / 1000.0) for p in f["geometry"]["coordinates"]]
+            for f in _load(parent, "features.geojson")["features"] if f["properties"].get("kind") == "coast"]
+
+
+def _fitted(seed, out, parent, prc, plates, version, t0):
+    """Plates fitted to the land as drawn (mpw_plates), instead of drawn from the world's seed."""
+    import mpw_plates
+    if plates is not None and not 2 <= plates <= mpw_plates.MOST:
+        raise ValueError("--plates wants 2 to %d" % mpw_plates.MOST)
+    m = _load(parent, "mesh.json")
+    f = mpw_plates.fit(m, seed, plates)
+    why = mpw_plates.explained(m, f)
+    imp = prc.get("import") or {}
+    layers = imp.get("layers") or {}
+    heights = "marked" if layers.get("mountains") == "imported" else layers.get("heights", "computed")
+    data = dict(parent=os.path.relpath(parent, out).replace(os.sep, "/"), plate=f["plate"],
+                plates=[dict(id=k, name=mpw_plates.letter(k), continental=f["continental"][k],
+                             velocity=[round(v, 6) for v in f["velocity"][k]], cells=f["plate"].count(k))
+                        for k in range(len(f["continental"]))],
+                boundaries=[dict(b, edges=len(b["edges"])) for b in f["bounds"]], volcanoes=f["volcanoes"],
+                fit=dict(version=mpw_plates.VERSION, explained=why, heights=heights))
+    params = dict(parent=data["parent"], fit=True)
+    if plates is not None:
+        params["plates"] = plates
+    rc = dict(kind="tectonic", seed=seed, params=params, tool="mapwright", tool_version=version,
+              generator="mpw_plates." + mpw_plates.VERSION)
+    w, h, body = mpw_plates.draw(m, f, _coast(parent), prc.get("title") or "this map")
+    _write(out, {"recipe.json": _js(rc), "tectonic.json": _js(data), "map.svg": _svg(w, h, body, "plate tectonic map")})
+    count = lambda t: sum(b["type"] == t for b in f["bounds"])      # noqa: E731
+    return _done(dict(out=out, plates=len(data["plates"]), boundaries=len(f["bounds"]), volcanoes=len(f["volcanoes"]), fitted=True,
+                      closing=count("convergent"), parting=count("divergent"), sliding=count("transform"), explained=why,
+                      heights=heights), t0)
+
+
+def gen_tectonic(seed, out, parent, version="0", fit=None, plates=None):
+    """fit: True fits plates to the land, False draws the plates the world grew from, None fits only on an imported map."""
     t0 = time.time()
     import mpw_gen
     prc = _load(parent, "recipe.json")
     if prc.get("kind") != "world":
         raise ValueError("tectonic needs a world folder (gen world), not a %s" % prc.get("kind"))
+    if fit or fit is None and prc.get("import"):
+        return _fitted(seed, out, parent, prc, plates, version, t0)
+    if plates is not None:
+        raise ValueError("--plates goes with --fit; without it the world's own plates are drawn")
     m = _load(parent, "mesh.json")
     nx, ny = m["nx"], m["ny"]
     _, _, plate, kind, pinfo = mpw_gen.plate_uplift(prc["seed"], m["x"], m["y"], prc["params"]["plates"])
@@ -721,10 +762,20 @@ def _tectonic_bars(d, folder):
     rows.append(("plate cell counts add up", sum(p["cells"] for p in d["plates"]) == len(d["plate"]),
                  "%d plates" % len(d["plates"])))
     ok = all(b["type"] in TECT for b in d["boundaries"]) and len(d["boundaries"]) >= 1
-    sub_ok = all(b["subducting"] is None or (b["type"] == "convergent" and b["subducting"] in b["plates"]
-                 and (not d["plates"][b["subducting"]]["continental"]
-                      or all(d["plates"][p]["continental"] for p in b["plates"])))
-                 for b in d["boundaries"])
+    if "fit" in d:
+        # one plate can carry both land and sea floor, so the crust beside the boundary decides
+        sub_ok = all(b["subducting"] is None or b["type"] == "convergent" and b["subducting"] in b["plates"]
+                     and b["setting"].split("-")[b["plates"].index(b["subducting"])] == "ocean" for b in d["boundaries"])
+        why = d["fit"]["explained"]
+        rows.append(("fit: ranges lie nearer to closing boundaries than land in general", why["mountains"] is None or
+                     why["mountains"] >= why["land"], "no high ground on this map" if why["mountains"] is None else
+                     "%.0f percent of the high ground within 100 units, %.0f percent of all land" % (
+                         100 * why["mountains"], 100 * why["land"])))
+    else:
+        sub_ok = all(b["subducting"] is None or (b["type"] == "convergent" and b["subducting"] in b["plates"]
+                     and (not d["plates"][b["subducting"]]["continental"]
+                          or all(d["plates"][p]["continental"] for p in b["plates"])))
+                     for b in d["boundaries"])
     rows.append(("each boundary typed; only oceanic plates subduct under continents", ok and sub_ok,
                  "%d boundaries" % len(d["boundaries"])))
     rows.append(("volcanoes sit on the overriding plate of a subduction boundary",
@@ -744,6 +795,7 @@ def regenerate(d, out):
     p = dict(rc["params"])
     if rc["kind"] == "tectonic":
         p["parent"] = os.path.normpath(os.path.join(d, p["parent"]))
+        p.setdefault("fit", False)              # folders from before the fit keep the plates of the seed
     return GEN[rc["kind"]](rc["seed"], out, version=rc["tool_version"], **p)
 
 

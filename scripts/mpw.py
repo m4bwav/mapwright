@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.13.0"
+VERSION = "1.14.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1697,7 +1697,10 @@ def _more_parsers(gs):
     x.add_argument("--no-pluton", action="store_true")
     x = p("tectonic", "plate tectonic map of a world: plates, convergent, divergent and transform boundaries, "
           "subduction teeth, arc volcanoes, plate motion")
-    x.add_argument("--parent", required=True, help="world recipe folder")
+    x.add_argument("--parent", required=True, help="world recipe folder, generated or imported")
+    x.add_argument("--fit", action=argparse.BooleanOptionalAction, default=None, help="fit plates to the land as drawn "
+                   "(the default on an imported map); --no-fit draws plates from the world's seed")
+    x.add_argument("--plates", type=int, help="with --fit: how many plates, 2 to 14 (default: as many as the land gives signs of)")
 
 
 def cmd_gen_more(a):
@@ -1720,13 +1723,26 @@ def cmd_gen_more(a):
 def cmd_gen_geo(a):
     import mpw_geology
     kw = dict(w=a.w, h=a.h, cell=a.cell, units=a.units, fold=not a.no_fold, fault=not a.no_fault,
-              pluton=not a.no_pluton, vex=a.vex) if a.what == "geology" else dict(parent=a.parent)
+              pluton=not a.no_pluton, vex=a.vex) if a.what == "geology" else dict(parent=a.parent, fit=a.fit, plates=a.plates)
     try:
         r = mpw_geology.GEN[a.what](a.seed, a.out, version=VERSION, **kw)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:
         print(json.dumps(r, indent=1))
+    elif r.get("fitted"):
+        why = r["explained"]
+        print("wrote %s: %d plates fitted to the land, %d closing, %d parting and %d sliding boundaries, %d volcanoes in %.2f s" % (
+            r["out"], r["plates"], r["closing"], r["parting"], r["sliding"], r["volcanoes"], r["times"]["total"]))
+        if why["mountains"] is None:
+            print("note: no high ground on this map, so only the coasts and the open sea shaped the plates")
+        else:
+            print("%.0f percent of the high ground lies near a closing boundary, against %.0f percent of all land" % (
+                100 * why["mountains"], 100 * why["land"]))
+        print("this is one plausible answer among many; another --seed or --plates N gives another")
+        if r["heights"] == "estimated":
+            print("note: the heights of this map are an estimate, so its ranges are too. Mark the mountains at import "
+                  "(--mountain-colour, --mountain-box) for a fit that means more")
     else:
         print("wrote %s: %s %s in %.2f s" % (r["out"], a.what, ", ".join(
             "%s %s" % (k, v) for k, v in r.items() if k not in ("out", "times")), r["times"]["total"]))
