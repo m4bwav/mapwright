@@ -1084,8 +1084,8 @@ def place_cells(M, places, ok, limit):
 
 
 # ------------------------------------------------------------------ build
-def build(data, out, version, language=None):
-    """Write the recipe folder from an import.json dict. Same dict, same bytes."""
+def build(data, out, version, language=None, keep=None):
+    """Write the recipe folder from an import.json dict. Same dict, same bytes. keep: as in gen_world."""
     import mpw_names
     G._LAT.clear()
     seed, p = data["seed"], data["params"]
@@ -1144,6 +1144,9 @@ def build(data, out, version, language=None):
         ok = [not ocean[c] and hyd["lake"][c] < 0 for c in range(n)]
         fixed, left = place_cells(M, data["places"], ok, p["max_places"])
         recipe["import"]["places_left_out"] = left
+    if keep is not None:
+        keep.update(M=M, H=H, hyd=hyd, thr=thr, forced=down, outlets=outl, open_edge=True, drawn=bool(data["rivers"]),
+                    window=(0.0, 0.0, w, h))
     info = G.write_folder(out, recipe, M, H, hyd, temp, prec, biome, (0.0, 0.0, w, h), p["raster_px"],
                           trange=ex.get("trange"), places=fixed,
                           given=[dict(kind=k, cell=c, name=v) for k, c, v in data["names"]])
@@ -1154,10 +1157,10 @@ def build(data, out, version, language=None):
                 places_left_out=recipe["import"].get("places_left_out", 0), **info)
 
 
-def rebuild(d, tmp, language=None):
+def rebuild(d, tmp, language=None, keep=None):
     """The folder again from its own import.json (for check and for renaming)."""
     rc = G.load(d, "recipe.json")
-    return build(G.load(d, "import.json"), tmp, rc["tool_version"], language or rc.get("language"))
+    return build(G.load(d, "import.json"), tmp, rc["tool_version"], language or rc.get("language"), keep)
 
 
 def _band(top, bottom, span):

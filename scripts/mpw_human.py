@@ -284,10 +284,11 @@ def rank_of(i, count):
 
 
 # ------------------------------------------------------------------ world and child
-def human_world(m, thr, places=None, given=None, most=None):
+def human_world(m, thr, places=None, given=None, most=None, near=()):
     """places: imported settlements in order of size, dicts with cell and name; none picks sites by score.
     given: imported names of other features, dicts with kind, cell and name. most: the largest number of picked
-    sites, for a map whose real size would hold thousands."""
+    sites, for a map whose real size would hold thousands. near: cells of new land; when the land has room for more
+    towns than there are places, new ones go there."""
     n = len(m["x"])
     nb = neighbours(m)
     ok = passable(m)
@@ -303,9 +304,13 @@ def human_world(m, thr, places=None, given=None, most=None):
         spacing = max(spacing, 0.7 * math.sqrt(land_km2 / most) / kmu)
         count = most
     cells = [p["cell"] for p in places] if places else pick_sites(m, sc, spacing, count)
+    if places and near and count > len(cells):
+        only = set(near)
+        cells += pick_sites(m, [v if c in only else None for c, v in enumerate(sc)], spacing, count - len(cells),
+                            taken=[(m["x"][c], m["y"][c]) for c in cells])
     sets = [dict(id=i, cell=c, rank=rank_of(i, len(cells)), score=round(sc[c] or 0.0, 3)) for i, c in enumerate(cells)]
     for s, p in zip(sets, places or ()):
-        s["name"] = p["name"]
+        s.update({k: p[k] for k in ("name", "rank", "gloss", "generic") if p.get(k)})
     router = Router(m, nb, thr)
     roads = []
     by_land = {}
@@ -582,7 +587,10 @@ def name_features(m, hum, lang, parent=None):
             spent.add(s["name"].lower())
             nm = s["name"]
             pe = pset.get(s.get("parent_id"), {})
-            gen, gloss = pe.get("generic"), pe.get("gloss", mpw_names.GLOSS["settlement"])
+            gen = s.pop("generic", None) or pe.get("generic")
+            gloss = s.pop("gloss", None) or pe.get("gloss", mpw_names.GLOSS["settlement"])
+            if gen and "parent_id" not in s and gen != site_of(m, nb, s["cell"]):    # an edit moved the river or the coast
+                gen, gloss = None, gloss + ", as the land was before"
         else:
             nm, gen, gloss = mpw_names.site_name(namer, qkey(X[s["cell"]], Y[s["cell"]]), site_of(m, nb, s["cell"]))
         s["name"] = nm

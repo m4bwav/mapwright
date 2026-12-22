@@ -991,7 +991,8 @@ def harbour_ports(mesh, nb, sea, sets):
     return set(i for _, i in cand[:port_cap(len(sets))])
 
 def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=(), parent_ctx=None, trange=None,
-                 places=None, given=None):
+                 places=None, given=None, near=()):
+    """near: cells of new land where an edit may bring new towns."""
     import mpw_human
     os.makedirs(out, exist_ok=True)
     X, Y, tris = M["X"], M["Y"], M["tris"]
@@ -1014,7 +1015,7 @@ def write_folder(out, recipe, M, H, hyd, temp, prec, biome, window, R, deltas=()
     if parent_ctx:
         hum = mpw_human.human_child(mesh, thr, parent_ctx, window)
     else:
-        hum = mpw_human.human_world(mesh, thr, places, given, recipe["params"].get("max_places"))
+        hum = mpw_human.human_world(mesh, thr, places, given, recipe["params"].get("max_places"), near)
     # ports only on open coast (row 21): a settlement touching a lake or enclosed sea is never a port
     popen = None
     if parent_ctx and parent_ctx.get("open_sea"):
@@ -1131,8 +1132,8 @@ def write_svg(path, recipe, X, Y, H, tris, hyd, rl, rings, window, rgb, human=()
 # ------------------------------------------------------------------ commands
 def gen_world(seed, cells, out, plates=12, erosion=15, lat_top=60.0, lat_bottom=0.0, raster_px=512,
               version="0.2.0", style=None, pattern=None, language=None, climate_opts="default", sea_shift=0.0,
-              hook=None):
-    """sea_shift: raise (+) or lower (-) the sea in height units before erosion. climate_opts: "default" (model 2, CLIMATE_DEFAULT), a dict of overrides, or None (model 1)."""
+              hook=None, keep=None):
+    """keep, a dict, receives what a later edit needs (mpw_edit). sea_shift: raise (+) or lower (-) the sea in height units before erosion. climate_opts: "default" (model 2, CLIMATE_DEFAULT), a dict of overrides, or None (model 1)."""
     import mpw_names
     if climate_opts == "default":
         climate_opts = dict(CLIMATE_DEFAULT)
@@ -1180,6 +1181,9 @@ def gen_world(seed, cells, out, plates=12, erosion=15, lat_top=60.0, lat_bottom=
     if hook or sea_shift:
         recipe["params"]["hook"] = hook
         recipe["params"]["sea_shift"] = sea_shift
+    if keep is not None:
+        keep.update(M=M, H=H, hyd=hyd, thr=thr, forced=None, outlets=(), open_edge=False, drawn=False,
+                    window=(0.0, 0.0, WORLD, WORLD))
     t1 = time.perf_counter()
     info = write_folder(out, recipe, M, H, hyd, temp, prec, biome, (0.0, 0.0, WORLD, WORLD), raster_px,
                         trange=ex.get("trange"))
@@ -1671,15 +1675,19 @@ def open_sea_dir(d):
     return open_sea(m, _neighbours(m), parent)
 
 
-def regenerate(d, tmp):
+def regenerate(d, tmp, keep=None):
     rc = load(d, "recipe.json")
     p = rc["params"]
-    if rc.get("import"):
+    if rc.get("edits"):
+        import mpw_edit
+        mpw_edit.rebuild(d, tmp)
+    elif rc.get("import"):
         import mpw_import
-        mpw_import.rebuild(d, tmp)
+        mpw_import.rebuild(d, tmp, keep=keep)
     elif rc["kind"] == "world":
         gen_world(rc["seed"], p["cells"], tmp, p["plates"], p["erosion_steps"], p["lat_top"], p["lat_bottom"],
-                  p["raster_px"], rc["tool_version"], language=rc.get("language"), climate_opts=p.get("climate"))
+                  p["raster_px"], rc["tool_version"], language=rc.get("language"), climate_opts=p.get("climate"),
+                  sea_shift=p.get("sea_shift", 0.0), hook=p.get("hook"), keep=keep)
     else:
         pl = rc.get("place")
         if pl:
@@ -1855,6 +1863,9 @@ def check(d, determinism=True):
     if rc["params"].get("climate") is not None:
         k = max(b[0] for b in bars) + 1
         bars += [(k + i, name, ok, det) for i, (name, ok, det) in enumerate(climate_bars(rc, m))]
+    if rc.get("edits") and determinism:
+        import mpw_edit
+        bars.append((max(b[0] for b in bars) + 1,) + mpw_edit.bars(d))
     return bars
 
 

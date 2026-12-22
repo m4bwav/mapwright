@@ -12,6 +12,12 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-1 · 2026-12-22 · unittest (tests/), one process per file · Windows · 631 passed, 2 skipped
+- An empty list of edits: every file but the recipe byte for byte the same, for 2 generated worlds and 4 imports. Water computed again from the same ground: 0 of 5,041 to 16,129 cells differ.
+- 139 random edits over 17 worlds (12 generated, 5 imported), 7 to 9 in a row on each: raise and lower 300 to 2,500 m, land, sea, coasts moved by 10 to 40 units, rivers led to a random point. 0 failed bars in `check`, the new one included. Undoing them all gave every first file back, byte for byte, in 17 of 17. River lines that ended higher than they began were refused.
+- A bay filled on a world of 12,100 cells: 237 cells of ground changed, 36 of 36 towns stayed, 28 roads stayed and 7 changed, 71 names stayed.
+- Speed: about 1 s for an edit on 5,000 cells, 4 s on 16,000.
+
 ### T-20261221-10 · 2026-12-21 · unittest (tests/), one process per file · Windows · 619 passed, 2 skipped
 - Fitted plates against hidden ones. A generated world grows from 12 plates that the fit never reads. Score: F1 of the fitted closing boundaries against the true ones that left mountains on land. Chance: the plates of six other seeds.
   - Settings chosen on seeds 1 to 6: 0.48 within 40 units of 1000 (chance 0.23), 0.65 within 70 (0.38).

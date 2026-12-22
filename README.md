@@ -12,9 +12,9 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 73 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 77 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
-**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Last row: a map that came in as a picture, with its climates and with plates fitted to its land.
+**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Then a map that came in as a picture, with its climates and with plates fitted to its land. Last row: two maps before and after `edit`.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/picture-before.jpg" width="24%" alt="a flat-coloured map picture"></a>
@@ -33,6 +33,10 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-koppen.jpg" width="24%" alt="Koppen climates of the imported map"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-plates.jpg" width="24%" alt="plates fitted to the land of the imported map"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-plates-few.jpg" width="24%" alt="the same land explained with five plates"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Edits"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-before.jpg" width="24%" alt="a generated world before any edit"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Edits"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-after.jpg" width="24%" alt="the same world with a bay filled, a new range, a new island and a turned river"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Edits"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-import-before.jpg" width="24%" alt="an imported map before any edit"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Edits"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-import-after.jpg" width="24%" alt="the same imported map with a new island, a new range and a coast cut back"></a>
 </p>
 
 **Made from scratch.**
@@ -128,6 +132,7 @@ The sample file holds invented lots, not real property lines. The same command a
 ## What's new: work on a map you already have
 
 - **Draw mountains, hills and trees on your picture** (1.10.0). `render map.png` with `--mountains`, `--hills` or `--forest` puts drawn symbols in the colours, boxes or outlines you name. Lettering and rivers stay clear, and `--layer` gives you the symbols alone. See [Draw on your map](https://github.com/m4bwav/mapwright/wiki/Draw-On-Your-Map).
+- **Edit a world and keep the rest** (1.15.0). `edit` raises a range, moves a coast, makes land or sea, or turns a river, on a generated or an imported map. Water, climate, towns and roads run again, and the report says what changed. Everything out of reach stays as it was, and any edit can be undone.
 - **Plates that would explain your map** (1.14.0). `gen tectonic --parent IMPORTED` fits plate boundaries to the mountains and coasts of an imported map: where plates close, part and slide, which side goes under, and where the volcanoes stand. It is one plausible answer among many.
 - **A whole map in another projection** (1.13.0). `project map.png --from equirectangular --to eqdc` moves a picture or a vector file, and back. The picture is sized so no source pixel is lost, and the error there and back is measured and printed; with `--sample nearest` it is zero.
 - **A detailed map inside one hex** (1.12.0). `gen hexcrawl --parent DIR --hex 0807` opens one hex of a hexcrawl, a world or a region into small hexes. Child maps made apart agree on the sides they share.
