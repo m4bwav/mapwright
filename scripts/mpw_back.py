@@ -33,6 +33,7 @@ ELSE, SPUN = 0.6, 40.0  # another guess: a land lies elsewhere by this share of 
 BESIDE = 0.15           # ... seen from a land that it shares this much of its coast with
 TRIES, ROUNDS = 8, 12   # pairs of lands, those that fit best first, that are parted to find another guess; and how often
 GUESSES = 5             # guesses that can be asked for
+PIN = 2.7               # two places that lay side by side came at least this near to each other: gaps between coasts, 400 km on a large map
 CROSS = 0.04            # share of the land that may lie over other land at any time; an arrangement with more is passed over
 
 
@@ -436,12 +437,16 @@ def slide(block, p, gap, sp):
 
 
 class Sheet:
-    """Lands on a flat map: what `assemble` has to know about how they lie and move. A globe answers the same questions."""
+    """Lands on a flat map: what `assemble` has to know about how they lie and move. pins: [(land, place, other land, its place)] that lay
+    side by side."""
 
     still, after, undo = STILL, staticmethod(after), staticmethod(undo)
 
-    def __init__(self, shapes, land, nx, sp, gap, tol):
+    def __init__(self, shapes, land, nx, sp, gap, tol, pins=()):
         self.shapes, self.land, self.nx, self.sp, self.gap, self.tol = shapes, land, nx, sp, gap, tol
+        self.pins, self.near, self.pin = {}, PIN * gap, 0.5 * sum(p.length for p in shapes)        # a pair of places counts more than any fit by chance
+        for i, p, j, q in pins:
+            self.pins.setdefault((min(i, j), max(i, j)), []).append((p, q) if i < j else (q, p))
         self.one = [Block([(p, STILL)]) for p in shapes]
         full = [p.coast + p.border for p in shapes]
         quick = [q[::max(1, len(q) // 60)] for q in full]
@@ -451,7 +456,32 @@ class Sheet:
         self.points = quick, full
 
     def fits(self, i, j, most, bar=None):
-        return fits(self.one[i], self.one[j], self.land, self.nx, self.sp, self.gap, self.tol, most, bar)
+        if (i, j) not in self.pins:
+            return fits(self.one[i], self.one[j], self.land, self.nx, self.sp, self.gap, self.tol, most, bar)
+        some = []                               # one place beside the other, at every turn; then the best of these climb
+        for p, q in self.pins[(i, j)]:
+            at = [sorted(self.shapes[k].coast, key=lambda e: (math.dist(e[:2], v), e))[:6] for k, v in ((i, p), (j, q))]      # noqa: B023
+            for ax, ay, au, av, *_ in at[0]:
+                for bx, by, bu, bv, *_ in at[1]:
+                    for t in range(-6, 7):
+                        g = about(math.atan2(-av, -au) - math.atan2(bv, bu) + 0.2 * t, bx, by, ax + au * self.gap, ay + av * self.gap)
+                        some.append((self.worth(i, j, g, False), ((g[0] + math.pi) % (2.0 * math.pi) - math.pi,) + g[1:]))
+        done, kept = [], []
+        for v, g in sorted(some, key=lambda e: (-e[0], e[1])):
+            if len(kept) < most and all(self.other(j, g, h) for h in kept):
+                kept.append(g)
+        for g in kept:
+            v, turn, move = self.worth(i, j, g), 0.1, 2.0 * self.sp
+            while move > 0.2 * self.sp:
+                for h in self.beside(j, g, turn, move):
+                    w = self.worth(i, j, h)
+                    if w > v + 1e-9:
+                        v, g = w, h
+                        break
+                else:
+                    turn, move = turn / 2, move / 2
+            done.append((v, g))
+        return sorted(done, key=lambda e: (-e[0], e[1]))
 
     def worth(self, i, j, g, fine=True, held=()):
         """How well land j lies beside land i when moved by g, by all the points of its coast or by a few. held: borders that count
@@ -459,7 +489,10 @@ class Sheet:
         v, a, b = contact(self.one[i], self.points[fine][j], g, self.gap, self.tol), self.shapes[i], self.shapes[j]
         for x, y in held:
             v += self.sp * math.exp(-math.dist(put(g, x, y), (x, y)) ** 2 / self.tol ** 2)
-        return liking(v, g, (a.x, a.y), (b.x, b.y), self.nx * self.sp)
+        v = liking(v, g, (a.x, a.y), (b.x, b.y), self.nx * self.sp)
+        for p, q in self.pins.get((i, j), ()):
+            v += self.pin / (1.0 + (max(0.0, math.dist(p, put(g, *q)) - self.near) / self.near) ** 2)
+        return v
 
     def alike(self, i, j, g, h):
         return alike(self.shapes, i, j, g, h)
@@ -489,7 +522,7 @@ class Sheet:
 def assemble(on, hold=None, beam=8, most=8):
     """Where every piece lies when all seas are closed: a motion for each from the map of today, in the frame of piece 0. Gives the
     best arrangement, then others much like it, then None, then one after the other in which some pair lies clearly otherwise.
-    That two lands hang together today counts for nothing: Panama is younger than the Atlantic. on: a Sheet or a globe. hold: borders
+    That two lands hang together today counts for nothing: Panama is younger than the Atlantic. on: a Sheet. hold: borders
     {(i, j): [places]} that count all the same, because a plate map says that nothing came together there."""
     shapes, after, undo = on.shapes, on.after, on.undo
     n, hold, ways = len(shapes), hold or {}, {}
@@ -552,7 +585,7 @@ def assemble(on, hold=None, beam=8, most=8):
     for _ in range(ROUNDS):                     # part one pair that lies well together, and put all together again without it
         at, bans, old = here
         for v, i, j in sorted(((worth(i, j, at, True), i, j) for i in at for j in at if i < j), key=lambda t: (-t[0], t[1:]))[:TRIES]:
-            if v > 0:
+            if v > 0 and (i, j) not in on.pins:
                 bar = {**bans, (i, j): bans.get((i, j), []) + [after(undo(at[i]), at[j])]}
                 f = [g for _, g in on.fits(i, j, most, lambda g: any(on.alike(i, j, h, g) for h in bar[(i, j)]))]     # noqa: B023
                 new = {**old, (i, j): f, (j, i): [undo(g) for g in f]}
@@ -1037,13 +1070,14 @@ def result(s, frames=0):
     M = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"])
     nx, ny, sp, z = M["nx"], M["ny"], M["sp"], s["z"]
     km, wide = s["km"] / sp, nx * sp
-    lab, count = pieces(z, nx, ny, sp, km, s["plate"])
+    lab, count = pieces(z, nx, ny, sp, km, s["plate"], cut=along(s.get("cut", ()), M))
     k = int(math.ceil(math.sqrt(nx * ny / float(FIT_CELLS))))
     Z, L, mx, my = coarser(z, lab, nx, ny, k)
     shapes = [Shape(i, L, Z, mx, my, sp * k, km, bool(s["plate"])) for i in range(count)]
     gap, tol = min(GAP_KM / km, GAP * wide), max(min(TOL_KM / km, TOL * wide), 1.2 * sp * k)
     joined, good, rest, box = touching(L, mx, my, sp * k), [], [], (wide, ny * sp)
-    hold, on = {p: v for p, v in joined.items() if list(p) in s["hold"]}, Sheet(shapes, [v >= 0 for v in Z], mx, sp * k, gap, tol)
+    pins = pinned(s, lab, M, km)
+    hold, on = {p: v for p, v in joined.items() if list(p) in s["hold"]}, Sheet(shapes, [v >= 0 for v in Z], mx, sp * k, gap, tol, pins)
 
     def same(a, b, *cracks):
         """Whether two arrangements are one guess: every pair with a good length of coast side by side in either of them lies alike."""
@@ -1142,6 +1176,11 @@ def result(s, frames=0):
     dj = dict(version=VERSION, start=s, myr=ages[-1], speed=round(speed, 3), gap_km=round(gap * km), pieces=told, seas=seas, coasts=coasts,
               events=[], young=len(P.pieces([v == -3 for v in lab], nx, ny)), beyond=round(100.0 * gone / sum(v >= 0 for v in lab), 1), ways=[[[*g, age] for g, age in w] for w in path],
               ledger=[[round(f["t"], 3), sum(1 for v in f["z"] if v >= 0), f["double"]] for f in stages], lab=lab, end=end)
+    if pins:
+        dj["beside"] = []
+        for e, (i, p, j, q) in zip(s["beside"], pins):
+            v = math.dist(put(past.closed[i], *p), put(past.closed[j], *q))
+            dj["beside"].append(dict(at=e[:2], names=e[2:], pieces=[i, j], then_km=round(v * km), now_km=round(math.dist(p, q) * km), met=v <= 2 * PIN * gap))
     return drained(M, first, s["lakes"]), dj, stages
 
 
@@ -1292,7 +1331,9 @@ def cutouts(dj, title):
             "now" if now else "then", x0, lines[0], wide, high, w, h))
         turn = ["" if now else ' transform="%s"' % move[k] for k in range(count)]
         o += ['<path d="%s"%s fill="none" stroke="#cfe5ee" stroke-width="%.1f" stroke-linejoin="round"/>' % (path[k], turn[k], dj["gap_km"] / km) for k in range(count)]
-        taken = []
+        dots = [(x, y) if now else (then[k][0] * x - then[k][1] * y + then[k][2], then[k][1] * x + then[k][0] * y + then[k][3])
+                for e in dj.get("beside", ()) for (x, y), k in zip(e["at"], e["pieces"])]       # places that were said to lie side by side
+        taken = [(x - 7 * u, y - 7 * u, x + 7 * u, y + 7 * u) for x, y in dots]
         for k in range(count):
             o.append('<g class="piece"%s><g clip-path="url(#land%d)"><use href="#relief"/><path d="%s" fill="%s" fill-opacity="0.42" fill-rule="evenodd"/></g>'
                      '<path d="%s" fill="none" stroke="#33424a" stroke-width="%.2f"/></g>' % (turn[k], k, path[k], TINT[k % len(TINT)], path[k], 1.3 * u))
@@ -1313,10 +1354,11 @@ def cutouts(dj, title):
         for e in sorted(dj["coasts"], key=lambda e: -e["km"]) if not now else ():
             if e["age"]:
                 o += label(taken, [(x, y + 8 * u) for x, y in e["marks"]], years(e["age"]), 25 * u, 'class="when" font-weight="bold" font-style="italic" fill="%s"' % TEAR)
+        o += ['<circle class="pin" cx="%.1f" cy="%.1f" r="%.1f" fill="#fff" stroke="#222" stroke-width="%.1f"/>' % (x, y, 6 * u, 2.6 * u) for x, y in dots]
         o.append('<rect width="100%%" height="100%%" fill="none" stroke="#555" stroke-width="%.1f"/></svg>' % (2 * u))
     W, H = 2 * wide + 3 * gap, lines[1] + 48
     foot = ["red numbers: when the sea between opened, million years ago" if not before else "red numbers: million years from the break to the map on the right"]
-    foot += ["bright red: land over land"] * any(d for _, _, d in dj["ledger"][:1]) + ["dashed: the map on the right ends there"] * cut
+    foot += ["bright red: land over land"] * any(d for _, _, d in dj["ledger"][:1]) + ["dashed: the map on the right ends there"] * cut + ["dots: places said to lie side by side"] * ("beside" in dj)
     head = '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="31" font-size="19">%s</text><text x="%.1f" y="31" font-size="19">%s</text>' % (
         gap, html.escape(mpw_strip.dated(title, before - dj["myr"])), 2 * gap + wide, mpw_strip.when(before))
     return "\n".join(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="the lands of today put together">' % (W, H, W, H),
