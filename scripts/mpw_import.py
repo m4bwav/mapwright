@@ -6,6 +6,7 @@ it on the usual jittered mesh, fits the drawn rivers and lakes to the heights an
 
 Frame: the longer side of the map is 1000 map units, x east, y south, top-left at 0,0. Standard library only.
 """
+import csv
 import hashlib
 import heapq
 import json
@@ -55,9 +56,11 @@ class Layers:
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
         self.names = []                # (kind, x, y, name) of rivers, lakes, seas, land, ranges
+        self.pointed = []              # dicts kind, x, y, name: names written beside their feature
         self.band = None               # latitude at the top and the bottom of the frame
         self.title = None
         self.kmu = None                # km per frame unit, when the source states it
+        self.px = None                 # width and height of the picture or heightmap, pixels
         self.to_frame = None           # georeference: world coordinates -> frame
         self.notes = []
 
@@ -717,6 +720,76 @@ def _centre(outline):
             for i in range(half)]
 
 
+LIST_SIZE = {"capital": 5e5, "city": 3e5, "town": 3e4, "village": 1e3}
+
+
+def read_list(path, base):
+    """Names read off a picture by eye: a CSV with the columns kind, x, y, name and, if wanted, population. x and y are
+    pixels of the first input, from its top left corner."""
+    where = os.path.basename(path)
+    if base is None or not base.px:
+        raise ValueError("%s: a list of places goes after the picture or heightmap it was read from" % where)
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
+    head = [c.strip().lower() for c in rows[0]] if rows else []
+    if not {"kind", "x", "y", "name"} <= set(head):
+        raise ValueError("%s: the first line must name the columns kind,x,y,name (and population, if wanted)" % where)
+    L, places, called = Layers(base.w, base.h, base.pw, base.ph), [], {}
+    for n, row in enumerate(rows[1:], 2):
+        if not any(c.strip() for c in row):
+            continue
+        r = dict(zip(head, (c.strip() for c in row)))
+        kind, name = r.get("kind", "").lower(), r.get("name", "")
+        try:
+            x, y, size = float(r["x"]), float(r["y"]), float(r.get("population") or LIST_SIZE.get(kind, 0))
+        except (KeyError, ValueError):
+            raise ValueError("%s line %d: x, y and population must be numbers" % (where, n))
+        if not name:
+            raise ValueError("%s line %d: no name" % (where, n))
+        if not (0 <= x <= base.px[0] and 0 <= y <= base.px[1]):
+            raise ValueError("%s line %d: %g,%g lies outside the picture (%d x %d)" % ((where, n, x, y) + base.px))
+        fx, fy = x * base.w / base.px[0], y * base.h / base.px[1]
+        if kind in LIST_SIZE:
+            places.append(dict(x=fx, y=fy, name=name, size=size + (CAPITAL if kind == "capital" else 0)))
+        elif kind in REALM_WORDS:
+            if base.realm is None:
+                raise ValueError("%s line %d: a realm needs borders; give --border-colour" % (where, n))
+            i = base.realm[min(base.ph - 1, int(fy * base.ph / base.h))][min(base.pw - 1, int(fx * base.pw / base.w))]
+            if not i:
+                raise ValueError("%s line %d: %s stands in no realm; put the point inside its borders" % (where, n, name))
+            called.setdefault(i, []).append(name)
+        elif kind in NAME_KINDS | {"river", "lake"}:
+            L.pointed.append(dict(kind=kind, x=round(fx, 2), y=round(fy, 2), name=name))
+        else:
+            raise ValueError("%s line %d: kind %r is not one of capital, city, town, village, realm, river, lake, sea, "
+                             "ocean, land, range" % (where, n, kind))
+    L.places = places or None
+    tops = [p for p in L.pointed if p["kind"] == "range"]
+    if tops and base.z is None:                 # a range is named where the map shows mountains
+        dots = [bytearray(base.pw) for _ in range(base.ph)]
+        for p in tops:
+            dots[min(base.ph - 1, int(p["y"] * base.ph / base.h))][min(base.pw - 1, int(p["x"] * base.pw / base.w))] = 1
+        part = spread(dots, base.pw, base.ph, MARK_POINT * base.pw / base.w)
+        base.mount = part if base.mount is None else [bytearray(a | b for a, b in zip(p, q)) for p, q in zip(base.mount, part)]
+    if called:
+        first, same = {}, {}
+        for i, v in called.items():
+            base.realm_names[i] = v[0]
+            if first.setdefault(v[0], i) != i:          # one name in two areas: they are one realm
+                same[i] = first[v[0]]
+            if len(v) > 1:
+                L.notes.append("%s fall in one realm, kept as %s: a gap in the border joined them" % (", ".join(v), v[0]))
+        if same:
+            base.realm = [[same.get(v, v) for v in row] for row in base.realm]
+            for i in same:
+                del base.realm_names[i]
+            L.notes.append("%d areas joined to another of the same name" % len(same))
+        bare = len(base.realm_names) - len(first)
+        if bare:
+            L.notes.append("%d realms have no name in %s and stay numbered" % (bare, where))
+    return L
+
+
 def kind_of(path, opts):
     ext = os.path.splitext(path)[1].lower()
     if ext == ".map":
@@ -729,7 +802,9 @@ def kind_of(path, opts):
             return "heightmap"
     if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".tif", ".tiff", ".bmp"):
         return "picture"
-    raise ValueError("%s: import reads a picture, a greyscale heightmap, GeoJSON or an Azgaar .map"
+    if ext == ".csv":
+        return "list"
+    raise ValueError("%s: import reads a picture, a greyscale heightmap, GeoJSON, an Azgaar .map or a .csv of places"
                      % os.path.basename(path))
 
 
@@ -739,6 +814,8 @@ def read_input(path, opts, base=None):
         return kind, read_geojson(path, opts, base)[0]
     if kind == "azgaar":
         return kind, read_azgaar(path, opts)[0]
+    if kind == "list":
+        return kind, read_list(path, base)
     L, (w, h) = (read_heightmap if kind == "heightmap" else read_picture)(path, opts)
     co, units = None, opts.get("units")
     if opts.get("gcps") and base is None:
@@ -747,6 +824,7 @@ def read_input(path, opts, base=None):
         L.notes.append("georeference from %d control points, rms %.3g m" % (fit["gcps"], fit["rms_m"]))
     elif os.path.isfile(R.world_file_path(path)):
         co = R.read_world_file(R.world_file_path(path))
+    L.px = (w, h)
     if co:
         L.to_frame, L.band, L.kmu = _georef(co, w, h, units)
     return kind, L
@@ -1249,7 +1327,7 @@ def build(data, out, version, language=None, keep=None):
                     window=(0.0, 0.0, w, h))
     info = G.write_folder(out, recipe, M, H, hyd, temp, prec, biome, (0.0, 0.0, w, h), p["raster_px"],
                           trange=ex.get("trange"), places=fixed,
-                          given=[dict(kind=k, cell=c, name=v) for k, c, v in data["names"]])
+                          given=[dict(kind=k, cell=c, name=v) for k, c, v in data["names"]] + data.get("pointed", []))
     G.dump(os.path.join(out, "sources.json"), {"files": data["sources"], "note": "imported; the licence of the "
                                                "source map applies"})
     G.dump(os.path.join(out, "import.json"), data)
@@ -1308,6 +1386,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                     setattr(base, k, getattr(L, k))
                 where[k] = k
         base.names += L.names
+        base.pointed += L.pointed
         if L.lake is not None and any(map(any, L.lake)):
             # lakes from a later input lie on what the first one shows as land
             if base.lake is None:
@@ -1341,7 +1420,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
     layers = dict(coast="imported", heights="imported" if s["z"] is not None else "estimated",
                   lakes="imported" if lakes else "computed" if s["z"] is not None else "none",
                   rivers="imported" if base.rivers else "computed",
-                  names="imported" if base.names else "computed",
+                  names="imported" if base.names or base.pointed else "computed",
                   settlements="imported" if base.places else "computed", latitude=band,
                   climate="computed", biomes="computed", roads="computed", plates="filled in",
                   scale="stated" if km else "imported" if kmu else "filled in")
@@ -1354,6 +1433,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                 rivers=[rnd(ln) for ln in base.rivers or []], names=_name_cells(M, base),
                 places=[dict(x=round(p["x"], 2), y=round(p["y"], 2), name=p["name"], size=p["size"])
                         for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
+    if base.pointed:
+        data["pointed"] = base.pointed
     if s.get("mount"):
         data["mount"] = s["mount"]
         layers["mountains"] = "found by shape" if found else "imported"
@@ -1369,5 +1450,10 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
     if kmu:
         data["kmu"] = round(kmu, 9)
     r = build(data, out, version)
+    if base.pointed:
+        used = {e["name"] for e in G.load(out, "names.json")["names"]}
+        lost = [p["name"] for p in base.pointed if p["name"] not in used]
+        if lost:
+            notes.append("no feature of their kind near these names: %s" % ", ".join(lost))
     r.update(km=round(base.w * (kmu or 1.0), 1), layers=layers, notes=notes, from_heights=from_z, seconds=round(time.perf_counter() - t0, 2))
     return r

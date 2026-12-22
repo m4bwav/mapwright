@@ -14,6 +14,7 @@ AREA_WORLD = 5000.0      # km2 of land per world settlement
 SPACING_WORLD = 35.0     # km minimum between world settlements
 RANGE_M = 1500.0         # a mountain range is land above this, connected
 MIN_BODY = 6             # cells: smaller seas and landmasses get no name
+REACH = 60.0            # map units from a name written on a map to the feature it names
 MIN_RANGE = 8
 TOL_PARENT = 1.0        # child keeps parent settlements and roads within 1 parent + 1 child spacing
 REUSE = 0.35             # cost factor on cells that already carry a road
@@ -552,8 +553,11 @@ def name_features(m, hum, lang, parent=None):
     claimed = set()
     given = {}
     for e in hum.get("given") or ():
-        given.setdefault(e["cell"], []).append(e)
+        if "cell" in e:
+            given.setdefault(e["cell"], []).append(e)
     namer.used.update(e["name"].lower() for es in given.values() for e in es)
+    pointed = _pointed(m, nb, [e for e in hum.get("given") or () if "cell" not in e])
+    namer.used.update(v.lower() for v in pointed.values())
     spent = set()
 
     def imported(kind_set, cells):
@@ -570,7 +574,7 @@ def name_features(m, hum, lang, parent=None):
             claimed.add((e["kind"], e["id"]))
             nm, kd, pid = e["name"], e["kind"], e["id"]
         else:
-            nm = imported(kind_set, cells) or namer.name(kind, qkey(X[anchor], Y[anchor]))
+            nm = pointed.get((layer, fid)) or imported(kind_set, cells) or namer.name(kind, qkey(X[anchor], Y[anchor]))
             kd, pid = kind, None
         ent = dict(kind=kd, id=fid, name=nm, gloss=e.get("gloss", mpw_names.GLOSS.get(kd, kd)) if pid is not None
                    else mpw_names.GLOSS.get(kd, kd))
@@ -650,6 +654,33 @@ def name_features(m, hum, lang, parent=None):
         stem_names[sid] = assign(("river",), "river", sid, cells, mouth, "river")["name"]
     entries.sort(key=lambda e: (e["kind"], e["id"]))
     return feats, entries, stem, stem_names, lake_names
+
+
+def _pointed(m, nb, given):
+    """Names given at a point beside their feature, as on a map: {(layer, id): name}, nearest pairs first."""
+    if not given:
+        return {}
+    n = len(m["x"])
+    lakes, rivers = {}, {}
+    for i, part in ((m["lake"], lakes), (river_stems(m, nb)[0], rivers)):
+        for c, v in enumerate(i):
+            if v >= 0:
+                part.setdefault(v, []).append(c)
+    parts = dict(sea=dict(enumerate(components(n, nb, m["ocean"])[1])), range=dict(enumerate(range_components(m, nb)[1])),
+                 land=dict(enumerate(components(n, nb, passable(m))[1])), lake=lakes, river=rivers)
+    pairs = []
+    for i, e in enumerate(given):
+        layer = "sea" if e["kind"] == "ocean" else e["kind"]
+        for k, cells in parts[layer].items():
+            d = min(math.hypot(m["x"][c] - e["x"], m["y"][c] - e["y"]) for c in cells)
+            if d <= REACH and (len(cells) >= MIN_BODY or layer not in ("sea", "land")):
+                pairs.append((d, i, layer, k))
+    out, done = {}, set()
+    for d, i, layer, k in sorted(pairs):
+        if i not in done and (layer, k) not in out:
+            done.add(i)
+            out[(layer, k)] = given[i]["name"]
+    return out
 
 
 def range_components(m, nb):

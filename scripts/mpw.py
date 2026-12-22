@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1841,7 +1841,7 @@ def cmd_import(a):
              r["seconds"]))
     print("scale:     %s km across%s" % (format(r["km"], ",.0f"), "" if r["layers"]["scale"] != "filled in" else
                                           " (assumed; --km states the real width)"))
-    for how in ("imported", "stated", "found by shape", "computed", "estimated", "filled in", "none"):
+    for how in ("imported", "read from the picture", "stated", "found by shape", "computed", "estimated", "filled in", "none"):
         ks = [k for k, v in r["layers"].items() if v == how]
         if ks:
             print("%-10s %s" % (how + ":", ", ".join(ks)))
