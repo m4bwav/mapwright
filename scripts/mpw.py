@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.28.0"
+VERSION = "1.29.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2529,7 +2529,7 @@ def _render_picture(a, r):
         if a.ink:
             _read().parse_hex(a.ink)
         svg, info = mpw_texture.draw(a.dir, {k: getattr(a, k) for k in TEXTURE}, seed=a.seed, size=a.symbol_size,
-                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol, avoid=a.avoid or (),
+                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol, avoid=a.avoid or (), peaks=a.peaks,
                                      over=hexed[1] if hexed else ())
         r.write_out(svg, a.out, clear=a.layer)
     except (ValueError, RuntimeError, OSError) as e:
@@ -2598,7 +2598,7 @@ def cmd_render(a):
         print("wrote %s" % a.out)
         return
     try:
-        svg, info = r.render_svg(a.dir, a.style, a.font, a.title, a.currents, a.grid or 0, a.realms, a.gyres)
+        svg, info = r.render_svg(a.dir, a.style, a.font, a.title, a.currents, a.grid or 0, a.realms, a.gyres, a.peaks)
         if a.hexes:
             svg = _recipe_hexes(a, svg)
         r.write_out(svg, a.out)
@@ -3376,6 +3376,8 @@ def build_parser():
     s.add_argument("--realms", metavar="DIR", help="world or region: draw the borders and names of a `gen realms` folder")
     s.add_argument("--currents", action="store_true", help="world or region: draw the ocean currents climate model 2 "
                                                            "applies (warm red, cold blue arrows)")
+    s.add_argument("--peaks", metavar="SHAPE[,SHAPE]", help="outline of the mountains in the fantasy style and over a picture: "
+                                                             "pointed, notched, twin, rounded, spire (all five in turn by default) or hump")
     s.add_argument("--gyres", action="store_true", help="world: draw ocean currents worked out from the winds and the coast "
                                                         "(gyres, strong western boundary currents); a few seconds")
     s.add_argument("--grid", type=int, help="world or region: letter-number index grid this many columns across")
