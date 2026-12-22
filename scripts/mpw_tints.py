@@ -156,6 +156,24 @@ def read_kinds(img, water, palette, tol):
     return [[int(rows[y // BLOCK][x // BLOCK]) + 1 for x in range(img.w)] for y in range(img.h)], share
 
 
+def stretch(rows, W, H, w, h):
+    """Values of the squares at every pixel, blended between the middles of the squares."""
+    out = []
+    for y in range(h):
+        v = (y + 0.5) / BLOCK - 0.5
+        a = max(0, min(H - 1, int(math.floor(v))))
+        b, t = min(H - 1, a + 1), max(0.0, min(1.0, v - a))
+        line = [p + (q - p) * t for p, q in zip(rows[a], rows[b])]
+        row = []
+        for x in range(w):
+            u = (x + 0.5) / BLOCK - 0.5
+            c = max(0, min(W - 1, int(math.floor(u))))
+            d, s = min(W - 1, c + 1), max(0.0, min(1.0, u - c))
+            row.append(line[c] + (line[d] - line[c]) * s)
+        out.append(row)
+    return out
+
+
 def read(img, water, stops, tol, bands=False):
     """(rows of metres at full size, share of the land that matched). water: rows, 1 = water; its heights are filled in."""
     w, h = img.w, img.h
@@ -175,20 +193,7 @@ def read(img, water, stops, tol, bands=False):
     rows = smooth(smooth(rows))
     if bands:
         rows = _between(rows, W, H, [m for m, _ in stops])
-    out = []
-    for y in range(h):
-        v = (y + 0.5) / BLOCK - 0.5
-        a = max(0, min(H - 1, int(math.floor(v))))
-        b, t = min(H - 1, a + 1), max(0.0, min(1.0, v - a))
-        line = [p + (q - p) * t for p, q in zip(rows[a], rows[b])]
-        row = []
-        for x in range(w):
-            u = (x + 0.5) / BLOCK - 0.5
-            c = max(0, min(W - 1, int(math.floor(u))))
-            d, s = min(W - 1, c + 1), max(0.0, min(1.0, u - c))
-            row.append(line[c] + (line[d] - line[c]) * s)
-        out.append(row)
-    return out, share
+    return stretch(rows, W, H, w, h), share
 
 
 def _between(rows, W, H, marks):

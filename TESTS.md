@@ -8,6 +8,28 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-18 · 2026-12-22 · unittest (tests/), one process per file, and heights from shaded relief · Windows · 668 passed, 2 skipped
+- Pictures imported with and without `--shaded-relief`, correlation of the heights in the finished folder with the true ones. Settings were chosen on generated worlds 1, 4 and 7 and on Italy, Taiwan and Ireland; everything below took no part in that.
+- Generated worlds in the atlas style, seeds 2, 3, 8, 9, 13, 16, 20 and 21: 0.61 to 0.76, mean 0.69, against 0.02 to 0.33, mean 0.19. In three other styles, seeds 1, 4 and 11: topographic 0.77 to 0.82 against 0.32 to 0.40, Koppen 0.63 to 0.77 against 0.13 to 0.36, satellite 0.48 to 0.64 against 0.34 to 0.43.
+- Real land from open terrain tiles, drawn by another shader in three ways: one land colour (a); four land colours in patches with 28 names, saved as JPEG 85 (b); the same with a soft light from four sides (c). The column without the option is the mean of the three, which differ by 0.02 at most:
+
+| Region | without | a | b | c |
+|---|---|---|---|---|
+| New Zealand | 0.40 | 0.61 | 0.66 | 0.59 |
+| Iceland | 0.47 | 0.38 | 0.42 | 0.34 |
+| Madagascar | 0.56 | 0.72 | 0.77 | 0.70 |
+| Cuba | 0.15 | 0.69 | 0.68 | 0.63 |
+| Sri Lanka | 0.55 | 0.73 | 0.73 | 0.71 |
+| Great Britain | 0.26 | 0.65 | 0.70 | 0.63 |
+| Corsica and Sardinia | 0.41 | 0.75 | 0.74 | 0.75 |
+| Tasmania | 0.59 | 0.45 | 0.47 | 0.43 |
+| Honshu | 0.45 | 0.80 | 0.81 | 0.78 |
+| mean | 0.43 | 0.64 | 0.66 | 0.62 |
+
+- It is worse than the plain estimate on Iceland and Tasmania, where the high ground is a smooth plateau or an ice cap.
+- Two mistakes of the first version, found only on real land: deep shadows were thrown away as lettering (half the land was read), and land colours close in tint were taken for one. Mending both raised the tuning regions from 0.16 to 0.84 up to 0.43 to 0.84.
+- The spread of the shading does not tell a shaded map from one with drawn symbols, so the option is never switched on by itself. A picture with no shading at all is refused.
+
 ### T-20261222-17 · 2026-12-22 · unittest (tests/), one process per file, and round humps found by shape · Windows · 665 passed, 2 skipped
 - Sheets drawn for the test: the coast of a generated world, humps on its high ground in three hands (hatched, plain, shaky), round trees and 14 names. Tuned on seeds 1, 4 and 7 (79 to 93 percent of the humps found after the last change). Correlation of the estimated heights with the true ones, held out, mean of the three hands; the last two rows are the fantasy style with `--peaks hump`:
 
