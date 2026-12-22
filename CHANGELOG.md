@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-9 · 2026-12-21 · 1.13.0: a whole map in another projection
+- because: only single points could be moved between projections, and a converter that blurs a map picture leaves it good for tracing only (wishlist W9).
+- files: scripts/mpw_project.py, scripts/mpw.py, tests/test_project_files.py, references/cli-read-write.md, references/projections.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`project MAP -o OUT --from A --to B` moves a picture or a vector file, with `--center` to recentre and `--back` to undo. New projection: equidistant conic (`eqdc`). A picture is sized from the largest step any output pixel makes in the source, and the error there and back is measured on every run. `project NAME X Y` is unchanged.
+
 ### C-20261221-8 · 2026-12-21 · 1.12.0: a detailed map inside one hex
 - because: a hex of a large map could not be opened into a finer hex map that keeps its terrain and still fits the hexes beside it (wishlist W11).
 - files: scripts/mpw_subhex.py, scripts/mpw_space.py, scripts/mpw.py, tests/test_subhex.py, references/cities-and-dungeons.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

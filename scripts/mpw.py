@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.12.0"
+VERSION = "1.13.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1192,11 +1192,26 @@ def _rob_inv(x, y):
 EE = (1.340264, -0.081106, 0.000893, 0.003796)
 
 
-def forward(name, lon, lat, R=1.0, lon0=0.0, lat0=0.0):
-    lam = math.radians(_wrap(lon - lon0))
-    phi = math.radians(lat)
+def eqdc_constants(lat1, lat2):
+    """(n, G) of the equidistant conic with two standard parallels (Snyder 1987 eq. 16-1 to 16-4, sphere)."""
+    lat1 = 20.0 if lat1 is None else lat1
+    lat2 = 60.0 if lat2 is None else lat2
+    if max(abs(lat1), abs(lat2)) > 90 or abs(lat1 + lat2) < 1e-6:
+        raise ValueError("eqdc wants standard parallels that are not mirror images across the equator; "
+                         "for those use equirectangular with lat0")
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    n = math.sin(p1) if abs(p1 - p2) < 1e-10 else (math.cos(p1) - math.cos(p2)) / (p2 - p1)
+    return n, math.cos(p1) / n + p1
+
+
+def forward(name, lon, lat, R=1.0, lon0=0.0, lat0=0.0, lat1=None, lat2=None):
+    return forward_rad(name, math.radians(_wrap(lon - lon0)), math.radians(lat), R, lat0, lat1, lat2)
+
+
+def forward_rad(name, lam, phi, R=1.0, lat0=0.0, lat1=None, lat2=None):
+    """The projection itself: longitude from the central meridian and latitude, in radians."""
     if name == "webmercator":
-        if abs(lat) > 85.05112877980659:
+        if abs(phi) > math.radians(85.05112877980659) * (1 + 1e-15):
             raise ValueError("Web Mercator is cut at +-85.0511 deg")
         return WEB_R * lam, WEB_R * math.atanh(math.sin(phi))
     if name == "equirectangular":
@@ -1233,10 +1248,19 @@ def forward(name, lon, lat, R=1.0, lon0=0.0, lat0=0.0):
         x = R * 2 * math.sqrt(3) * lam * math.cos(th) / (3 * (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2)))
         y = R * th * (A1 + A2 * t2 + t6 * (A3 + A4 * t2))
         return x, y
+    if name == "eqdc":
+        n, G = eqdc_constants(lat1, lat2)
+        rho, th = G - phi, n * lam
+        return R * rho * math.sin(th), R * (G - math.radians(lat0) - rho * math.cos(th))
     raise ValueError("unknown projection " + name)
 
 
-def inverse(name, x, y, R=1.0, lon0=0.0, lat0=0.0):
+def inverse(name, x, y, R=1.0, lon0=0.0, lat0=0.0, lat1=None, lat2=None):
+    lam, phi = inverse_rad(name, x, y, R, lat0, lat1, lat2)
+    return _wrap(math.degrees(lam) + lon0), math.degrees(phi)
+
+
+def inverse_rad(name, x, y, R=1.0, lat0=0.0, lat1=None, lat2=None):
     if name == "webmercator":
         lam, phi = x / WEB_R, 2 * math.atan(math.exp(y / WEB_R)) - math.pi / 2
     elif name == "equirectangular":
@@ -1250,7 +1274,7 @@ def inverse(name, x, y, R=1.0, lon0=0.0, lat0=0.0):
         p0 = math.radians(lat0)
         rho = math.hypot(x, y)
         if rho < 1e-15:
-            return lon0, lat0
+            return 0.0, p0
         c = 2 * math.asin(min(1.0, rho / (2 * R)))
         phi = math.asin(max(-1.0, min(1.0, math.cos(c) * math.sin(p0) + y * math.sin(c) * math.cos(p0) / rho)))
         lam = math.atan2(x * math.sin(c), rho * math.cos(p0) * math.cos(c) - y * math.sin(p0) * math.sin(c))
@@ -1273,9 +1297,13 @@ def inverse(name, x, y, R=1.0, lon0=0.0, lat0=0.0):
         t6 = t2 * t2 * t2
         lam = 3 * (x / R) * (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2)) / (2 * math.sqrt(3) * math.cos(th))
         phi = math.asin(max(-1.0, min(1.0, 2 * math.sin(th) / math.sqrt(3))))
+    elif name == "eqdc":
+        n, G = eqdc_constants(lat1, lat2)
+        s, yy = math.copysign(1.0, n), G - math.radians(lat0) - y / R
+        lam, phi = math.atan2(s * x / R, s * yy) / n, G - s * math.hypot(x / R, yy)
     else:
         raise ValueError("unknown projection " + name)
-    return _wrap(math.degrees(lam) + lon0), math.degrees(phi)
+    return lam, phi
 
 
 PROJECTIONS = {
@@ -1285,7 +1313,32 @@ PROJECTIONS = {
     "laea": "Lambert azimuthal equal-area centred on lon0, lat0 (sphere, R units)",
     "robinson": "Robinson, PROJ cubic-spline table (compromise; R units)",
     "equalearth": "Equal Earth, equal-area (R units)",
+    "eqdc": "equidistant conic, true distances along meridians (lat1, lat2 = standard parallels, 20 and 60; R units)",
 }
+
+
+def _project_file(a):
+    import mpw_project
+    if not a.out:
+        die("project FILE wants -o OUT")
+    try:
+        gcps = [tuple(float(v) for v in g.split(",")) for g in a.gcp or ()]
+        if any(len(g) != 4 for g in gcps):
+            raise ValueError("--gcp wants px,py,lon,lat")
+        for k, n in (("bounds", 4), ("center", 2)):
+            v = getattr(a, k)
+            v = [float(t) for t in v.split(",")] if v else None
+            if v and len(v) != n:
+                raise ValueError("--%s wants %d numbers with commas" % (k, n))
+            setattr(a, k, v)
+        r = mpw_project.run(a.name, a.out, a.source, a.to, bounds=a.bounds, gcps=gcps, center=a.center, back=a.back,
+                            sample=a.sample, width=a.width, max_mp=a.max_mp, step=a.step, radius=a.radius)
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(r, indent=1))
+    else:
+        print("\n".join(mpw_project.say(r)))
 
 
 def cmd_project(a):
@@ -1293,14 +1346,17 @@ def cmd_project(a):
         for k, v in PROJECTIONS.items():
             print("%-16s %s" % (k, v))
         return
+    if a.name not in PROJECTIONS and os.path.isfile(a.name):
+        return _project_file(a)
     if a.name not in PROJECTIONS:
-        die("unknown projection %r; --list shows them" % a.name)
+        die("unknown projection or file %r; --list shows the projections" % a.name)
+    a.radius = 1.0 if a.radius is None else a.radius
     try:
         if a.inverse:
-            lon, lat = inverse(a.name, a.x, a.y, a.radius, a.lon0, a.lat0)
+            lon, lat = inverse(a.name, a.x, a.y, a.radius, a.lon0, a.lat0, a.lat1, a.lat2)
             r = {"lon": lon, "lat": lat}
         else:
-            x, y = forward(a.name, a.x, a.y, a.radius, a.lon0, a.lat0)
+            x, y = forward(a.name, a.x, a.y, a.radius, a.lon0, a.lat0, a.lat1, a.lat2)
             r = {"x": x, "y": y}
     except ValueError as e:
         die(str(e))
@@ -2703,14 +2759,29 @@ def build_parser():
         x.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_measure)
 
-    s = sub.add_parser("project", help="forward or inverse projection of one point")
-    s.add_argument("name", nargs="?")
+    s = sub.add_parser("project", help="move one point, a whole map picture or a vector file between projections")
+    s.add_argument("name", nargs="?", help="a projection for one point, or a picture or vector file")
     s.add_argument("x", nargs="?", type=float, help="lon (forward) or x (inverse)")
     s.add_argument("y", nargs="?", type=float, help="lat (forward) or y (inverse)")
     s.add_argument("--inverse", action="store_true")
-    s.add_argument("--radius", type=float, default=1.0)
+    s.add_argument("--radius", type=float, help="sphere radius: 1 for a point, 6371008.8 m for a file")
     s.add_argument("--lon0", type=float, default=0.0)
     s.add_argument("--lat0", type=float, default=0.0)
+    s.add_argument("--lat1", type=float, help="eqdc: first standard parallel (20)")
+    s.add_argument("--lat2", type=float, help="eqdc: second standard parallel (60)")
+    s.add_argument("-o", "--out", help="file: where to write the result")
+    s.add_argument("--from", dest="source", metavar="PROJ", help="file: its projection, such as equirectangular or "
+                   "eqdc:lon0=15,lat0=50,lat1=40,lat2=60 (vector files start as lonlat)")
+    s.add_argument("--to", metavar="PROJ", help="file: projection to write; settings left out are chosen and printed")
+    s.add_argument("--bounds", metavar="W,S,E,N", help="picture: its edges in degrees (default: the whole world)")
+    s.add_argument("--gcp", action="append", metavar="PX,PY,LON,LAT", help="picture: a point of known place; 3 or more")
+    s.add_argument("--center", metavar="LON,LAT", help="file: middle of the new map")
+    s.add_argument("--back", action="store_true", help="file: undo a run, from the notes beside its output")
+    s.add_argument("--sample", choices=("smooth", "nearest"), default="smooth", help="picture: cubic, or the nearest "
+                   "pixel (exact both ways)")
+    s.add_argument("--width", type=int, help="picture: output width in pixels (default: no source pixel is skipped)")
+    s.add_argument("--max-mp", type=float, default=40.0, help="picture: largest output in megapixels (40)")
+    s.add_argument("--step", type=float, metavar="DEG", help="vector: add points so no step is longer than this")
     s.add_argument("--list", action="store_true")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_project)
@@ -3264,8 +3335,9 @@ def build_parser():
 
 def main(argv=None):
     a = build_parser().parse_args(argv)
-    if a.cmd == "project" and not a.list and (a.name is None or a.x is None or a.y is None):
-        die("project NAME X Y [--inverse]; --list shows names")
+    if a.cmd == "project" and not a.list and (
+            a.name is None or (a.x is None or a.y is None) and not os.path.isfile(a.name)):
+        die("project NAME X Y [--inverse], or project FILE -o OUT --from A --to B; --list shows names")
     a.fn(a)
 
 

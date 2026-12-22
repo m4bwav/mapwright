@@ -3,7 +3,7 @@ name: mapwright
 description: "Cartography for real, fantasy and sci-fi worlds: read, write, find and generate maps of places. Reads and converts GeoJSON, GPX, KML and shapefiles, finds OpenStreetMap or Overpass data with its licence, measures distance, area and scale, imports existing maps (pictures, heightmaps, Azgaar), grows seeded worlds, regions, cities, dungeons, battle maps, geologic and plate tectonic maps, star sectors, systems, planets and ship deck plans. Exports engine heightmaps (Unity, Unreal, Godot, Roblox), Tiled tilemaps, Universal VTT, meshes and PDFs. Use for any map of a place or world: 'what is in this GPX', 'KML to GeoJSON', 'find OpenStreetMap data for this area', 'make a fantasy continent map', 'import my Azgaar map', 'generate a dungeon for my game', 'star sector or deck plan for my sci-fi setting', 'shortest path or chokepoints on my game map', 'export it as a Unity heightmap, Tiled map or dd2vtt'. Also 'refresh mapwright'. Not for code or repository maps (evergreen-map), data charts on a map such as choropleths (chartwright), 3D models of real places (polywright-capture) or pixel-art tiles (pixelwright)."
 license: MIT
 metadata:
-  version: 1.12.0
+  version: 1.13.0
 ---
 
 # mapwright
@@ -43,6 +43,7 @@ Read [references/cli-read-write.md](../../references/cli-read-write.md) before r
 - `MPW convert <in> <out>` between GeoJSON, GPX and KML (reads shapefiles and KMZ).
 - `MPW measure distance LAT1 LON1 LAT2 LON2` (latitude first), `MPW measure area <file>`, `MPW measure compact <file>`, `MPW measure scale 1:50000 --map 2cm`.
 - `MPW project <name> LON LAT [--inverse]`, `MPW explain <term>`.
+- `MPW project MAP -o OUT --from equirectangular --to eqdc [--bounds W,S,E,N | --gcp ...] [--center LON,LAT]`: a whole map picture or vector file in another projection, sized so no source pixel is lost, with the measured error there and back. `--sample nearest` is exact; `--back` undoes a run.
 
 Read [references/cli-read-write.md](../../references/cli-read-write.md) for options and per-command traps (GPX drops polygons, ring order, ellipsoids, projection list). Picking a projection: [references/projections.md](../../references/projections.md). Drawn-map design: [references/cartography-design.md](../../references/cartography-design.md) and [references/relief-and-labels.md](../../references/relief-and-labels.md).
 

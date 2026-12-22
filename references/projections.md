@@ -86,6 +86,12 @@ Each entry gives the property kept, what breaks, and the source. "Conformal" kee
 - `x = R (λ-λ0) cos φ1`, `y = R (φ - φ1)` (Snyder 1987 eq. 12-1, 12-2). With φ1 = 0 it is plate carrée: pixels are degrees. This is the native layout of most global rasters, equirectangular textures, and NASA planetary mosaics (simple cylindrical) (USGS Astrogeology, https://astrogeology.usgs.gov/).
 - It is the natural default for an invented world stored as an image: 2:1 aspect, row = latitude, column = longitude.
 
+### 3.7a Equidistant conic
+- Keeps: distance along every meridian, and along one or two standard parallels. Breaks: area and shape away from the parallels, less than equirectangular does for a region in the middle latitudes (Snyder 1987 p.111-115).
+- Sphere: `n = (cos φ1 - cos φ2)/(φ2 - φ1)`, `G = cos φ1/n + φ1`, `ρ = R (G - φ)`, `θ = n (λ - λ0)`, `x = ρ sin θ`, `y = R (G - φ0) - ρ cos θ` (Snyder 1987 eq. 16-1 to 16-4). With one parallel `n = sin φ1`. The parallels must not mirror each other across the equator: `n` is then 0 and the map is equirectangular.
+- Parallels one sixth of the height in from the top and bottom of the area are a common first choice (Snyder 1987 p.99, for conics). `project FILE --to eqdc` uses it.
+- The poles are arcs, not points, so a whole world picture fits on it with a finite number of pixels.
+
 ### 3.8 Robinson (pseudocylindrical compromise)
 - Keeps: nothing exactly; designed to "look right" for world maps; poles are lines 0.5322 of the equator length. Used by National Geographic 1988-1998 (Snyder, "Flattening the Earth", 1993, p.214-216; Robinson 1974).
 - Defined by a table of `X` and `Y` factors at 5° steps with interpolation, not a closed formula; the inverse needs iteration (Snyder & Voxland, "An Album of Map Projections", USGS PP 1453, 1989, p.82-83, https://pubs.usgs.gov/publication/pp1453; PROJ `+proj=robin`, https://proj.org/en/stable/operations/projections/robin.html). PROJ evaluates a cubic polynomial per 5° interval from four stored coefficients per node, `c0 + z(c1 + z(c2 + z c3))` (https://raw.githubusercontent.com/OSGeo/PROJ/master/src/projections/robin.cpp, checked 2026-11-15). That plain linear interpolation gives visibly kinked meridians is a practice figure, no single source; tunable default (pass 5 on 2026-11-16 found none; plot both to see).
@@ -200,6 +206,7 @@ All of these need only `math` (sin, cos, tan, atan2, asinh, log, sqrt):
 | Mercator sphere / 3857 | closed | closed | |
 | Mercator ellipsoid | closed | iterate (or series, Snyder eq. 7-13) | |
 | Transverse Mercator ellipsoid | Krüger series | Krüger series | ~60 lines (Karney 2011) |
+| Equidistant conic | closed | closed | sphere |
 | LCC, Albers | closed (sphere and ellipsoid) | closed, Albers ellipsoid iterates | Snyder ch. 14-15 |
 | LAEA, stereographic, orthographic, gnomonic | closed | closed | sphere; ellipsoidal LAEA uses authalic latitude |
 | Equal Earth | closed | Newton | 4 constants |
@@ -275,6 +282,7 @@ From Snyder 1987 numerical examples (pass 5 on 2026-11-16 downloaded https://pub
 | UTM, Clarke 1866, k0 = 0.9996, λ0 = -75° | φ = 40.5°N, λ = 73.5°W | x = 127 106.5 m (before false easting), y = 4 484 124.4 m | Snyder 1987 p.269-270 (checked 2026-11-16) |
 | LCC ellipsoid, Clarke 1866, φ1 = 33°, φ2 = 45°, φ0 = 23°, λ0 = -96° | φ = 35°N, λ = 75°W | x = 1 894 410.9 m, y = 1 564 649.5 m | Snyder 1987 p.296-297 (checked 2026-11-16) |
 | Albers ellipsoid, Clarke 1866, φ1 = 29.5°, φ2 = 45.5°, φ0 = 23°, λ0 = -96° | φ = 35°N, λ = 75°W | x = 1 885 472.7 m, y = 1 535 925.0 m | Snyder 1987 p.292-293 (checked 2026-11-16) |
+| Equidistant conic sphere, R = 1, φ1 = 29.5°, φ2 = 45.5°, φ0 = 23°, λ0 = -96° | φ = 35°N, λ = 75°W | x = 0.2952057, y = 0.2424021 | Snyder 1987 p.298 (checked 2026-12-21) |
 | Web Mercator | lon 180, lat 0 | x = 20 037 508.342789 m | OSM wiki; exact = π·6378137 |
 | Web Mercator tile | lon 0, lat 0, zoom 1 | tile (1, 1) | OSM tile formula (lat 0 sits on a tile edge; floor gives 1) |
 | Equirectangular, R = 1, φ1 = 0 | lon 90, lat 45 | x = π/2, y = π/4 | definition |

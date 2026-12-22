@@ -12,6 +12,14 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-9 · 2026-12-21 · unittest (tests/), one process per file · Windows · 611 passed, 2 skipped
+- Equidistant conic: x 0.2952057, y 0.2424021 on Snyder's worked example (1987 p.298). There and back under 1e-9 degrees for five pairs of parallels.
+- Pictures, `--sample nearest`, a noise picture where every pixel differs: 0 pixels changed there and back for equirectangular to conic, azimuthal equal-area, Web Mercator, Mollweide and Equal Earth over a region, for conic to equirectangular, and for a whole world to the conic. Same result with and without numpy.
+- Pictures, `--sample smooth`: a drawn map with labels, 1000 by 1000, to a conic and back: mean error 0.82 of 255, 38 at most. From that conic to equirectangular and back: 0.23 and 9. A planet texture of 1024 by 512 to the conic: 0.00 and 1.
+- Whole worlds with `nearest`, 1024 by 512, centred on 100 east: at most 0.2 percent of the pixels changed on Lambert azimuthal, Mollweide, Robinson and Equal Earth, where a line is squeezed into a point or the size was held to 40 megapixels.
+- Vector files: every vertex within 1e-7 m of `project` for the single point, and back within 1e-9 degrees. Robinson within 5e-5, as for points.
+- Speed: 40 megapixels take 16 s with `nearest` and 30 s with `smooth`, the way back included. Without numpy about 12 s for each megapixel.
+
 ### T-20261221-8 · 2026-12-21 · unittest (tests/), one process per file · Windows · 592 passed, 2 skipped
 - Sub-hex lattice: for every ratio from 2 to 12, flat and pointed, each large hex owns exactly ratio squared small ones, with no gap, no overlap and no number used twice.
 - Shared sides: 587 child maps of one hexcrawl (ratios 2, 5, 6, 12) hold 1,162 small hexes seen on a second map, 0 differ. Blocks of neighbouring child maps of a world agree the same way.

@@ -46,7 +46,7 @@ Pick one before building. Option 2 is the closest to what `gen tectonic` already
 
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
-| W9 | Convert a map picture from one projection to another, in either direction, without the output degrading. The named pair is equidistant conic and equirectangular. A free converter people use now was called too lossy for more than tracing over. A related use: recentre a projection on a chosen continent | No. `project` converts one point at a time in six projections (Web Mercator, equirectangular, Mollweide, Lambert azimuthal equal-area, Robinson, Equal Earth) with `--lon0` and `--lat0` | No equidistant conic. No command reprojects a whole picture or a whole vector file. [formats-and-tools.md](../../references/formats-and-tools.md) points to GDAL for warps. Resampling always costs something, so the bar would be a measured round-trip error and an output sized so no source pixel is thrown away. Vector layers can move between projections exactly |
+| W9 | Convert a map picture from one projection to another, in either direction, without the output degrading. The named pair is equidistant conic and equirectangular. A free converter people use now was called too lossy for more than tracing over. A related use: recentre a projection on a chosen continent | Shipped in 1.13.0: `project MAP --from equirectangular --to eqdc` moves a whole picture or vector file, both ways, with `--center` and `--back`. With `--sample nearest` every pixel comes back; the error of `smooth` is measured and printed | Sphere only. 16-bit heightmaps are refused. Labels in a picture turn with the map |
 
 ## Hex maps
 
