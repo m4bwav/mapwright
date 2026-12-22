@@ -12,9 +12,9 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 77 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 120 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
-**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Then a map that came in as a picture, with its climates and with plates fitted to its land. Last row: two maps before and after `edit`.
+**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Then a map that came in as a picture, with its climates and with plates fitted to its land. Then two maps before and after `edit`. Last row: a map today, what its plates do in fifty million years, the map they leave, and a world made by moving plates from the start.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/picture-before.jpg" width="24%" alt="a flat-coloured map picture"></a>
@@ -37,6 +37,10 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Edits"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-after.jpg" width="24%" alt="the same world with a bay filled, a new range, a new island and a turned river"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Edits"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-import-before.jpg" width="24%" alt="an imported map before any edit"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Edits"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/edit-import-after.jpg" width="24%" alt="the same imported map with a new island, a new range and a coast cut back"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Drift"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/drift-map-before.jpg" width="24%" alt="an imported map in the fantasy style"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Drift"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/drift-map-strip.jpg" width="24%" alt="six stages of its plates over fifty million years"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Drift"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/drift-map-after.jpg" width="24%" alt="the same lands fifty million years later"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Drift"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/drift-strip.jpg" width="24%" alt="a world made by moving plates, in six stages"></a>
 </p>
 
 **Made from scratch.**
