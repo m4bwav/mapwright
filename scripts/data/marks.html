@@ -61,6 +61,7 @@ const TOOLS = {
   mountains: { name: "Mountains", how: "Drag an outline around a range." },
   sea: { name: "Sea colour", how: "Click the sea if it is not blue." },
   water: { name: "Water", how: "Click once in every sea and lake. For a map drawn in lines." },
+  river: { name: "Rivers", how: "Click a river if rivers are thin lines or not blue. Zoom in and hit its darkest part." },
   border: { name: "Borders", how: "Click a border line between realms. Zoom in to hit it." },
   scale: { name: "Scale", how: "Drag along the scale bar, or between two towns, and give the length." }
 };
@@ -110,7 +111,7 @@ function list(focus) {
   $("none").hidden = marks.length > 0;
 }
 function put(m) {
-  if (["sea", "border", "scale"].includes(m.t)) marks = marks.filter(q => q.t !== m.t);      // one of each
+  if (["sea", "river", "border", "scale"].includes(m.t)) marks = marks.filter(q => q.t !== m.t);      // one of each
   marks.push(m); list(m.t === "place"); draw();
 }
 function thin(p, far) {
@@ -138,7 +139,7 @@ $("sheet").addEventListener("pointerdown", ev => {
   const p = spot(ev);
   if (tool === "place") put({ t: tool, kind: $("kind").value, name: "", a: p });
   else if (tool === "water") { $("outline").checked = true; put({ t: tool, a: p }); }
-  else if (tool === "sea" || tool === "border") put({ t: tool, colour: colour(p) });
+  else if (["sea", "river", "border"].includes(tool)) put({ t: tool, colour: colour(p) });
   else { $("sheet").setPointerCapture(ev.pointerId); line = [p]; }
 });
 $("sheet").addEventListener("pointermove", ev => {
@@ -171,7 +172,7 @@ $("style").onchange = () => { if (result) flip(true); };
 $("go").onclick = async () => {
   const of = t => marks.filter(m => m.t === t), sc = of("scale")[0];
   const q = { ignore: of("ignore").map(m => [...m.a, ...m.b]), places: of("place").map(m => ({ kind: m.kind, name: m.name, x: m.a[0], y: m.a[1] })),
-    outline: $("outline").checked, water: of("water").map(m => m.a), mountains: of("mountains").map(m => m.p), sea: (of("sea")[0] || {}).colour, border: (of("border")[0] || {}).colour,
+    outline: $("outline").checked, water: of("water").map(m => m.a), mountains: of("mountains").map(m => m.p), sea: (of("sea")[0] || {}).colour, river: (of("river")[0] || {}).colour, border: (of("border")[0] || {}).colour,
     scale: sc && { a: sc.a, b: sc.b, km: sc.km }, shaded: $("shaded").checked, high_m: Number($("high").value) || null, cells: Number($("cells").value) };
   busy = true; $("go").disabled = true; $("sheet").classList.add("busy"); say(["Reading the picture. This takes a few seconds, longer in fine detail."]);
   try {

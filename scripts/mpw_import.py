@@ -300,6 +300,7 @@ def read_picture(path, opts):
         for y in range(int(y0 // k), min(h, int(math.ceil(y1 / float(k))))):
             for x in range(int(x0 // k), min(w, int(math.ceil(x1 / float(k))))):
                 ink[y][x] = 1
+    skip = [bytearray(r) for r in ink] if outline and opts.get("river_colour") else None
     if outline:
         import mpw_outline
         for x, y in opts.get("sea_at") or ():
@@ -314,7 +315,8 @@ def read_picture(path, opts):
         except ValueError as e:
             raise ValueError("%s: %s" % (os.path.basename(path), e))
         L.notes.append("land and sea told apart by the coast line, with gaps in it up to %.0f pixels closed (--gap); a lake "
-                       "is land unless --sea-at points into it, and rivers drawn as lines are not read" % (gap * k))
+                       "is land unless --sea-at points into it%s" % (gap * k, " or its shore has the colour of the rivers" if skip else
+                                                                    ", and rivers drawn as lines want --river-colour"))
     _vote_ink(water, ink, w, h)
     marks = [bytearray(w) for _ in range(h)]
     if opts.get("mountain_colour"):
@@ -361,6 +363,27 @@ def read_picture(path, opts):
                     water[y][x] = 1 - value
     if dropped:
         L.notes.append("%d specks under %d pixels dropped (--min-px)" % (dropped, max(least, isle)))
+    if opts.get("river_colour"):
+        import mpw_lines
+        if skip is None:
+            skip = [bytearray(w) for _ in range(h)]
+            for x0, y0, x1, y1 in opts.get("ignore") or ():
+                for y in range(int(y0 // k), min(h, int(math.ceil(y1 / float(k))))):
+                    for x in range(int(x0 // k), min(w, int(math.ceil(x1 / float(k))))):
+                        skip[y][x] = 1
+        lines, lakes = mpw_lines.rivers(img, R.parse_hex(opts["river_colour"]), mpw_lines.TOL if tol == 40.0 else tol, skip,
+                                        water)
+        n = 0
+        for comp in blobs(lakes, w, h):
+            if sum(water[y][x] for x, y in comp) < len(comp) // 2:
+                n += 1
+                for x, y in comp:
+                    water[y][x] = 1
+        if not lines and not n:
+            raise ValueError("%s: --river-colour matches no line on the land" % os.path.basename(path))
+        kx, ky = L.w / w, L.h / h
+        L.rivers = (L.rivers or []) + [[(p[0] * kx, p[1] * ky) for p in ln] for ln in lines]
+        L.notes.append("%d river lines and %d lake shores read by their colour; parts under roads and names are bridged" % (len(lines), n))
     L.water = water
     if opts.get("border_colour"):
         import mpw_regions

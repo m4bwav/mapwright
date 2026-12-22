@@ -6,6 +6,14 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-24 · 2026-12-22 · 1.37.0: `import --river-colour` reads rivers and lakes drawn as lines
+- because: `import` took thin blue areas as rivers, so rivers drawn as fine lines on paper were lost, and lakes on a line map had to be named by hand (a gap in wishlist W1).
+- files: scripts/mpw_lines.py (new), scripts/mpw_import.py, scripts/mpw.py, scripts/mpw_marks.py, scripts/data/marks.html, tests/test_outline.py, tests/test_marks.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `--river-colour #rrggbb` follows lines of that colour on the land, also where a thin line has blended with the paper. Works with and without `--outline`.
+- A closed line of that colour is the shore of a lake.
+- Coloured edges of letters are left out: they lie against darker ink, and rivers do not.
+- The marking page has a Rivers tool that picks the colour off the picture.
+
 ### C-20261222-23 · 2026-12-22 · 1.36.0: `import --outline` reads maps drawn in lines
 - because: an ink map on paper has the same colour at sea and on land, and `import` finds the sea by its colour, so such a map was refused or came in wrong (a gap in wishlist W1).
 - files: scripts/mpw_outline.py (new), scripts/mpw_import.py, scripts/mpw.py, scripts/mpw_marks.py, scripts/data/marks.html, tests/test_outline.py (new), tests/test_marks.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

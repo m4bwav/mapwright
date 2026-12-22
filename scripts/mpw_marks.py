@@ -86,7 +86,7 @@ class Marks:
                 args += ["--sea-at", "%g,%g" % (min(p[0], self.w - 1), min(p[1], self.h - 1))]
         elif water:
             raise ValueError("points in the water go with a coast that is a drawn line")
-        for k in ("sea", "border"):
+        for k in ("sea", "river", "border"):
             if q.get(k):
                 args += ["--%s-colour" % k, R.hexc(R.parse_hex(str(q[k])))]
         if q.get("scale"):

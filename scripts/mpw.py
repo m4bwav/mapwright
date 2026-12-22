@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.36.0"
+VERSION = "1.37.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1841,7 +1841,7 @@ def cmd_import(a):
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
             polygons=a.polygons, ignore=boxes, outline=a.outline, sea_at=seas, gap=a.gap,
             mountain_colour=a.mountain_colour, mountain_box=peaks,
-            find_mountains=not a.no_find_mountains, border_colour=a.border_colour,
+            find_mountains=not a.no_find_mountains, border_colour=a.border_colour, river_colour=a.river_colour,
             height_colours=a.height_colours, height_bands=a.height_bands, shaded_relief=a.shaded_relief, biome_colours=a.biome_colours)
     except (ValueError, OSError) as e:
         die(str(e))
@@ -2991,6 +2991,7 @@ def build_parser():
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
     s.add_argument("--mountain-colour", help="picture: #rrggbb the mountains are drawn in, to estimate heights")
     s.add_argument("--border-colour", help="picture: #rrggbb of the lines between realms, solid or dashed")
+    s.add_argument("--river-colour", help="picture: #rrggbb the rivers are drawn in, when they are thin lines or not blue; a closed line is a lake")
     s.add_argument("--shaded-relief", nargs="?", const="nw", choices=("nw", "ne", "sw", "se"),
                    help="picture: estimate heights from its light and shadow; the light comes from the upper left unless you name "
                         "another corner")

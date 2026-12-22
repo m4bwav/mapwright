@@ -58,6 +58,7 @@ Bars: the folder made by the page and the one made by the printed command have t
 Problem: on an ink map the sea has the colour of the land, and the import finds the sea by colour.
 
 - `scripts/mpw_outline.py`: flood from the edge or from `--sea-at` over what is not a line, held away from the lines by half a gap, then grown back to them. Widths are tried from narrow to wide until the land area holds twice running.
-- Not done: rivers drawn as lines, lakes nobody named, hatching thick enough to close a sea.
+- 1.37.0: `--river-colour` reads rivers and closed lake shores by the colour of their lines (`scripts/mpw_lines.py`).
+- Not done: rivers in the same ink as the roads, lakes in that ink that nobody named, hatching thick enough to close a sea.
 
 Bar: at least 95 percent of cells on the right side for line maps 1000 pixels wide, with gaps up to 8 pixels. Met: 96.8 percent at worst (TESTS.md T-20261222-24).

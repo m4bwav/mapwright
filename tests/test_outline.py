@@ -13,14 +13,14 @@ import mpw_import as I  # noqa: E402
 import mpw_read as R  # noqa: E402
 
 W, H = 400, 300
-PAPER, INK = (226, 208, 165), (70, 50, 30)
+PAPER, INK, BLUE = (226, 208, 165), (70, 50, 30), (70, 96, 122)
 
 
 def island(cx, cy, r, n=720):
     return [(cx + r * math.cos(t) * (1 + 0.15 * math.sin(3 * t)), cy + r * math.sin(t)) for t in (2 * math.pi * i / n for i in range(n))]
 
 
-def paper(lines, gaps=(), px=1.3):
+def paper(lines, gaps=(), px=1.3, blue=()):
     """Dots of ink along the lines on spotted paper that darkens to the right; no ink near the gaps, given as (x, y, width)."""
     rnd = random.Random(3)
     rows = []
@@ -30,7 +30,7 @@ def paper(lines, gaps=(), px=1.3):
             d = rnd.randint(-6, 6) - 50 * x // W
             r += bytes(v + d for v in PAPER)
         rows.append(r)
-    for line in lines:
+    for line, ink in [(ln, BLUE) for ln in blue] + [(ln, INK) for ln in lines]:
         for (x0, y0), (x1, y1) in zip(line, line[1:]):
             n = int(2 * math.hypot(x1 - x0, y1 - y0)) + 1
             for i in range(n):
@@ -39,7 +39,7 @@ def paper(lines, gaps=(), px=1.3):
                     continue
                 for q in range(max(0, int(y - px)), min(H, int(y + px) + 1)):
                     for p in range(max(0, int(x - px)), min(W, int(x + px) + 1)):
-                        rows[q][3 * p:3 * p + 3] = bytes(INK)
+                        rows[q][3 * p:3 * p + 3] = bytes(ink)
     return rows
 
 
@@ -99,6 +99,25 @@ class Outline(unittest.TestCase):
         self.assertLess(self.wrong(L, self.inside(a)), 0.02)
         self.assertEqual(sum(1 - v for r in L.water[:20] for v in r), 0)
         self.assertEqual(sum(1 - v for r in L.water[40:80] for v in r[310:350]), 0)
+
+    def test_rivers_and_lakes_by_the_colour_of_their_lines(self):
+        a, lake = island(180, 150, 110), island(150, 120, 14)
+        river = [(200 + 2 * i, 130 + i + 5 * math.sin(i / 6)) for i in range(0, 36)]
+        road = [(100, 170), (250, 175)]                 # drawn over the river, in ink
+        rows = paper([a + a[:1], road], px=1, blue=[river, lake + lake[:1]])
+        L = self.read(rows, river_colour="#46607a")
+        kx, ky = L.w / W, L.h / H
+        got = [(x0 + (x1 - x0) * i / 9, y0 + (y1 - y0) * i / 9) for ln in L.rivers for (x0, y0), (x1, y1) in zip(ln, ln[1:]) for i in range(10)]
+        for x, y in river[3:-3]:
+            self.assertLess(min(math.hypot(p / kx - x, q / ky - y) for p, q in got), 5)
+        for p, q in got:
+            self.assertLess(min(math.hypot(p / kx - x, q / ky - y) for x, y in river), 4)       # neither road, coast nor lake shore
+        ky, kx = len(L.water) / H, len(L.water[0]) / W
+        self.assertTrue(L.water[int(120 * ky)][int(150 * kx)])
+        self.assertFalse(L.water[int(150 * ky)][int(150 * kx)])
+        self.assertFalse(self.read(rows).water[int(120 * ky)][int(150 * kx)])
+        with self.assertRaisesRegex(ValueError, "no line on the land"):
+            self.read(rows, river_colour="#ff00ff")
 
     def test_refusals(self):
         a = island(180, 150, 90)

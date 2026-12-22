@@ -92,8 +92,9 @@ class Marks(unittest.TestCase):
     def test_a_drawn_coast_and_points_in_the_water(self):
         out, _, _ = self.start("line")
         m = K.Marks(self.png, out, "atlas")
-        args, files_ = m.command(dict(outline=True, water=[[20, 30], [m.w, m.h]]))
+        args, files_ = m.command(dict(outline=True, river="#46607A", water=[[20, 30], [m.w, m.h]]))
         self.assertEqual(args[1:6], ["--outline", "--sea-at", "20,30", "--sea-at", "%d,%d" % (m.w - 1, m.h - 1)])
+        self.assertEqual(args[6:8], ["--river-colour", "#46607a"])
         self.assertEqual(files_, {})
         with self.assertRaisesRegex(ValueError, "drawn line"):
             m.command(dict(water=[[20, 30]]))
