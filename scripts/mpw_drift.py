@@ -523,7 +523,7 @@ def ground(r, M, seed, steps):
         elif any(r.who[o] != r.who[c] and (r.who[o], r.who[c]) in under for o, _ in P.around(c, nx, ny)):
             v -= 2.2                                # a trench
         if z[c] >= 0:
-            v = max(v, 0.01)
+            v = max(v, min(z[c], 0.01))
         H.append(v * 1000.0 / (G.ELEV_LAND if v >= 0 else G.ELEV_SEA))
         upl.append(min(0.9, left[c] / 5.0) if r.when[c] > r.t - 10.0 else 0.0)
     for part in P.pieces([h < 0 for h in H], nx, ny):       # a scrap of sea caught between continents silts up; an inland sea stays
