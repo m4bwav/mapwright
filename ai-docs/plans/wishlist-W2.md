@@ -30,3 +30,21 @@ Problem: a world could only be made from a seed or an import. To move one coast,
 - Erosion does not run again: a raised range is a smooth ridge with some roughness.
 - A river cannot be led uphill. The command says so and writes nothing.
 - An edit smaller than a cell does nothing.
+
+## Drawing page (second pass, 1.32.0)
+
+Problem: an edit is typed as numbers, or drawn in a GIS. Most people who draw maps do neither.
+
+- `serve WORLD --edit --out NEW` opens a page on this computer: draw a line, a spot or an outline over the map, press Apply, and `edit` runs. The map and the report follow. `--in-place` works on the folder itself.
+- The page writes nothing of its own: each drawing is one entry of `edits`, the same that the command makes. `edit list`, `undo` and `check` work on the result.
+- Undo takes off the edits of this sitting, not older ones.
+- The points of a drawing also stand in a text box, so they can be typed or corrected, and the page can be used without a mouse.
+
+Bars:
+
+- An edit sent by the page gives the same bytes as the same edit typed.
+- Undoing everything gives the bytes of the first folder. The first folder is never written to unless `--in-place`.
+- The server answers only on 127.0.0.1, only to its own page: another site's request, a wrong host name or a missing key is refused.
+- A refused edit (a river uphill, no height given) changes nothing and shows the reason of the command.
+
+Limits: one person at a time; it shows the result after Apply, not while drawing.

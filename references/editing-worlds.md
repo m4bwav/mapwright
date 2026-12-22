@@ -4,6 +4,8 @@
 
 A point is `x,y` in map units, 0 to 1000 along the longer side, y down, as in `zoom --window`. It can also be the name of a place on the map. Several points make a line. With `--fill` they are an outline.
 
+**A page to draw on** (1.32.0): `serve world --edit --out world2 --open`. The person drags a line, clicks a spot or outlines an area over the map, sets height and reach, and presses Apply; the page runs the same edit, shows the report and redraws. Offer it when someone wants to try things out or cannot give coordinates. It runs until stopped, so start it in the background, give the person the printed address, and read what they did with `edit world2 list`. Undo on the page takes off only what was done in this sitting. The points are also a text box, so town names and typed points work there too.
+
 A GeoJSON file can stand in for the points: `edit world land plan.geojson --reach 20 --out world2` (1.17.0). Open the world's `features.geojson` in QGIS or another GIS, draw points, lines or outlines over it without reprojecting, and save them. Every shape becomes one edit; an outline is filled.
 
 | Action | `--by` | `--reach`, each side of the points | What it does |

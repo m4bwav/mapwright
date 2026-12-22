@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mapwright: draw on the map</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root { --ink: #22282b; --soft: #5b666b; --line: #c9ced0; --paper: #f5f4f0; --panel: #ffffff; --pen: #a3341f; --pick: #1f5f7a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-columns: 1fr 330px; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
+#view { overflow: auto; height: 100vh; }
+#sheet { position: relative; width: 100%; min-width: 320px; margin: 0 auto; touch-action: none; cursor: crosshair; }
+#sheet img { display: block; width: 100%; user-select: none; -webkit-user-drag: none; }
+#sheet svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#sheet.busy { opacity: .55; cursor: progress; }
+#side { height: 100vh; overflow: auto; scrollbar-gutter: stable; background: var(--panel); border-left: 1px solid var(--line); padding: 14px 16px 24px; }
+h1 { font-size: 18px; margin: 0 0 2px; }
+h2 { font-size: 13px; margin: 18px 0 6px; color: var(--soft); font-weight: 600; }
+p { margin: 4px 0; }
+.soft { color: var(--soft); font-size: 13px; }
+.tools { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { min-height: 38px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--pick); }
+button:disabled { color: #a5adb0; cursor: default; }
+button[aria-pressed="true"] { background: var(--pick); border-color: var(--pick); color: #fff; }
+button.go { background: var(--pen); border-color: var(--pen); color: #fff; font-weight: 600; }
+button.go:disabled { background: #e3d3cf; border-color: #e3d3cf; color: #fff; }
+:focus-visible { outline: 3px solid #e0a63a; outline-offset: 1px; }
+.row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.row > label { flex: 1; }
+.row input[type=number] { width: 92px; }
+input[type=number], textarea, select { border: 1px solid #98a2a6; border-radius: 5px; padding: 5px 7px; background: #fff; }
+textarea { width: 100%; height: 62px; resize: vertical; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+.two { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+#say { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #eef1f0; font-size: 13.5px; }
+#say.bad { background: #fae6e1; color: #7c1f0e; }
+#say p { margin: 3px 0; }
+ol { margin: 4px 0; padding-left: 22px; font-size: 13.5px; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
+  #view, #side { height: auto; }
+  #side { border-left: 0; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<main id="view"><div id="sheet"><img id="map" alt="The map as it is now"><svg id="over" aria-hidden="true"></svg></div></main>
+<aside id="side">
+  <h1 id="title">Map</h1>
+  <p class="soft">Saved in the folder <b id="folder"></b> after every change.</p>
+
+  <h2>What to change</h2>
+  <div class="tools" id="tools"></div>
+  <p id="how" class="soft"></p>
+
+  <div class="row" id="by-row"><label for="by" id="by-label"></label><input id="by" type="number"> <span id="by-unit"></span></div>
+  <div class="row" id="way-row"><label for="way">Move the coast</label><select id="way"><option value="1">out to sea</option><option value="-1">inland</option></select></div>
+  <div class="row" id="reach-row"><label for="reach" id="reach-label">Reach to each side</label><input id="reach" type="number" min="1" max="1000"> <span>km</span></div>
+  <label class="check" id="fill-row"><input id="fill" type="checkbox"> <span>Fill the outline I draw</span></label>
+  <label class="check" id="lakes-row"><input id="lakes" type="checkbox"> <span>Let lakes stand in new hollows</span></label>
+  <label class="check" id="keep-row"><input id="keep" type="checkbox"> <span>Rivers keep their beds and cut through</span></label>
+
+  <h2><label for="points">Points of the drawing</label></h2>
+  <textarea id="points" spellcheck="false" placeholder="Draw on the map, or type: 420,310 500,280 or the name of a town, one to a line"></textarea>
+  <div class="two"><button class="go" id="go">Apply</button><button id="clear">Clear</button><button id="undo">Undo</button></div>
+  <div id="say" role="status" aria-live="polite" hidden></div>
+
+  <h2>Changes so far</h2>
+  <ol id="edits"></ol>
+  <p id="none" class="soft">None yet.</p>
+
+  <h2>View</h2>
+  <div class="row"><label for="style">Style</label><select id="style"></select></div>
+  <div class="row"><span style="flex:1">Zoom</span><button id="out" aria-label="Zoom out">&minus;</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
+</aside>
+<script>
+"use strict";
+const KEY = "@@KEY@@", $ = id => document.getElementById(id);
+const TOOLS = {
+  raise: { name: "Raise", how: "Drag along the crest of a range, or click for one hill.", by: [1200, "Height at the crest", "m"], reach: 60, fill: 1, lakes: 1, keep: 1 },
+  lower: { name: "Lower", how: "Drag along a valley, or click for one hollow.", by: [400, "Depth in the middle", "m"], reach: 60, fill: 1, lakes: 1 },
+  river: { name: "River", how: "Drag from where the water leaves its bed to where it should run. Water does not run uphill." },
+  land: { name: "Land", how: "Drag or click in the sea to make land.", reach: 30, fill: 1 },
+  sea: { name: "Sea", how: "Drag or click on land to flood it.", reach: 30, fill: 1 },
+  coast: { name: "Coast", how: "Drag along a stretch of coast to move it.", by: [15, "By how far", "km"], reach: 80, way: 1 }
+};
+let S = null, tool = "raise", pts = [], line = null, zoom = 1, busy = false;
+const kept = {};
+
+function field(id, on) { $(id + "-row").hidden = !on; }
+function pick(t) {
+  if (S) kept[tool] = { by: $("by").value, reach: $("reach").value };
+  tool = t;
+  const d = TOOLS[t], k = kept[t] || {}, km = S ? S.km : 1;
+  for (const b of $("tools").children) b.setAttribute("aria-pressed", String(b.dataset.tool === t));
+  $("how").textContent = d.how;
+  field("by", d.by); field("reach", d.reach); field("fill", d.fill); field("lakes", d.lakes); field("keep", d.keep); field("way", d.way);
+  if (d.by) { $("by-label").textContent = d.by[1]; $("by-unit").textContent = d.by[2]; $("by").value = k.by || (d.by[2] === "km" ? Math.round(d.by[0] * km) : d.by[0]); }
+  if (d.reach) $("reach").value = k.reach || Math.round(d.reach * km);
+  if (!d.fill) $("fill").checked = false;
+  draw();
+}
+function draw() {
+  const o = $("over"), e = S && S.extent;
+  if (!e) return;
+  o.setAttribute("viewBox", e[0] + " " + e[1] + " " + (e[2] - e[0]) + " " + (e[3] - e[1]));
+  o.replaceChildren();
+  const add = (n, a) => { const q = document.createElementNS("http://www.w3.org/2000/svg", n); for (const k in a) q.setAttribute(k, a[k]); o.append(q); };
+  const real = pts.filter(p => typeof p !== "string");
+  if (!real.length) return;
+  const w = TOOLS[tool].reach ? 2 * Number($("reach").value) / S.km : 0, full = $("fill").checked && real.length > 2;
+  const at = real.map(p => p.join(",")).join(" ") + (real.length === 1 ? " " + (real[0][0] + 0.01) + "," + real[0][1] : "");
+  const both = { points: at, "stroke-linecap": "round", "stroke-linejoin": "round" };
+  if (w > 0) add(full ? "polygon" : "polyline", { ...both, fill: full ? "#a3341f" : "none", stroke: "#a3341f", "stroke-width": w, opacity: 0.18 });
+  add(full ? "polygon" : "polyline", { ...both, fill: "none", stroke: "#ffffff", "stroke-width": 6 / zoom });
+  add(full ? "polygon" : "polyline", { ...both, fill: "none", stroke: "#a3341f", "stroke-width": 3 / zoom });
+  if (tool === "river" && real.length > 1) { const q = real[real.length - 1]; add("circle", { cx: q[0], cy: q[1], r: 6 / zoom, fill: "#a3341f", stroke: "#fff", "stroke-width": 1.5 / zoom }); }
+}
+function write() { $("points").value = pts.map(p => typeof p === "string" ? p : p.join(",")).join(pts.some(p => typeof p === "string") ? "\n" : " "); ready(); }
+function read() {
+  pts = [];
+  for (const row of $("points").value.split("\n")) {
+    const t = row.trim();
+    if (!t) continue;
+    if (/^[\d\s.,-]+$/.test(t)) for (const m of t.matchAll(/(-?[\d.]+)\s*,\s*(-?[\d.]+)/g)) pts.push([Number(m[1]), Number(m[2])]);
+    else pts.push(t);
+  }
+  draw(); ready();
+}
+function ready() { $("go").disabled = busy || !pts.length; $("clear").disabled = busy || !pts.length; $("undo").disabled = busy || !S || S.undo < 1; }
+function thin(p, far) {                       // keep the bends of a hand-drawn line, drop the rest
+  if (p.length < 3) return p;
+  const a = p[0], b = p[p.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+  let most = 0, at = 0;
+  for (let i = 1; i < p.length - 1; i++) {
+    const d = n < 1e-6 ? Math.hypot(p[i][0] - a[0], p[i][1] - a[1]) : Math.abs(dy * (p[i][0] - a[0]) - dx * (p[i][1] - a[1])) / n;
+    if (d > most) { most = d; at = i; }
+  }
+  return most <= far ? [a, b] : thin(p.slice(0, at + 1), far).slice(0, -1).concat(thin(p.slice(at), far));
+}
+function spot(ev) {
+  const r = $("sheet").getBoundingClientRect(), e = S.extent, f = v => Math.round(v * 10) / 10;
+  const x = e[0] + (ev.clientX - r.left) / r.width * (e[2] - e[0]), y = e[1] + (ev.clientY - r.top) / r.height * (e[3] - e[1]);
+  return [f(Math.min(e[2], Math.max(e[0], x))), f(Math.min(e[3], Math.max(e[1], y)))];
+}
+$("sheet").addEventListener("pointerdown", ev => {
+  if (!S || busy || ev.button) return;
+  ev.preventDefault(); $("sheet").setPointerCapture(ev.pointerId);
+  line = [spot(ev)]; pts = line; draw();
+});
+$("sheet").addEventListener("pointermove", ev => {
+  if (!line) return;
+  const p = spot(ev), q = line[line.length - 1];
+  if (Math.hypot(p[0] - q[0], p[1] - q[1]) * zoom > 2) { line.push(p); draw(); }
+});
+for (const n of ["pointerup", "pointercancel"]) $("sheet").addEventListener(n, () => {
+  if (!line) return;
+  const all = line; line = null;
+  const long = all.some(p => Math.hypot(p[0] - all[0][0], p[1] - all[0][1]) * zoom > 5);
+  pts = long ? thin(all, 1.5 / zoom) : [all[0]];
+  draw(); write();
+});
+function say(lines, bad) {
+  const s = $("say"); s.hidden = !lines.length; s.className = bad ? "bad" : "";
+  s.replaceChildren(...lines.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
+}
+function show(s) {
+  S = s;
+  document.title = s.title + ": draw on the map"; $("title").textContent = s.title; $("folder").textContent = s.folder;
+  $("edits").replaceChildren(...s.edits.map(t => { const q = document.createElement("li"); q.textContent = t.replace(/^\s*\d+[.:]?\s*/, ""); return q; }));
+  $("none").hidden = s.edits.length > 0;
+  if (!$("style").options.length) { for (const n of s.styles) $("style").add(new Option(n, n)); $("style").value = s.style; }
+}
+function picture() {
+  return new Promise(done => { const m = $("map"); m.onload = m.onerror = done; m.src = "/map.svg?style=" + encodeURIComponent($("style").value) + "&n=" + Date.now(); });
+}
+async function send(path, body) {
+  busy = true; $("sheet").classList.add("busy"); ready(); say(["Working. Water, climate, towns and roads run again; a large map takes longer."]);
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Mapwright": KEY }, body: JSON.stringify(body) });
+    const s = await r.json();
+    if (!r.ok) { say([s.error, "Nothing was changed."], true); return; }
+    show(s); pts = []; write(); await picture(); say(s.report.slice(1));
+  } catch (e) {
+    say(["No answer from mapwright. Is the command still running in its window?"], true);
+  } finally {
+    busy = false; $("sheet").classList.remove("busy"); draw(); ready();
+  }
+}
+$("go").onclick = () => {
+  const d = TOOLS[tool], q = { do: tool, points: pts }, n = id => $(id).value === "" ? null : Number($(id).value);
+  if (d.by) q.by = d.by[2] === "km" ? (n("by") === null ? null : n("by") / S.km * Number($("way").value)) : n("by");
+  if (d.reach && n("reach") !== null) q.reach = n("reach") / S.km;
+  if (d.fill) q.fill = $("fill").checked;
+  if (d.lakes) q.lakes = $("lakes").checked;
+  if (d.keep) q.keep_rivers = $("keep").checked;
+  send("/edit", q);
+};
+$("undo").onclick = () => send("/undo", {});
+$("clear").onclick = () => { pts = []; draw(); write(); };
+$("points").addEventListener("input", read);
+$("reach").addEventListener("input", draw); $("fill").addEventListener("change", draw);
+$("style").onchange = picture;
+function scale(z) { zoom = Math.min(8, Math.max(1, z)); $("sheet").style.width = 100 * zoom + "%"; draw(); }
+$("in").onclick = () => scale(zoom * 1.5); $("out").onclick = () => scale(zoom / 1.5); $("fit").onclick = () => scale(1);
+addEventListener("keydown", ev => {
+  if (ev.key === "Escape") $("clear").onclick();
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter" && !$("go").disabled) $("go").onclick();
+});
+for (const t in TOOLS) { const b = document.createElement("button"); b.textContent = TOOLS[t].name; b.dataset.tool = t; b.onclick = () => pick(t); $("tools").append(b); }
+fetch("/state").then(r => r.json()).then(s => { show(s); pick("raise"); picture(); ready(); });
+</script>
+</body>
+</html>

@@ -8,6 +8,11 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-20 · 2026-12-22 · unittest (tests/), one process per file, and the drawing page · Windows · 675 passed, 2 skipped
+- An edit sent by the page and the same edit typed give the same bytes in every file; undo gives back the bytes of the first folder, which is never written to.
+- Eleven bad requests (no height, one point for a river, outside the map, unknown keys, 3,000 points, broken JSON) are refused and write nothing. Without the key of the page, with a wrong key or under another host name the answer is 403.
+- By hand in Chrome: a range, a coast moved out by 15 km (one new town), a river uphill refused with its reason, undo. No errors in the console. On 5,929 cells Apply took about 2 seconds.
+
 ### T-20261222-19 · 2026-12-22 · unittest (tests/), one process per file, and symbols placed from an imported map · Windows · 670 passed, 2 skipped
 - Eight held-out worlds drawn in the atlas style and imported. Share of the ground marked for mountains that is hill or mountain in the original (28 percent of the land is):
 

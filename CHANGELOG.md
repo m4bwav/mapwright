@@ -6,6 +6,13 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-19 · 2026-12-22 · 1.32.0: a page to draw changes on
+- because: an edit had to be typed as numbers or drawn in a GIS, which most people who draw maps do not use (gap in wishlist W2).
+- files: scripts/mpw_draw.py, scripts/data/draw.html, scripts/mpw.py, scripts/mpw_edit.py, tests/test_draw.py, references/editing-worlds.md, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `serve WORLD --edit --out NEW` opens a page on this computer: draw a range, a coast, land, sea or a river over the map and press Apply. It runs the same `edit` as the command, shows the report and draws the map again. Undo takes off what was done in this sitting. `--in-place` works on the folder itself, `--open` opens the browser.
+- The page loads nothing from the internet. The server answers on 127.0.0.1 only, and only to its own page.
+- A river refused for running uphill now says when the line met other water on the way.
+
 ### C-20261222-18 · 2026-12-22 · 1.31.0: drawn symbols placed from an imported map
 - because: `render PICTURE` drew mountains, hills and trees only where someone pointed, although `import` had worked out where they are (gap in wishlist W8). And a peak whose foot met a road, a river or a letter was filled with that colour.
 - files: scripts/mpw_texture.py, scripts/mpw.py, tests/test_texture.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
