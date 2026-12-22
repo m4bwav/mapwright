@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", "scripts"), HERE]
 import mpw_import as I  # noqa: E402
 import mpw_more as M  # noqa: E402
+import mpw_render as R  # noqa: E402
 import test_import as T  # noqa: E402
 
 
@@ -84,7 +85,6 @@ class Realms(unittest.TestCase):
     def test_borders_on_the_main_map(self):
         import mpw_borders as B
         import mpw_gen as G
-        import mpw_render as R
         w, kid, r = self.path("w"), self.path("kid"), self.path("wr")
         G.gen_world(5, 3000, w, raster_px=128, version="1.21.0")
         G.gen_region(w, (300, 300, 700, 700), 2000, kid, raster_px=128, version="1.21.0")
@@ -107,6 +107,49 @@ class Realms(unittest.TestCase):
         with self.assertRaises(ValueError):                     # realms of another map
             G.gen_world(6, 3000, self.path("w6"), raster_px=128, version="1.21.0")
             R.render_svg(self.path("w6"), realms=r)
+
+    def drawn(self, gap=0):
+        """Land in the sea, cut in two by a dashed line, with an islet, an island far out and specks of the same colour."""
+        w, h, rows = 600, 400, []
+        for y in range(h):
+            row = bytearray()
+            for x in range(w):
+                c = (160, 200, 230)
+                if 60 <= x < 460 and 50 <= y < 350 or 470 <= x < 482 and 180 <= y < 200 or 530 <= x < 590 and 20 <= y < 120:
+                    c = (200, 210, 150)
+                if 258 <= x < 262 and 50 <= y < 350 and y % 10 < 7 and not 180 <= y < 180 + gap:
+                    c = (123, 45, 98)
+                if (x // 3, y // 3) in ((40, 40), (45, 40), (120, 90)):
+                    c = (123, 45, 98)
+                row += bytes(c)
+            rows.append(row)
+        with open(self.path("p.png"), "wb") as f:
+            f.write(T.R.png_rgb_bytes(w, h, rows))
+        return self.path("p.png")
+
+    def test_borders_read_from_a_picture(self):
+        for gap in (0, 30):                                     # a town name may lie over the line
+            r = I.run_import([self.drawn(gap)], self.path("p%d" % gap), cells=4000, border_colour="#7b2d62")
+            self.assertEqual(r["layers"]["borders"], "read from the picture")
+            d = "p%d" % gap
+            realms = self.realms(d, "pr%d" % gap)
+            self.assertEqual(len(realms), 3)                    # two halves and the island far out
+            m, own = self.load(d, "mesh.json"), self.load("pr%d" % gap, "realms.json")["owner"]
+            sides = ([], [])
+            for i, o in enumerate(own):
+                x, y = m["x"][i] * 0.6, m["y"][i] * 0.6
+                if o >= 0 and 60 < x < 460:
+                    sides[x > 260].append(o)
+            most = [max(set(s), key=s.count) for s in sides]
+            self.assertNotEqual(*most)
+            for s, o in zip(sides, most):
+                self.assertGreater(s.count(o) / len(s), 0.95)
+            self.assertEqual([b for b in T.G.check(self.path(d)) if b[2] is False], [])
+            self.assertEqual([b for b in M.check(self.path("pr%d" % gap)) if not b[2]], [])
+
+    def test_a_colour_that_draws_no_border_is_refused(self):
+        with self.assertRaises(ValueError):
+            I.run_import([self.drawn()], self.path("no"), cells=2000, border_colour="#00ff00")
 
     def azgaar(self, states):
         rec = T.azgaar().split("\r\n")

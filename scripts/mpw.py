@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.21.0"
+VERSION = "1.22.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1830,7 +1830,7 @@ def cmd_import(a):
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
             polygons=a.polygons, ignore=boxes,
             mountain_colour=a.mountain_colour, mountain_box=peaks,
-            find_mountains=not a.no_find_mountains)
+            find_mountains=not a.no_find_mountains, border_colour=a.border_colour)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -2956,6 +2956,7 @@ def build_parser():
     s.add_argument("--river-px", type=float, default=3.0, help="picture: water up to twice this wide is a river")
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
     s.add_argument("--mountain-colour", help="picture: #rrggbb the mountains are drawn in, to estimate heights")
+    s.add_argument("--border-colour", help="picture: #rrggbb of the lines between realms, solid or dashed")
     s.add_argument("--no-find-mountains", action="store_true",
                    help="picture: do not look for mountain symbols by their shape")
     s.add_argument("--mountain-box", action="append", metavar="X0,Y0,X1,Y1",

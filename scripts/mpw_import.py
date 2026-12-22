@@ -316,6 +316,19 @@ def read_picture(path, opts):
     if dropped:
         L.notes.append("%d specks under %d pixels dropped (--min-px)" % (dropped, least))
     L.water = water
+    if opts.get("border_colour"):
+        import mpw_regions
+        mask = R.make_mask(img, colour=R.parse_hex(opts["border_colour"]), tol=opts.get("tol", 40.0))
+        for x0, y0, x1, y1 in opts.get("ignore") or ():
+            for y in range(int(y0 // k), min(h, int(math.ceil(y1 / float(k))))):
+                for x in range(int(x0 // k), min(w, int(math.ceil(x1 / float(k))))):
+                    mask[y][x] = 0
+        L.realm, n = mpw_regions.split(mask, water, w, h)
+        if not n:
+            raise ValueError("%s: --border-colour matches no line on the land" % os.path.basename(path))
+        L.realm_names = {i: "Realm %d" % i for i in range(1, n + 1)}
+        L.notes.append("%d areas read from the border lines; look at them, a gap in a line can join two and a narrow neck "
+                       "can split one" % n)
     if L.mount is None and opts.get("find_mountains", True):
         find_mountains(img, L, [[v / float(k) for v in box] for box in opts.get("ignore") or ()])
     return L, (w0, h0)
@@ -1351,7 +1364,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         ids = sorted(set(s["realm"]) - {0})
         data["realms"] = [base.realm_names.get(i) or "Realm %d" % i for i in ids]
         data["realm"] = [ids.index(v) if v else -1 for v in s["realm"]]
-        layers["borders"] = "imported"
+        layers["borders"] = "read from the picture" if opts.get("border_colour") else "imported"
         notes.append("%d realms with their borders kept; `gen realms --parent %s` draws them" % (len(ids), out))
     if kmu:
         data["kmu"] = round(kmu, 9)
