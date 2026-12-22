@@ -215,6 +215,28 @@ class Edit(unittest.TestCase):
             with self.assertRaises(ValueError):
                 E.shapes(self.w, path)
 
+    def test_maps_made_from_a_world_follow(self):
+        w, box = self.out("fw"), ["250,250", "330,300"]
+        shutil.copytree(self.w, w)
+        kid, plates, hexes = self.out("kid"), self.out("plates"), self.out("hexes")
+        self.cli("zoom", w, "--window", "200,200,400,400", "--cells", "2500", "--out", kid)
+        self.cli("gen", "tectonic", "--parent", w, "--fit", "--out", plates)
+        self.cli("gen", "realms", "--parent", w, "--out", hexes)
+        for d in (kid, plates, hexes):
+            self.assertIn("nothing changed", self.cli("remake", d))
+        w2 = self.out("fw2")
+        self.cli("edit", w, "raise", *(box + ["--by", "2500", "--out", w2]))
+        for d in (kid, plates, hexes):                      # from the edited copy
+            self.assertIn("files changed", self.cli("remake", d, "--parent", w2))
+            self.assertNotIn("FAIL", self.cli("check", d, "--no-labels") if d == kid else self.cli("check", d))
+        fresh = self.out("kid2")
+        self.cli("zoom", w2, "--window", "200,200,400,400", "--cells", "2500", "--out", fresh)
+        for fn in G.FILES:
+            self.assertEqual(data(kid, fn), data(fresh, fn), fn)
+        self.cli("edit", w2, "undo", "--in-place")          # and after a change in place
+        self.assertIn("files changed", self.cli("remake", kid))
+        self.assertFalse([p for p in os.listdir(self.tmp) if p.startswith(".remake")])
+
     def test_rename_an_edited_world(self):
         c = self.spot(lambda c: self.m["h"][c] < -0.25)
         d, _ = self.edit(self.w, "ren", "land", [(self.m["x"][c], self.m["y"][c])])

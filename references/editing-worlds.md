@@ -1,6 +1,6 @@
 # Editing a world
 
-`MPW edit WORLD ACTION POINT [POINT ...] --out NEW` (1.15.0) changes the ground, the coast or a river of a world folder, then reruns what depends on it and reports the changes. WORLD is generated or imported. A region is zoomed from its world: edit the world, then zoom again.
+`MPW edit WORLD ACTION POINT [POINT ...] --out NEW` (1.15.0) changes the ground, the coast or a river of a world folder, then reruns what depends on it and reports the changes. WORLD is generated or imported. A region is zoomed from its world: edit the world, then `remake` the region.
 
 A point is `x,y` in map units, 0 to 1000 along the longer side, y down, as in `zoom --window`. It can also be the name of a place on the map. Several points make a line. With `--fill` they are an outline.
 
@@ -37,4 +37,4 @@ python scripts/mpw.py edit world2 undo --in-place
 - Erosion does not run again. A raised range has a rounded crest with some roughness, not carved valleys. `zoom` adds detail.
 - Water does not run uphill. A river line that ends higher than it starts is refused. A line through a hill is cut, and the report gives the depth.
 - An edit smaller than one map cell does nothing. A world of 5,000 cells has cells of 14 units; make worlds you want to edit with `--cells 12000` or more.
-- Maps made from the world (regions, realms, cities, plates) do not follow. Make them again.
+- Maps made from the world do not follow by themselves. `remake region` (1.18.0) makes a folder again from its recipe, so a region, a realm map or a plate map follows its edited world. `remake region --parent world2` makes it from another folder. Drawings and other files the recipe did not make stay the old ones, and the command names them.

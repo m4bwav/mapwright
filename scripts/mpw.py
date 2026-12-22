@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.17.0"
+VERSION = "1.18.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2066,6 +2066,67 @@ def cmd_check_grid(a):
         print(json.dumps(out, indent=1))
 
 
+def cmd_remake(a):
+    """Make a folder again from its recipe, so a map cut from a world follows the world's edits."""
+    import shutil
+    import tempfile
+    d = os.path.abspath(a.dir)
+    if not os.path.isfile(os.path.join(d, "recipe.json")):
+        die("no recipe.json in " + a.dir)
+    with open(os.path.join(d, "recipe.json"), encoding="utf-8") as f:
+        rc = json.load(f)
+    kind, src = rc.get("kind"), d
+    old = {}
+    for fn in sorted(os.listdir(d)):
+        if os.path.isfile(os.path.join(d, fn)):
+            with open(os.path.join(d, fn), "rb") as f:
+                old[fn] = f.read()
+    up = os.path.dirname(d)
+    new = tempfile.mkdtemp(prefix=".remake-", dir=up)       # beside the folder, so paths to the parent stay right
+    try:
+        if a.parent:
+            if not os.path.isfile(os.path.join(a.parent, "recipe.json")):
+                die("no recipe.json in " + a.parent)
+            ref = os.path.relpath(os.path.abspath(a.parent), d).replace(os.sep, "/")
+            if isinstance(rc.get("parent"), dict) and "path" in rc["parent"]:
+                rc["parent"]["path"] = ref
+            elif rc.get("params", {}).get("parent"):
+                rc["params"]["parent"] = ref
+            else:
+                die("%s was not made from another folder, so it has no parent to change" % a.dir)
+            src = tempfile.mkdtemp(prefix=".remake-", dir=up)
+            for fn, raw in old.items():
+                with open(os.path.join(src, fn), "wb") as f:
+                    f.write(raw if fn != "recipe.json" else json.dumps(rc).encode("utf-8"))
+        if kind in GEO:
+            import mpw_geology as mod
+        elif kind in MORE:
+            import mpw_more as mod
+        else:
+            mod = _places() if kind in ("city", "dungeon", "battle") else _space() if kind in SPACE else _gen()
+        mod.regenerate(src, new)
+        made = [fn for fn in sorted(os.listdir(new)) if os.path.isfile(os.path.join(new, fn))]
+        changed = []
+        for fn in made:
+            with open(os.path.join(new, fn), "rb") as f:
+                raw = f.read()
+            if raw != old.get(fn):
+                changed.append(fn)
+                with open(os.path.join(d, fn), "wb") as f:
+                    f.write(raw)
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+        if src != d:
+            shutil.rmtree(src, ignore_errors=True)
+    print("%s: %s" % (a.dir, "made again, %d of %d files changed: %s" % (len(changed), len(made), ", ".join(changed)) if changed
+                      else "made again, nothing changed"))
+    left = [fn for fn in old if fn not in made]
+    if changed and left:
+        print("note: not made by the recipe, so still the old ones: " + ", ".join(left))
+
+
 def cmd_check(a):
     if a.range:
         return cmd_check_range(a)
@@ -2856,6 +2917,11 @@ def build_parser():
     s.add_argument("--in-place", action="store_true", help="write over the folder itself (undo still works)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_edit)
+
+    s = sub.add_parser("remake", help="make a folder again from its recipe, so a region, realm map or plate map follows an edited world")
+    s.add_argument("dir", help="recipe folder")
+    s.add_argument("--parent", help="make it from this folder instead of the one it came from")
+    s.set_defaults(fn=cmd_remake)
 
     s = sub.add_parser("import", help="turn a map made elsewhere (picture, heightmap, GeoJSON, Azgaar .map) into a "
                                       "world recipe folder, or a Watabou JSON export into a dungeon or city")
