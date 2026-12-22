@@ -10,6 +10,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -439,6 +440,62 @@ class TestRun(Base):
         run_cli("gen", "city", "--seed", "1", "--out", city)
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             run_cli("aistyle", city, "--look", "satellite", "--dry-run")
+
+    def client(self, answer):
+        """A Comfy whose server answers with answer(path); every request takes 5 s of a pretend clock."""
+        now, asked = [0], []
+
+        def call(method, url, data=None, headers=None, timeout=30):
+            now[0] += 5
+            asked.append(url[len("http://fake.test"):].split("?")[0])
+            got = answer(asked[-1], now[0])
+            if isinstance(got, Exception):
+                raise got
+            return 200, got if isinstance(got, bytes) else json.dumps(got).encode()
+        c = A.Comfy("http://fake.test", call)
+        return c, asked, lambda **kw: c.wait("job1", sleep=lambda s: None, clock=lambda: now[0], **kw)
+
+    DONE = {"job1": {"outputs": {"10": {"images": [{"filename": "a.png"}]}}, "status": {"status_str": "success"}}}
+
+    def test_time_behind_other_jobs_does_not_count(self):
+        behind = {"queue_running": [[1, "other"]], "queue_pending": [[2, "job1"]]}
+
+        def answer(path, now):
+            if path == "/queue":
+                return behind if now < 600 else {"queue_running": [[2, "job1"]], "queue_pending": []}
+            return self.DONE if now > 640 else {}
+        c, asked, wait = self.client(answer)
+        self.assertEqual(wait(timeout=60)["filename"], "a.png")
+        self.assertLess(asked.count("/queue"), asked.count("/history/job1"))
+        c, asked, wait = self.client(lambda path, now: behind if path == "/queue" else {})
+        with self.assertRaisesRegex(RuntimeError, "no result after 60 s"):
+            wait(timeout=60, queue_limit=300)
+        mine = {"queue_running": [[1, "job1"]], "queue_pending": [[2, "other"]]}
+        c, asked, wait = self.client(lambda path, now: mine if path == "/queue" else {})
+        with self.assertRaisesRegex(RuntimeError, "no result after 60 s"):
+            wait(timeout=60)
+        self.assertLess(len(asked), 20)
+
+    def test_unanswered_requests_are_asked_again(self):
+        missed = {"/history/job1": 3, "/view": 2}
+
+        def answer(path, now):
+            missed[path] -= 1
+            if missed[path] >= 0:
+                return urllib.error.URLError(TimeoutError("timed out")) if missed[path] else ConnectionResetError()
+            return self.DONE if path != "/view" else b"\x89PNG\r\n\x1a\nrest"
+        c, asked, wait = self.client(answer)
+        self.assertTrue(c.fetch(wait(timeout=900), sleep=lambda s: None).endswith(b"rest"))
+        self.assertEqual(asked, ["/history/job1"] * 4 + ["/view"] * 3)
+
+    def test_a_server_that_is_gone_ends_the_wait(self):
+        for lost in (ConnectionRefusedError(), urllib.error.URLError(ConnectionRefusedError())):
+            c, asked, wait = self.client(lambda path, now: lost)
+            with self.assertRaises(OSError):
+                wait(timeout=900)
+            self.assertEqual(len(asked), 5)
+            with self.assertRaises(OSError):
+                c.fetch({"filename": "a.png"}, sleep=lambda s: None)
 
     def test_measure_cli(self):
         p = self.out("flat.png")
