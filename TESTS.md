@@ -12,6 +12,21 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-1 · 2026-12-21 · unittest (tests/), one process per file · Windows · 542 passed, 2 skipped
+- New bars for `import`, on generated worlds (seeds 4, 7, 11, 23, 16000 cells) exported and imported again. Near means within 1.5 cell spacings.
+
+| Input | Land and sea agree | Original river cells found | Imported river cells that match one |
+|---|---|---|---|
+| heights.png + features.geojson | 98.6 to 98.8 % | 100 % | 96.9 to 100 % |
+| features.geojson | 98.5 to 98.9 % | 100 % | 90.7 to 100 % |
+| colour picture, 900 px | 98.7 to 99.6 % | 96.4 to 99.0 % | 84.3 to 93.3 % |
+
+- Bars set from this at 16000 cells: land and sea 98 %, original rivers found 95 %, imported rivers matching 90 % (vectors) and 80 % (picture). The unit tests run at 6000 cells with 97, 95 (picture 90) and 90, 85, 75.
+- Extra river cells come from rivers carried on to the sea where a one-cell inland sea fell between mesh points, and from narrow straits read as rivers in pictures.
+- Two real Azgaar saves (1.112.1 and 1.154.0, from its test fixtures, not kept here): every check bar passes. The first keeps its drawn rivers (1,383 cells, bed lowered in 330, at most 2,040 m, where its coarse heights and its rivers disagree); the second has no drawn river layer, so its rivers are computed.
+- `gen world --seed 4`: mesh.json and map.svg byte-identical to 1.5.0.
+- Bar 17 (continentality) read a false failure on an import with land on the map edge (x1.21 at 10-15 degrees); see C-20261221-1.
+
 ### T-20261214-1 · 2026-12-14 · unittest (python -m unittest discover -s tests) after `gen wfc --share` + mix sweep · Windows · 530 passed, 2 skipped, 1 failed of 533
 - The one failure, test_places TestDungeonGoal.test_070_recipes_still_pass (bsp byte-identical bar), fails the same way on the commit before this change.
 - Sweep (`--clump 6`): seeds 1-30 at 48 x 32, maps with one terrain over half the map: 23 of 30 before, 7 with `--share 32`, 3 with `--share 64`; terrains at 5 percent or more per map 2.8, 5.0, 5.4. Held out, seeds 501-530 at 64 x 40 with `--share 106`: 27 to 3 of 30, 2.7 to 5.7 terrains, dominant terrains seen 5 to 8. No bar failed, no restart.

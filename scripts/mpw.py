@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1651,6 +1651,45 @@ def cmd_gen_geo(a):
             "%s %s" % (k, v) for k, v in r.items() if k not in ("out", "times")), r["times"]["total"]))
 
 
+def cmd_import(a):
+    _gen()
+    import mpw_import
+    if a.gcp and a.units is None:
+        a.units = "deg"
+    try:
+        box = tuple(float(v) for v in a.bbox.split(",")) if a.bbox else None
+        if box and len(box) != 4:
+            raise ValueError("--bbox wants W,S,E,N")
+        r = mpw_import.run_import(
+            a.inputs, a.out, seed=a.seed, cells=a.cells, lat_top=a.lat_top, lat_bottom=a.lat_bottom,
+            raster_px=a.raster, version=VERSION, title=a.title, plates=a.plates, max_places=a.max_places,
+            sea_value=a.sea_value, high_m=a.high_m, sea_colour=a.sea_colour, land_colour=a.land_colour, tol=a.tol,
+            river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
+            polygons=a.polygons)
+    except (ValueError, OSError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(r, indent=1))
+        return
+    print("wrote %s: %d cells, %.0f%% land, %d rivers, %d lakes, %d settlements, %d roads in %.1f s"
+          % (r["out"], r["cells"], 100 * r["land_fraction"], r["rivers"], r["lakes"], r["settlements"], r["roads"],
+             r["seconds"]))
+    for how in ("imported", "stated", "computed", "filled in", "none"):
+        ks = [k for k, v in r["layers"].items() if v == how]
+        if ks:
+            print("%-10s %s" % (how + ":", ", ".join(ks)))
+    f = r["fit"]
+    if f["cells"]:
+        print("drawn rivers: %d cells; %d gaps bridged, %d carried on to water; bed lowered in %d cells, at most %g m"
+              % (f["cells"], f["bridged"], f["extended"], f["lowered"], f["deepest_cut_m"]))
+    if r["places_left_out"]:
+        print("%d settlements left out (over --max-places, or no dry cell near them)" % r["places_left_out"])
+    if r["layers"]["heights"] == "filled in":
+        print("note: heights are a placeholder (higher away from the coast), so relief and climate are too")
+    for n in r["notes"]:
+        print("note: " + n)
+
+
 def cmd_gen(a):
     if a.what in GEO:
         return cmd_gen_geo(a)
@@ -2040,7 +2079,11 @@ def cmd_names(a):
             if a.style or a.pattern:
                 rc["language"] = mpw_names.make_language(rc["seed"], a.style, a.pattern)
                 p = rc["params"]
-                g.gen_world(rc["seed"], p["cells"], a.dir, p["plates"], p["erosion_steps"], p["lat_top"],
+                if rc.get("import"):
+                    import mpw_import
+                    mpw_import.rebuild(a.dir, a.dir, rc["language"])
+                else:
+                    g.gen_world(rc["seed"], p["cells"], a.dir, p["plates"], p["erosion_steps"], p["lat_top"],
                             p["lat_bottom"], p["raster_px"], rc["tool_version"], language=rc["language"],
                             climate_opts=p.get("climate"))
             with open(os.path.join(a.dir, "names.json"), encoding="utf-8") as f:
@@ -2404,6 +2447,8 @@ def cmd_sheet(a):
                 rc = json.load(f)
             if rc["kind"] != "world":
                 die("--seeds works on a world recipe")
+            if rc.get("import"):
+                die("--seeds grows new worlds; an imported map has only the land it came with")
             p = rc["params"]
             st = styles[0] if styles else r.DEFAULT_STYLE
             for sd in seeds:
@@ -2487,6 +2532,32 @@ def build_parser():
     s.add_argument("--prompt", action="store_true", help="print the checklist for an agent's own vision to fill in")
     s.add_argument("--answers", help="JSON answers from --prompt to check against the picture")
     s.set_defaults(fn=cmd_read)
+
+    s = sub.add_parser("import", help="turn a map made elsewhere (picture, heightmap, GeoJSON, Azgaar .map) into a "
+                                      "world recipe folder")
+    s.add_argument("inputs", nargs="+", help="the first sets the frame; later ones add layers it lacks")
+    s.add_argument("--out", required=True)
+    s.add_argument("--seed", type=int, default=1, help="for what is filled in or computed: mesh, names, plates")
+    s.add_argument("--cells", type=int, default=16000)
+    s.add_argument("--title", help="default: the file name, or the name in the save")
+    s.add_argument("--lat-top", type=float, help="latitude at the top edge (default: the georeference, else 60)")
+    s.add_argument("--lat-bottom", type=float, help="latitude at the bottom edge (default: the georeference, else 0)")
+    s.add_argument("--sea-value", type=float, help="heightmap: the grey value at sea level")
+    s.add_argument("--high-m", type=float, help="heightmap: metres above the sea of the highest value (default 3000)")
+    s.add_argument("--sea-colour", help="picture: #rrggbb of the sea (default: any blue)")
+    s.add_argument("--land-colour", help="picture: #rrggbb of the land; everything else is water")
+    s.add_argument("--tol", type=float, default=40.0, help="RGB distance for the two colours")
+    s.add_argument("--river-px", type=float, default=3.0, help="picture: water up to twice this wide is a river")
+    s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
+    s.add_argument("--polygons", choices=["land", "water"], default="land", help="GeoJSON: what a plain polygon is")
+    s.add_argument("--bbox", help="GeoJSON: W,S,E,N of the map (default: the data plus 5 percent)")
+    s.add_argument("--gcp", action="append", help="picture or heightmap: px,py,lon,lat (3 or more)")
+    s.add_argument("--units", choices=["deg", "m"], help="units of the georeference (default: read from its size)")
+    s.add_argument("--max-places", type=int, default=150, help="most settlements to keep, largest first")
+    s.add_argument("--plates", type=int, default=12, help="plates for gen tectonic (from the seed, not the land)")
+    s.add_argument("--raster", type=int, default=512, help="heights.png width in pixels")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_import)
 
     s = sub.add_parser("trace", help="map picture to GeoJSON polygons or centre lines by colour class or colour")
     s.add_argument("image")

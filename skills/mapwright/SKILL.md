@@ -1,9 +1,9 @@
 ---
 name: mapwright
-description: "Cartography for real, fantasy and sci-fi worlds: read, write, find and generate maps of places. Reads and converts GeoJSON, GPX, KML and shapefiles, finds OpenStreetMap or Overpass data with its licence, measures distance, area and scale, grows seeded worlds, regions, cities, dungeons, battle maps, geologic maps with sections and block diagrams, plate tectonic maps, star sectors, systems, planets and ship deck plans. Exports engine heightmaps (Unity, Unreal, Godot, Roblox), Tiled tilemaps, Universal VTT, meshes and PDFs. Use for any map of a place or world: 'what is in this GPX', 'KML to GeoJSON', 'find OpenStreetMap data for this area', 'make a fantasy continent map', 'geologic map with a cross-section', 'generate a dungeon for my game', 'star sector or deck plan for my sci-fi setting', 'shortest path or chokepoints on my game map', 'export it as a Unity heightmap, Tiled map or dd2vtt'. Also 'refresh mapwright'. Not for code or repository maps (evergreen-map), data charts on a map such as choropleths (chartwright), 3D models of real places (polywright-capture) or pixel-art tiles (pixelwright)."
+description: "Cartography for real, fantasy and sci-fi worlds: read, write, find and generate maps of places. Reads and converts GeoJSON, GPX, KML and shapefiles, finds OpenStreetMap or Overpass data with its licence, measures distance, area and scale, imports existing maps (pictures, heightmaps, Azgaar), grows seeded worlds, regions, cities, dungeons, battle maps, geologic and plate tectonic maps, star sectors, systems, planets and ship deck plans. Exports engine heightmaps (Unity, Unreal, Godot, Roblox), Tiled tilemaps, Universal VTT, meshes and PDFs. Use for any map of a place or world: 'what is in this GPX', 'KML to GeoJSON', 'find OpenStreetMap data for this area', 'make a fantasy continent map', 'import my Azgaar map', 'generate a dungeon for my game', 'star sector or deck plan for my sci-fi setting', 'shortest path or chokepoints on my game map', 'export it as a Unity heightmap, Tiled map or dd2vtt'. Also 'refresh mapwright'. Not for code or repository maps (evergreen-map), data charts on a map such as choropleths (chartwright), 3D models of real places (polywright-capture) or pixel-art tiles (pixelwright)."
 license: MIT
 metadata:
-  version: 1.5.0
+  version: 1.6.0
 ---
 
 # mapwright
@@ -26,7 +26,7 @@ Three kinds of world:
 
 Four verbs, below. Pick one, then read only the reference that step names.
 
-Requests and where they go: a file to read or convert (Read, Write); a real place's data (Find); "make me a world, city, dungeon, battle map, star sector, star system, planet or deck plan" (Generate); "shortest path", "how long to travel", "chokepoints", "is this map fair" (Generate: `path`, `travel`, `check`); "as a Unity, Unreal, Godot or Roblox heightmap", "Tiled map", "Universal VTT / dd2vtt", "mesh", "print it" (Export).
+Requests and where they go: a file to read or convert (Read, Write); "I have a map already, show its climate, kingdoms or routes" (Read: `import`); a real place's data (Find); "make me a world, city, dungeon, battle map, star sector, star system, planet or deck plan" (Generate); "shortest path", "how long to travel", "chokepoints", "is this map fair" (Generate: `path`, `travel`, `check`); "as a Unity, Unreal, Godot or Roblox heightmap", "Tiled map", "Universal VTT / dd2vtt", "mesh", "print it" (Export).
 
 ## Read: what a map file holds
 
@@ -34,6 +34,8 @@ Requests and where they go: a file to read or convert (Read, Write); a real plac
 - `MPW read <image>` and `MPW trace <image>` for a map picture (scan, screenshot, fantasy map image). The script measures; your vision finds; neither invents.
 
 Read [references/cli-read-write.md](../../references/cli-read-write.md) before reading a map picture (`read --gcp`, `--prompt`, `--answers`, `trace`) or when a world file's extent matters, and [references/reading-map-pictures.md](../../references/reading-map-pictures.md) for the method.
+
+- `MPW import <file> [<file> ...] --out DIR`: a map made elsewhere (picture, greyscale heightmap, GeoJSON outlines, Azgaar `.map`) becomes a world recipe folder, so `check`, `render`, `zoom`, `gen realms`, `path` and `travel` run on it. The first file sets the frame; later ones add layers it lacks. It prints which layers were imported, computed or filled in: pass that on, and say that filled-in heights are a placeholder. Read [references/importing-maps.md](../../references/importing-maps.md) first.
 
 ## Write: convert, measure, project
 

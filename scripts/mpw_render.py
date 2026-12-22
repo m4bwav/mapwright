@@ -1549,7 +1549,7 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
                  % (p[0], p[1], DOT[f["properties"]["rank"]], st["dot"], st["halo"]))
     times["features"] = time.perf_counter() - t0 - times["raster"]
     # furniture first, so labels keep clear of it
-    title = title if title is not None else "%s seed %d" % (rc["kind"], rc["seed"])
+    title = title if title is not None else rc.get("title") or "%s seed %d" % (rc["kind"], rc["seed"])
     tsize, tx_, ty_ = (26, MARGIN + 20, MARGIN + 38) if fan else (20, MARGIN + 6, MARGIN + 24)
     tb = text_box(tx_, ty_, tsize, title, pad=10 if fan else 4, mono=st.get("mono"), metrics=metrics)
     # red illuminated initial on a fantasy title (technique harvest, blog 2026-12, lord-of-the-maps; idea only)

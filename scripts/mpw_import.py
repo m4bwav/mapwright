@@ -1,0 +1,1065 @@
+"""mapwright import: turn a map made elsewhere into a `world` recipe folder.
+
+Readers (picture, heightmap, GeoJSON, Azgaar .map) fill one Layers object in a shared frame; `build` samples
+it on the usual jittered mesh, fits the drawn rivers and lakes to the heights and writes the same files as
+`gen world`, plus import.json (the sampled layers), from which `check` rebuilds the folder.
+
+Frame: the longer side of the map is 1000 map units, x east, y south, top-left at 0,0. Standard library only.
+"""
+import hashlib
+import heapq
+import json
+import math
+import os
+import re
+import struct
+import time
+import zlib
+
+import mpw_gen as G
+import mpw_read as R
+
+LONG = G.WORLD
+FILL_PX = 700           # working raster for vector and point inputs, long side
+MAX_PX = 1400           # pictures larger than this are thinned by whole steps
+LAKE_SHARE = 0.02       # enclosed water under this share of the map is a lake, not a sea
+STEP = 2e-5             # least drop per cell along a drawn river, height units (6 cm)
+LAKE_DEPTH = 0.01       # depth given to a drawn lake, height units (30 m)
+GAP = 3                 # a drawn river may be bridged over this many cells to the next water
+MAX_PLACES = 150
+IMPORT_VERSION = "import-1"
+
+
+class Layers:
+    """What a reader found. Rasters are lists of rows; vectors are in frame units."""
+
+    def __init__(self, w, h, pw, ph):
+        self.w, self.h = w, h          # frame size
+        self.pw, self.ph = pw, ph      # raster size
+        self.water = None              # rows, 1 = water
+        self.lake = None               # rows, 1 = lake (split off water later when None)
+        self.z = None                  # rows, metres
+        self.rivers = None             # polylines
+        self.places = None             # dicts x, y, name, size
+        self.names = []                # (kind, x, y, name) of rivers, lakes, seas, land, ranges
+        self.band = None               # latitude at the top and the bottom of the frame
+        self.title = None
+        self.to_frame = None           # georeference: world coordinates -> frame
+        self.notes = []
+
+
+def frame_size(w, h):
+    k = LONG / float(max(w, h))
+    return w * k, h * k
+
+
+# ------------------------------------------------------------------ raster helpers
+def chamfer(src, w, h):
+    """Distance in pixels to the nearest set pixel (two-pass 1 / sqrt 2 chamfer, within 8 percent)."""
+    inf = 1e9
+    s2 = math.sqrt(2.0)
+    D = [[0.0 if v else inf for v in row] for row in src]
+    for y in range(h):
+        r, p = D[y], D[y - 1] if y else None
+        for x in range(w):
+            v = r[x]
+            if v == 0.0:
+                continue
+            if x and r[x - 1] + 1 < v:
+                v = r[x - 1] + 1
+            if p:
+                if p[x] + 1 < v:
+                    v = p[x] + 1
+                if x and p[x - 1] + s2 < v:
+                    v = p[x - 1] + s2
+                if x < w - 1 and p[x + 1] + s2 < v:
+                    v = p[x + 1] + s2
+            r[x] = v
+    for y in range(h - 1, -1, -1):
+        r, p = D[y], D[y + 1] if y < h - 1 else None
+        for x in range(w - 1, -1, -1):
+            v = r[x]
+            if v == 0.0:
+                continue
+            if x < w - 1 and r[x + 1] + 1 < v:
+                v = r[x + 1] + 1
+            if p:
+                if p[x] + 1 < v:
+                    v = p[x] + 1
+                if x and p[x - 1] + s2 < v:
+                    v = p[x - 1] + s2
+                if x < w - 1 and p[x + 1] + s2 < v:
+                    v = p[x + 1] + s2
+            r[x] = v
+    return D
+
+
+def blobs(mask, w, h, value=1, diagonal=True):
+    """Connected groups of pixels equal to value: list of [(x, y), ...]."""
+    step = [(1, 0), (-1, 0), (0, 1), (0, -1)] + ([(1, 1), (1, -1), (-1, 1), (-1, -1)] if diagonal else [])
+    seen = [bytearray(w) for _ in range(h)]
+    out = []
+    for y in range(h):
+        for x in range(w):
+            if mask[y][x] != value or seen[y][x]:
+                continue
+            seen[y][x] = 1
+            comp = [(x, y)]
+            for cx, cy in comp:
+                for dx, dy in step:
+                    a, b = cx + dx, cy + dy
+                    if 0 <= a < w and 0 <= b < h and not seen[b][a] and mask[b][a] == value:
+                        seen[b][a] = 1
+                        comp.append((a, b))
+            out.append(comp)
+    return out
+
+
+def fill_rings(rings, w, h, sx, sy, mask=None):
+    """Even-odd scanline fill of rings (frame units; sx, sy pixels per unit) into a mask."""
+    mask = mask or [bytearray(w) for _ in range(h)]
+    cross = {}
+    for ring in rings:
+        pts = [(p[0] * sx, p[1] * sy) for p in ring]
+        if pts[0] != pts[-1]:
+            pts.append(pts[0])
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            if ay == by:
+                continue
+            if ay > by:
+                ax, ay, bx, by = bx, by, ax, ay
+            for y in range(max(0, int(math.ceil(ay - 0.5))), min(h - 1, int(math.ceil(by - 0.5)) - 1) + 1):
+                cross.setdefault(y, []).append(ax + (bx - ax) * (y + 0.5 - ay) / (by - ay))
+    for y, xs in cross.items():
+        xs.sort()
+        for a, b in zip(xs[::2], xs[1::2]):
+            for x in range(max(0, int(math.ceil(a - 0.5))), min(w, int(math.ceil(b - 0.5)))):
+                mask[y][x] = 1
+    return mask
+
+
+# ------------------------------------------------------------------ georeference
+def _georef(co, w, h, units):
+    """(world -> frame function, latitude band or None) from affine pixel -> world coefficients."""
+    a, b, c, d, e, f = co
+    det = a * e - b * d
+    if abs(det) < 1e-300:
+        raise ValueError("the georeference is degenerate")
+    k = LONG / float(max(w, h))
+
+    def tf(X, Y):
+        return ((e * (X - c) - b * (Y - f)) / det * k, (a * (Y - f) - d * (X - c)) / det * k)
+    corners = [R.apply_affine(co, p) for p in ((0, 0), (w, 0), (0, h), (w, h))]
+    deg = units == "deg" or (units is None and all(abs(x) <= 360.5 and abs(y) <= 90.5 for x, y in corners))
+    band = None
+    if deg and abs(d) * w < 1e-6 * abs(e) * h:
+        band = (corners[0][1], corners[2][1])
+    return tf, band
+
+
+# ------------------------------------------------------------------ readers
+def read_grey(path):
+    """Rows of raw values of a non-interlaced 8 or 16-bit greyscale PNG, or None for any other picture."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos, idat, hdr = 8, [], None
+    while pos + 8 <= len(data):
+        ln, typ = struct.unpack(">I4s", data[pos:pos + 8])
+        if typ == b"IHDR":
+            hdr = struct.unpack(">IIBBBBB", data[pos + 8:pos + 8 + ln])
+        elif typ == b"IDAT":
+            idat.append(data[pos + 8:pos + 8 + ln])
+        pos += 12 + ln
+    w, h, depth, ctype, _, _, inter = hdr
+    if ctype != 0 or inter or depth not in (8, 16):
+        return None
+    bpp = depth // 8
+    rows = R._unfilter(zlib.decompress(b"".join(idat)), w, h, bpp, w * bpp)
+    return depth, [list(struct.unpack(">%d%s" % (w, "H" if bpp == 2 else "B"), bytes(r))) for r in rows]
+
+
+def read_heightmap(path, opts):
+    got = read_grey(path)
+    if got is None:
+        raise ValueError("%s: a heightmap must be a non-interlaced 8 or 16-bit greyscale PNG" % os.path.basename(path))
+    depth, rows = got
+    lo, hi = min(min(r) for r in rows), max(max(r) for r in rows)
+    sea, high = opts.get("sea_value"), opts.get("high_m")
+    side = os.path.join(os.path.dirname(os.path.abspath(path)), "recipe.json")
+    note = None
+    if sea is None and high is None and os.path.isfile(side):
+        with open(side, encoding="utf-8") as f:
+            hd = json.load(f).get("heights") or {}
+        if hd.get("file") == os.path.basename(path) and hd.get("value") == "metres + %d" % G.PNG_OFFSET:
+            sea, per, note = G.PNG_OFFSET, 1.0, "height values read as metres + %d from the recipe beside it" % G.PNG_OFFSET
+    if sea is None:
+        raise ValueError("%s: say which grey value is sea level with --sea-value (values run %d to %d)"
+                         % (os.path.basename(path), lo, hi))
+    if note is None:
+        if hi <= sea:
+            raise ValueError("no value lies above --sea-value %g (values run %d to %d)" % (sea, lo, hi))
+        per = float(high if high is not None else 3000.0) / (hi - sea)
+        note = "heights scaled so the highest value is %g m%s" % (per * (hi - sea), "" if high is not None
+                                                                  else " (a default; set --high-m)")
+    w, h = len(rows[0]), len(rows)
+    L = Layers(*frame_size(w, h), w, h)
+    L.z = [[(v - sea) * per for v in r] for r in rows]
+    L.water = [bytearray(1 if v < 0 else 0 for v in r) for r in L.z]
+    L.lake = [bytearray(w) for _ in range(h)]     # below sea level is sea; lakes come from the hollows
+    L.notes.append(note)
+    return L, (w, h)
+
+
+def read_picture(path, opts):
+    img = R.load_image(path)
+    w0, h0 = img.w, img.h
+    k = max(1, int(math.ceil(max(w0, h0) / float(MAX_PX))))
+    if k > 1:
+        rows = []
+        for y in range(k // 2, h0, k):
+            r = img.rows[y]
+            out = bytearray()
+            for x in range(k // 2, w0, k):
+                out += r[3 * x:3 * x + 3]
+            rows.append(out)
+        img = R.Image(len(rows[0]) // 3, len(rows), rows, "thinned")
+    w, h = img.w, img.h
+    L = Layers(*frame_size(w0, h0), w, h)
+    if k > 1:
+        L.notes.append("picture read at every %dth pixel; thin rivers may be lost" % k)
+    tol = opts.get("tol", 40.0)
+    if opts.get("land_colour"):
+        land = R.make_mask(img, colour=R.parse_hex(opts["land_colour"]), tol=tol)
+        water = [bytearray(1 - v for v in r) for r in land]
+    elif opts.get("sea_colour"):
+        water = R.make_mask(img, colour=R.parse_hex(opts["sea_colour"]), tol=tol)
+        blue = R.make_mask(img, cls="water")       # rivers are often a darker blue than the sea
+        water = [bytearray(a | b for a, b in zip(r, q)) for r, q in zip(water, blue)]
+    else:
+        water = R.make_mask(img, cls="water")
+    share = sum(map(sum, water)) / float(w * h)
+    if not 0.0 < share < 1.0:
+        raise ValueError("%s: no %s found by colour; name the sea with --sea-colour #rrggbb or the land with "
+                         "--land-colour" % (os.path.basename(path), "water" if share == 0 else "land"))
+    ink = R.make_mask(img, cls="ink")
+    _vote_ink(water, ink, w, h)
+    # thin water on land is a river
+    r = float(opts.get("river_px", 3))
+    land = [bytearray(1 - v for v in row) for row in water]
+    d = chamfer(land, w, h)
+    core = [bytearray(1 if v > r else 0 for v in row) for row in d]
+    near = chamfer(core, w, h)
+    thin = [bytearray(1 if water[y][x] and near[y][x] > r + 1.5 else 0 for x in range(w)) for y in range(h)]
+    keep = [bytearray(w) for _ in range(h)]
+    rivers = 0
+    for comp in blobs(thin, w, h):
+        xs, ys = [p[0] for p in comp], [p[1] for p in comp]
+        if max(max(xs) - min(xs), max(ys) - min(ys)) >= 4 * r:
+            rivers += 1
+            for x, y in comp:
+                keep[y][x] = 1
+                water[y][x] = 0
+    if rivers:
+        kx, ky = L.w / w, L.h / h
+        L.rivers = [[(p[0] * kx, p[1] * ky) for p in ln]
+                    for ln in R.skeleton_lines(R.thin(keep), 1.0, 2 * r)]
+    # specks: letters over the sea, dots and halos on land
+    least = opts.get("min_px") or max(12, int(w * h * 0.00005))
+    dropped = 0
+    for value in (0, 1):
+        for comp in blobs(water, w, h, value, diagonal=False):
+            if len(comp) < least:
+                dropped += 1
+                for x, y in comp:
+                    water[y][x] = 1 - value
+    if dropped:
+        L.notes.append("%d specks under %d pixels dropped (--min-px)" % (dropped, least))
+    L.water = water
+    return L, (w0, h0)
+
+
+def _vote_ink(water, ink, w, h):
+    """Text, outlines and symbols take the side of the nearest pixel that is neither."""
+    q = [(x, y) for y in range(h) for x in range(w) if not ink[y][x] and any(
+        0 <= x + a < w and 0 <= y + b < h and ink[y + b][x + a] for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for x, y in q:
+        for a, b in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= a < w and 0 <= b < h and ink[b][a]:
+                ink[b][a] = 0
+                water[b][a] = water[y][x]
+                q.append((a, b))
+
+
+WATERWAY = {"river", "stream", "canal", "waterway", "creek", "brook"}
+LAKE_WORDS = {"lake", "water", "reservoir", "lagoon", "pond"}
+PLACE_WORDS = {"settlement", "city", "town", "village", "hamlet", "burg", "capital", "place"}
+
+
+NAME_KINDS = {"sea", "ocean", "land", "range"}
+
+
+def _middle(ring):
+    return [sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)]
+
+
+def _words(pr):
+    out = set()
+    for k in ("kind", "type", "class", "natural", "waterway", "water", "place", "featurecla", "layer", "group"):
+        v = pr.get(k)
+        if isinstance(v, str):
+            out.add(v.lower())
+            if k in ("waterway", "place"):
+                out.add(k)
+    return out
+
+
+def _parts(g, what):
+    t, c = g.get("type"), g.get("coordinates")
+    if t == what:
+        return [c]
+    return list(c) if t == "Multi" + what else []
+
+
+def read_geojson(path, opts, base=None):
+    """Polygons are land unless tagged as a lake or water; closed lines tagged coast enclose land; lines tagged
+    river are rivers; points with a name are settlements. base: the Layers whose georeference to use."""
+    with open(path, encoding="utf-8-sig") as f:
+        d = json.load(f)
+    feats = d.get("features") if d.get("type") == "FeatureCollection" else [d] if d.get("type") == "Feature" else None
+    if feats is None:
+        raise ValueError("%s: not a GeoJSON Feature or FeatureCollection" % os.path.basename(path))
+    land, lakes, coast, rivers, places, names = [], [], [], [], [], []
+    for f in feats:
+        g, pr = f.get("geometry") or {}, f.get("properties") or {}
+        words = _words(pr)
+        name = str(pr["name"]) if pr.get("name") else None
+        for poly in _parts(g, "Polygon"):
+            if name and words & LAKE_WORDS:
+                names += [("lake", p, name) for p in poly[0]] + [("lake", _middle(poly[0]), name)]
+            (lakes if words & LAKE_WORDS or opts.get("polygons") == "water" else land).append(poly)
+        for ln in _parts(g, "LineString"):
+            if words & {"coast", "coastline"}:
+                coast.append(ln)
+            elif words & WATERWAY or "discharge" in pr:     # the second is how Azgaar exports rivers
+                rivers.append(ln)
+                if name:
+                    names += [("river", p, name) for p in ln]
+        for pt in _parts(g, "Point"):
+            if name and words & NAME_KINDS:
+                names.append((next(iter(words & NAME_KINDS)), pt, name))
+            elif name and (words & PLACE_WORDS or not words):
+                size = pr.get("population", {"city": 3e5, "capital": 5e5, "town": 3e4, "village": 1e3}.get(
+                    pr.get("rank") or next(iter(words & PLACE_WORDS), ""), 0))
+                places.append((pt, name, float(size) if isinstance(size, (int, float)) else 0.0))
+    if base is not None:
+        if base.to_frame is None:
+            raise ValueError("%s: the first input has no georeference to place it on (world file or --gcp)"
+                             % os.path.basename(path))
+        tf, L = base.to_frame, Layers(base.w, base.h, base.pw, base.ph)
+    else:
+        if not land and not coast:
+            raise ValueError("%s: no land polygons and no coast lines" % os.path.basename(path))
+        pts = [p for poly in land + lakes for r in poly for p in r] + [p for ln in coast + rivers for p in ln]
+        box = opts.get("bbox") or _sibling_box(path)
+        if box is None:
+            x0, y0, x1, y1 = min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
+            m = 0.05 * max(x1 - x0, y1 - y0)
+            box = (x0 - m, y0 - m, x1 + m, y1 + m)
+        x0, y0, x1, y1 = box
+        if x1 <= x0 or y1 <= y0:
+            raise ValueError("the map box is empty (--bbox W,S,E,N)")
+        deg = -360 <= x0 and x1 <= 360 and -90.001 <= min(p[1] for p in pts) and max(p[1] for p in pts) <= 90.001 \
+            and opts.get("units") != "m"
+        kx = 1.0
+        if deg:
+            y0, y1 = max(-90.0, y0), min(90.0, y1)
+            kx = max(0.05, math.cos(math.radians((y0 + y1) / 2)))
+        fw, fh = frame_size((x1 - x0) * kx, y1 - y0)
+        k = FILL_PX / LONG
+        L = Layers(fw, fh, max(8, int(round(fw * k))), max(8, int(round(fh * k))))
+        if deg:
+            L.band = (y1, y0)
+            L.notes.append("coordinates read as degrees, drawn equirectangular true at %.1f" % ((y0 + y1) / 2))
+
+        def tf(X, Y):
+            return (X - x0) / (x1 - x0) * fw, (y1 - Y) / (y1 - y0) * fh
+        L.to_frame = tf
+
+    def ring(r):
+        return [tf(p[0], p[1]) for p in r]
+    sx, sy = L.pw / L.w, L.ph / L.h
+    if land or coast:
+        m = [bytearray(L.pw) for _ in range(L.ph)]
+        for poly in land:
+            part = fill_rings([ring(r) for r in poly], L.pw, L.ph, sx, sy)
+            for y in range(L.ph):
+                if any(part[y]):
+                    m[y] = bytearray(a | b for a, b in zip(m[y], part[y]))
+        closed = [ring(c) for c in coast]
+        tol = 0.01 * LONG
+        if any(math.hypot(c[0][0] - c[-1][0], c[0][1] - c[-1][1]) > tol for c in closed):
+            raise ValueError("%s: a coast line does not close, so its land side is unknown; give land polygons"
+                             % os.path.basename(path))
+        if closed:
+            part = fill_rings(closed, L.pw, L.ph, sx, sy)
+            m = [bytearray(a | b for a, b in zip(p, q)) for p, q in zip(m, part)]
+        L.water = [bytearray(1 - v for v in r) for r in m]
+    if land or coast or lakes:
+        L.lake = [bytearray(L.pw) for _ in range(L.ph)]
+        for poly in lakes:
+            part = fill_rings([ring(r) for r in poly], L.pw, L.ph, sx, sy)
+            for y in range(L.ph):
+                for x in range(L.pw):
+                    if part[y][x] and (L.water is None or m[y][x]):
+                        L.lake[y][x] = 1
+                        if L.water is not None:
+                            L.water[y][x] = 1
+    if rivers:
+        L.rivers = [ring(r) for r in rivers]
+    L.names = [(k,) + tuple(tf(p[0], p[1])) + (n,) for k, p, n in names]
+    if places:
+        L.places = [dict(x=tf(*p[:2])[0], y=tf(*p[:2])[1], name=n, size=s) for p, n, s in places]
+    return L, None
+
+
+def _sibling_box(path):
+    """The full extent of a mapwright folder, so its features line up with the frame they came from."""
+    side = os.path.join(os.path.dirname(os.path.abspath(path)), "recipe.json")
+    if os.path.basename(path) != "features.geojson" or not os.path.isfile(side):
+        return None
+    with open(side, encoding="utf-8") as f:
+        rc = json.load(f)
+    if rc.get("kind") not in ("world", "region"):
+        return None
+    x0, y0, x1, y1 = rc["extent"]
+    return x0 * 1000.0, (LONG - y1) * 1000.0, x1 * 1000.0, (LONG - y0) * 1000.0
+
+
+def _svg_points(d, step=4):
+    """Points along an SVG path of M, C and L commands (absolute); curves sampled at `step` places."""
+    out, cur = [], None
+    for cmd, body in re.findall(r"([MLCZ])([^MLCZ]*)", d):
+        v = [float(t) for t in re.findall(r"-?\d*\.?\d+(?:e-?\d+)?", body)]
+        if cmd in "ML":
+            for i in range(0, len(v) - 1, 2):
+                cur = (v[i], v[i + 1])
+                out.append(cur)
+        elif cmd == "C":
+            for i in range(0, len(v) - 5, 6):
+                p = [cur] + [(v[i + j], v[i + j + 1]) for j in (0, 2, 4)]
+                for s in range(1, step + 1):
+                    t = s / float(step)
+                    b = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3)
+                    out.append((sum(k * q[0] for k, q in zip(b, p)), sum(k * q[1] for k, q in zip(b, p))))
+                cur = p[3]
+    return out
+
+
+def read_azgaar(path, opts):
+    """Azgaar's Fantasy Map Generator save: text records split by CRLF (record numbers from its save.ts, MIT)."""
+    with open(path, encoding="utf-8", newline="") as f:
+        rec = f.read().split("\r\n")
+    try:
+        head = rec[0].split("|")
+        w, h = float(head[4]), float(head[5])
+        grid = json.loads(rec[6])
+        pts = grid["points"]
+        hs = [int(float(v)) for v in rec[7].split(",")]
+        if len(pts) != len(hs) or len(hs) < 16:
+            raise ValueError
+    except (IndexError, KeyError, ValueError):
+        raise ValueError("%s: not an Azgaar .map save this reader knows (grid points and heights missing)"
+                         % os.path.basename(path))
+    exp, coords, title = 2.0, None, None
+    if rec[1].startswith("{"):
+        s = json.loads(rec[1])
+        exp = float(s.get("units", {}).get("height", {}).get("exponent", 2))
+        coords = s.get("geography", {}).get("coordinates")
+        title = s.get("lore", {}).get("name")
+    else:
+        s = rec[1].split("|")
+        if len(s) > 4 and s[4]:
+            exp = float(s[4])
+        if len(s) > 20 and s[20]:
+            title = s[20]
+        coords = json.loads(rec[2]) if rec[2] else None
+    fw, fh = frame_size(w, h)
+    k = fw / w
+    L = Layers(fw, fh, max(8, int(round(fw * FILL_PX / LONG))), max(8, int(round(fh * FILL_PX / LONG))))
+    L.title = title
+    if coords and "latN" in coords:
+        L.band = (float(coords["latN"]), float(coords["latS"]))
+        if "lonW" in coords and coords["lonW"] != coords.get("lonE"):    # where its GeoJSON exports belong
+            west, north = float(coords["lonW"]), float(coords["latN"])
+            dx, dy = float(coords["lonE"]) - west, north - float(coords["latS"])
+            L.to_frame = lambda X, Y: ((X - west) / dx * fw, (north - Y) / dy * fh)
+
+    def metres(v):                      # the generator's own height formula; 20 is sea level
+        return (v - 18.0) ** exp if v >= 20 else max(-1000.0, (v - 20.0) / v * 50.0) if v > 0 else -1000.0
+    gx, gy = [p[0] * k for p in pts], [p[1] * k for p in pts]
+    near = G.Grid(gx, gy, float(grid.get("spacing") or math.sqrt(w * h / len(pts))) * k)
+    fid = [int(v) for v in rec[9].split(",")] if rec[9] else None
+    kind = {f["i"]: f.get("type") for f in grid.get("features") or [] if isinstance(f, dict)}
+    cell = [[0] * L.pw for _ in range(L.ph)]
+    for y in range(L.ph):
+        for x in range(L.pw):
+            hit = near.near((x + 0.5) * fw / L.pw, (y + 0.5) * fh / L.ph, 1)
+            cell[y][x] = hit[0][1] if hit else 0
+    L.water = [bytearray(1 if hs[c] < 20 else 0 for c in r) for r in cell]
+    L.z = [[metres(hs[c]) for c in r] for r in cell]
+    if fid and kind:
+        L.lake = [bytearray(1 if hs[c] < 20 and kind.get(fid[c]) == "lake" else 0 for c in r) for r in cell]
+    g = re.search(r'<g id="rivers"[^>]*[^/]>(.*?)</g>', rec[5], re.S)
+    lines = []
+    called = {r.get("i"): r.get("name") for r in json.loads(rec[32] or "[]")} if len(rec) > 32 else {}
+    for tag in re.findall(r"<path[^>]*>", g.group(1)) if g else ():
+        d, i = re.search(r'\bd="([^"]+)"', tag), re.search(r'\bid="river(\d+)"', tag)
+        ln = _svg_points(d.group(1)) if d else []
+        if len(ln) > 3:
+            lines.append(ln)
+            name = called.get(int(i.group(1))) if i else None
+            if name:
+                L.names += [("river", x * k, y * k, name) for x, y in _centre(ln)]
+    if lines:
+        L.rivers = [[(x * k, y * k) for x, y in _centre(ln)] for ln in lines]
+    else:
+        L.notes.append("this save has no drawn river layer, so rivers are computed from the heights unless a later input "
+                       "has them; to keep yours, export the rivers as GeoJSON and add that file")
+    burgs = [b for b in json.loads(rec[15] or "[]") if isinstance(b, dict) and b.get("name") and not b.get("removed")]
+    if burgs:
+        L.places = [dict(x=b["x"] * k, y=b["y"] * k, name=b["name"],
+                         size=float(b.get("population") or 0) * 1000.0 + (1e9 if b.get("capital") else 0)) for b in burgs]
+    if coords is None:
+        L.notes.append("no latitude in the save")
+    return L, (w, h)
+
+
+def _centre(outline):
+    """Middle line of a river drawn as a closed outline (down one bank and back up the other)."""
+    n = len(outline)
+    a, b = outline[0], outline[-1]
+    far = max(range(n), key=lambda i: math.hypot(outline[i][0] - a[0], outline[i][1] - a[1]))
+    if far >= n - 2 or math.hypot(a[0] - b[0], a[1] - b[1]) > 0.25 * math.hypot(
+            outline[far][0] - a[0], outline[far][1] - a[1]):
+        return outline                  # an open line, not an outline
+    half = n // 2
+    return [((outline[i][0] + outline[n - 1 - i][0]) / 2, (outline[i][1] + outline[n - 1 - i][1]) / 2)
+            for i in range(half)]
+
+
+def kind_of(path, opts):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".map":
+        return "azgaar"
+    if ext in (".geojson", ".json"):
+        return "geojson"
+    if ext == ".png":
+        got = read_grey(path)
+        if got and (got[0] == 16 or opts.get("sea_value") is not None):
+            return "heightmap"
+    if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".tif", ".tiff", ".bmp"):
+        return "picture"
+    raise ValueError("%s: import reads a picture, a greyscale heightmap, GeoJSON or an Azgaar .map"
+                     % os.path.basename(path))
+
+
+def read_input(path, opts, base=None):
+    kind = kind_of(path, opts)
+    if kind == "geojson":
+        return kind, read_geojson(path, opts, base)[0]
+    if kind == "azgaar":
+        return kind, read_azgaar(path, opts)[0]
+    L, (w, h) = (read_heightmap if kind == "heightmap" else read_picture)(path, opts)
+    co, units = None, opts.get("units")
+    if opts.get("gcps") and base is None:
+        fit = R.fit_affine(opts["gcps"], units or "deg")
+        co, units = fit["coefficients"], units or "deg"
+        L.notes.append("georeference from %d control points, rms %.3g m" % (fit["gcps"], fit["rms_m"]))
+    elif os.path.isfile(R.world_file_path(path)):
+        co = R.read_world_file(R.world_file_path(path))
+    if co:
+        L.to_frame, L.band = _georef(co, w, h, units)
+    return kind, L
+
+
+# ------------------------------------------------------------------ sampling on the mesh
+def make_mesh(seed, w, h, cells):
+    """The usual jittered grid, with its border points pinned to the frame so the mesh covers the whole map."""
+    sp = math.sqrt(w * h / float(cells))
+    nx = max(4, int(round(w / sp)) + 1)
+    sp = w / (nx - 1)
+    ny = max(4, int(round(h / sp)) + 1)
+    return G.build_mesh(seed, 0.0, 0.0, w, h, sp, shape=(nx, ny))
+
+
+def bilinear(rows, w, h, fx, fy):
+    x, y = min(max(fx - 0.5, 0.0), w - 1.0), min(max(fy - 0.5, 0.0), h - 1.0)
+    i, j = min(int(x), max(0, w - 2)), min(int(y), max(0, h - 2))
+    u, v = x - i, y - j
+    i1, j1 = min(i + 1, w - 1), min(j + 1, h - 1)
+    return (rows[j][i] * (1 - u) + rows[j][i1] * u) * (1 - v) + (rows[j1][i] * (1 - u) + rows[j1][i1] * u) * v
+
+
+def split_lakes(L):
+    """Water that touches the map edge, is the largest body or covers 2 percent of the map is sea; the rest lakes."""
+    L.lake = [bytearray(L.pw) for _ in range(L.ph)]
+    comps = blobs(L.water, L.pw, L.ph, diagonal=False)
+    if not comps:
+        return
+    big = max(len(c) for c in comps)
+    for c in comps:
+        edge = any(x in (0, L.pw - 1) or y in (0, L.ph - 1) for x, y in c)
+        if not edge and len(c) < big and len(c) < LAKE_SHARE * L.pw * L.ph:
+            for x, y in c:
+                L.lake[y][x] = 1
+
+
+def sample(L, M):
+    """Per cell: signed distance to the coast (frame units, land positive), lake flag and metres or None."""
+    if L.lake is None:
+        split_lakes(L)
+    pw, ph = L.pw, L.ph
+    sx, sy = pw / L.w, ph / L.h
+    sea = [bytearray(1 if a and not b else 0 for a, b in zip(r, q)) for r, q in zip(L.water, L.lake)]
+    dry = [bytearray(1 - v for v in r) for r in sea]
+    to_sea, to_land = chamfer(sea, pw, ph), chamfer(dry, pw, ph)
+    # distance is to a pixel centre; the coast runs half a pixel nearer
+    sd = [[(a - 0.5 if a > 0 else 0.5 - b) for a, b in zip(r, q)] for r, q in zip(to_sea, to_land)]
+    cap = 2.0 * LONG
+    out = dict(sd=[], lake=[], z=[] if L.z is not None else None)
+    for x, y in zip(M["X"], M["Y"]):
+        fx, fy = x * sx, y * sy
+        px, py = min(pw - 1, max(0, int(fx))), min(ph - 1, max(0, int(fy)))
+        v = max(-cap, min(cap, bilinear(sd, pw, ph, fx, fy) / sx))
+        if (v < 0) != bool(sea[py][px]):
+            v = -0.01 if sea[py][px] else 0.01
+        out["sd"].append(round(v, 3))
+        out["lake"].append(1 if L.lake[py][px] else 0)
+        if L.z is not None:
+            out["z"].append(round(bilinear(L.z, pw, ph, fx, fy), 1))
+    # a lake smaller than a cell keeps the nearest land cell, so it is not lost
+    grid = None
+    for comp in blobs(L.lake, pw, ph, diagonal=False):
+        if grid is None:
+            grid = G.Grid(M["X"], M["Y"], M["sp"])
+            hit = set()
+            for c, v in enumerate(out["lake"]):
+                if v:
+                    hit.add((min(pw - 1, int(M["X"][c] * sx)), min(ph - 1, int(M["Y"][c] * sy))))
+        if hit.isdisjoint(comp):
+            cx, cy = sum(p[0] for p in comp) / len(comp) + 0.5, sum(p[1] for p in comp) / len(comp) + 0.5
+            c = grid.near(cx / sx, cy / sy, 1)[0][1]
+            if out["sd"][c] > 0:
+                out["lake"][c] = 1
+    return out
+
+
+def base_heights(seed, M, data):
+    """Height units per cell. With metres, those; without, a stated placeholder: land rises with distance from
+    the coast plus noise. The coast always follows the drawn one."""
+    H = []
+    for c, d in enumerate(data["sd"]):
+        x, y = M["X"][c], M["Y"][c]
+        if data["z"] is not None:
+            z = data["z"][c]
+            h = z / G.ELEV_LAND if z >= 0 else z / G.ELEV_SEA
+        else:
+            calm = min(1.0, abs(d) / 60.0)
+            n = G.fbm(seed + 90, x, y, 0.006, 4)
+            h = (0.3 * (1 - math.exp(-d / 215.0)) + 0.16 * n * calm) if d > 0 \
+                else -(0.4 * (1 - math.exp(d / 285.0)) + 0.1 * abs(n) * calm)
+        if d > 0:
+            h = max(h, 1e-4)
+        else:
+            h = min(h, -1e-4)
+        H.append(h)
+    return H
+
+
+# ------------------------------------------------------------------ rivers and lakes on the mesh
+def _line_cells(line, grid, X, Y, nb, sp):
+    """Cells under a polyline, each a neighbour of the next."""
+    seq = []
+    for (ax, ay), (bx, by) in zip(line, line[1:]):
+        k = max(1, int(math.hypot(bx - ax, by - ay) / (0.35 * sp)) + 1)
+        for i in range(k + 1):
+            hit = grid.near(ax + (bx - ax) * i / k, ay + (by - ay) * i / k, 1)
+            if hit and (not seq or seq[-1] != hit[0][1]):
+                c = hit[0][1]
+                while len(seq) >= 2 and c in nb[seq[-2]]:     # cut the corner over a cell the line only grazed
+                    seq.pop()
+                if seq[-1:] != [c]:
+                    seq.append(c)
+    out = seq[:1]
+    for b in seq[1:]:
+        a = out[-1]
+        guard = 0
+        while a != b and b not in nb[a] and guard < 8:
+            a = min(nb[a], key=lambda q: ((X[q] - X[b]) ** 2 + (Y[q] - Y[b]) ** 2, q))
+            out.append(a)
+            guard += 1
+        if a != b and b in nb[a]:
+            out.append(b)
+    return out
+
+
+def fit_water(M, H, lines, lake_flag):
+    """Fit drawn rivers and lakes to the heights. Changes H in place.
+
+    Returns (down: river cell -> next cell, river cells, outlets, report)."""
+    X, Y, nb, sp, border = M["X"], M["Y"], M["nb"], M["sp"], M["border"]
+    n = len(X)
+    ocean = [h < 0 for h in H]
+    lake = [bool(f) and not ocean[c] for c, f in enumerate(lake_flag)]
+    grid = G.Grid(X, Y, sp)
+    link, ends = {}, set()
+    for ln in lines or []:
+        cs = _line_cells(ln, grid, X, Y, nb, sp)
+        # a stretch through the sea is not a river
+        run = []
+        for c in cs + [None]:
+            if c is None or ocean[c]:
+                if run:
+                    ends.update((run[0], run[-1]))
+                    for a in run:
+                        link.setdefault(a, set())
+                    for a, b in zip(run, run[1:]):
+                        link[a].add(b)
+                        link[b].add(a)
+                run = []
+            else:
+                run.append(c)
+    drawn = {c for c in link if not lake[c]}
+    for c in list(link):                 # a lake a river touches is crossed whole
+        if lake[c]:
+            todo = [c]
+            while todo:
+                a = todo.pop()
+                for q in nb[a]:
+                    if lake[q] and q not in link.get(a, ()):
+                        fresh = q not in link
+                        link.setdefault(a, set()).add(q)
+                        link.setdefault(q, set()).add(a)
+                        if fresh:
+                            todo.append(q)
+    down, order, outlets = {}, [], set()
+    level = {}
+
+    def grow(seeds):
+        pq = [(0.0, c, t) for c, t in seeds]
+        heapq.heapify(pq)
+        while pq:
+            d, c, t = heapq.heappop(pq)
+            if c in down:
+                continue
+            down[c] = t
+            order.append(c)
+            for q in link[c]:
+                if q not in down:
+                    heapq.heappush(pq, (d + math.hypot(X[c] - X[q], Y[c] - Y[q]), q, c))
+
+    def sea_next(c):
+        wet = [q for q in nb[c] if ocean[q]]
+        return min(wet, key=lambda q: (H[q], q)) if wet else None
+    seeds = []
+    for c in sorted(ends & drawn):
+        t = sea_next(c)
+        if t is not None:
+            seeds.append((c, t))
+        elif border[c] and len(link[c]) <= 1:
+            seeds.append((c, -1))
+            outlets.add(c)
+    grow(seeds)
+    # what is left does not reach the sea as drawn: bridge a short gap, else follow the ground
+    bridged = extended = 0
+    if len(down) < len(link):
+        F, up = G.priority_flood(H, nb, ocean, outlets=[c for c in range(n) if border[c] and not ocean[c]]
+                                 if not any(ocean) else ())
+        while len(down) < len(link):
+            s = min(c for c in link if c not in down)
+            comp, seen = [s], {s}
+            for a in comp:
+                for q in sorted(link[a]):
+                    if q not in seen:
+                        seen.add(q)
+                        comp.append(q)
+            prev, ring, goal = {c: None for c in comp}, comp, None
+            for _ in range(GAP):
+                nxt = []
+                for a in ring:
+                    for q in sorted(nb[a]):
+                        if q in prev:
+                            continue
+                        prev[q] = a
+                        nxt.append(q)
+                        if goal is None and (ocean[q] or q in down):
+                            goal = q
+                if goal is not None:
+                    break
+                ring = nxt
+            if goal is not None:
+                bridged += 1
+                path, c = [goal], prev[goal]
+                while c is not None:
+                    path.append(c)
+                    c = prev[c]
+                path.reverse()           # from the drawn river to the water
+            else:
+                extended += 1
+                path = [min(comp, key=lambda c: (F[c], c))]
+                while not ocean[path[-1]] and path[-1] not in down and up[path[-1]] >= 0:
+                    path.append(up[path[-1]])
+            t = path[-1]
+            last = len(path) - 1
+            if ocean[t] or t in down:
+                last -= 1
+            else:
+                outlets.add(t)
+            for a in path[:last + 1]:
+                link.setdefault(a, set())
+            for a, b in zip(path[:last + 1], path[1:last + 1]):
+                link[a].add(b)
+                link[b].add(a)
+            grow([(path[last], t if t != path[last] else -1)])
+    river = set(down)
+    # lower each bed until it runs downhill, then keep every step at least STEP
+    bed = {c: H[c] for c in down}
+    for c in reversed(order):
+        t = down[c]
+        if t in bed:
+            bed[t] = min(bed[t], bed[c] - STEP)
+    cut, worst = 0, 0.0
+    for c in order:
+        t = down[c]
+        level[c] = max(bed[c], (level[t] + STEP) if t in level else 1e-4)
+        if not lake[c]:
+            if H[c] - level[c] > 1e-3:
+                cut += 1
+                worst = max(worst, H[c] - level[c])
+            H[c] = level[c]
+    # drawn lakes: a hollow whose lowest rim is the drawn outlet, or the lowest land around it
+    seen = set()
+    lakes = 0
+    for s in range(n):
+        if not lake[s] or s in seen:
+            continue
+        comp = [s]
+        seen.add(s)
+        for a in comp:
+            for q in nb[a]:
+                if lake[q] and q not in seen:
+                    seen.add(q)
+                    comp.append(q)
+        rim = sorted({q for a in comp for q in nb[a] if not lake[q]})
+        top = 1e-4                       # stays when the rim is all sea at this cell size
+        outs = [down[a] for a in comp if a in down and down[a] in rim]
+        inside = set(comp)
+        flow_in = {q for q in rim if down.get(q) in inside}
+        lakes += 1
+        dry = [q for q in rim if not ocean[q]]
+        if outs:
+            top = max(H[q] for q in outs)
+            for q in dry:
+                if q not in river:
+                    H[q] = max(H[q], top + 4 * STEP)
+        elif dry:
+            free = [q for q in dry if q not in flow_in] or dry
+            top = min(H[q] for q in free)
+        for a in comp:
+            H[a] = max(1e-7, top - LAKE_DEPTH) if top > LAKE_DEPTH else 1e-7
+        if top <= LAKE_DEPTH:            # low ground: lift the rim so the hollow is deep enough to be a lake
+            for q in dry:
+                if q not in river:
+                    H[q] = max(H[q], G.LAKE_MIN * 2)
+    return down, river, outlets, dict(cells=len(drawn), bridged=bridged, extended=extended, lowered=cut,
+                                      deepest_cut_m=round(worst * G.ELEV_LAND, 1), lakes=lakes)
+
+
+def edge_outlets(M, H, ocean, extra=()):
+    """Land on the map edge drains off the map at each low point along it."""
+    nb, border = M["nb"], M["border"]
+    out = set(extra)
+    for c in range(len(H)):
+        if border[c] and not ocean[c] and c not in out:
+            if all(not ocean[q] and (H[q], q) > (H[c], c) for q in nb[c]):
+                out.add(c)
+    return out
+
+
+def _name_cells(M, L):
+    """Imported names tied to mesh cells: [kind, cell, name], each once."""
+    grid = G.Grid(M["X"], M["Y"], M["sp"])
+    out, seen = [], set()
+    for kind, x, y, name in L.names:
+        hit = grid.near(x, y, 1) if 0 <= x <= L.w and 0 <= y <= L.h else None
+        if hit and (kind, hit[0][1], name) not in seen:
+            seen.add((kind, hit[0][1], name))
+            out.append([kind, hit[0][1], name])
+    return out
+
+
+def place_cells(M, places, ok, limit):
+    """Imported settlements on dry cells, largest first: (sets for human_world, how many were left out)."""
+    grid = G.Grid(M["X"], M["Y"], M["sp"])
+    taken, names, out = set(), set(), []
+    order = sorted(range(len(places)), key=lambda i: (-places[i]["size"], i))
+    for i in order:
+        p = places[i]
+        hit = [c for d, c in grid.near(p["x"], p["y"], 12) if ok[c] and c not in taken
+               and d <= (2.5 * M["sp"]) ** 2]
+        if not hit or len(out) >= limit:
+            continue
+        name, k = p["name"], 2
+        while name.lower() in names:
+            name = "%s %d" % (p["name"], k)
+            k += 1
+        names.add(name.lower())
+        taken.add(hit[0])
+        out.append(dict(cell=hit[0], name=name))
+    return out, len(places) - len(out)
+
+
+# ------------------------------------------------------------------ build
+def build(data, out, version, language=None):
+    """Write the recipe folder from an import.json dict. Same dict, same bytes."""
+    import mpw_names
+    G._LAT.clear()
+    seed, p = data["seed"], data["params"]
+    w, h = data["frame"]
+    M = make_mesh(seed, w, h, p["cells"])
+    n = len(M["X"])
+    if len(data["sd"]) != n:
+        raise ValueError("import.json holds %d cells, the mesh has %d" % (len(data["sd"]), n))
+    H = base_heights(seed, M, data)
+    drawn_lakes = data["layers"]["lakes"] == "imported"
+    down, river, outl, rep = fit_water(M, H, data["rivers"], data["lake"])
+    ocean = [v < 0 for v in H]
+    outl = edge_outlets(M, H, ocean, outl)
+    if drawn_lakes or data["z"] is None:     # the only hollows wanted are the drawn lakes
+        F, _ = G.priority_flood(H, M["nb"], ocean, outlets=outl)
+        H = [H[c] if data["lake"][c] or ocean[c] else F[c] for c in range(n)]
+    thr = max(20, n // 400)
+    hyd = G.hydrology(H, M["nb"], thr, outlets=outl, forced=down, open_edge=True)
+    if data["rivers"]:
+        flag = [False] * n
+        for c in sorted(river):
+            while c >= 0 and not ocean[c] and not flag[c]:
+                flag[c] = True
+                c = hyd["rcv"][c]
+        hyd["river"] = flag
+    top, bottom = p["lat_top"], p["lat_bottom"]
+    # the recipe states latitude over a full 1000-unit square; a wide map covers part of it
+    low = top + (bottom - top) * LONG / h
+    ex = {}
+    climate = dict(G.CLIMATE_DEFAULT)
+    temp, prec, biome = G.climate(seed, M, H, hyd, top, low, climate, extra=ex)
+    lang = language or mpw_names.make_language(seed)
+    recipe = dict(kind="world", seed=seed, generator=IMPORT_VERSION, tool="mapwright", tool_version=version,
+                  title=data["title"],
+                  params=dict(cells=p["cells"], cells_actual=n, spacing_km=M["sp"], plates=p["plates"],
+                              erosion_steps=0, lat_top=top, lat_bottom=low, river_threshold=thr,
+                              raster_px=p["raster_px"], eps_flood=G.EPS_FLOOD, lake_min=G.LAKE_MIN,
+                              climate=climate),
+                  projection=dict(kind="local", units="m", axes="x east, y north",
+                                  extent_m=[0, round((LONG - h) * 1000.0, 2), round(w * 1000.0, 2), LONG * 1000.0],
+                                  latitude="linear in y: %g at the north edge, %g at the south edge" % (top, bottom)),
+                  heights=dict(file="heights.png", value="metres + %d" % G.PNG_OFFSET,
+                               land_m_per_unit=G.ELEV_LAND, sea_m_per_unit=G.ELEV_SEA),
+                  extent=[0, 0, w, h], parent=None, deltas=[], language=lang)
+    recipe["import"] = dict(file="import.json", sources=data["sources"], layers=data["layers"], rivers=rep)
+    fixed = None
+    if data["places"]:
+        ok = [not ocean[c] and hyd["lake"][c] < 0 for c in range(n)]
+        fixed, left = place_cells(M, data["places"], ok, p["max_places"])
+        recipe["import"]["places_left_out"] = left
+    info = G.write_folder(out, recipe, M, H, hyd, temp, prec, biome, (0.0, 0.0, w, h), p["raster_px"],
+                          trange=ex.get("trange"), places=fixed,
+                          given=[dict(kind=k, cell=c, name=v) for k, c, v in data["names"]])
+    G.dump(os.path.join(out, "sources.json"), {"files": data["sources"], "note": "imported; the licence of the "
+                                               "source map applies"})
+    G.dump(os.path.join(out, "import.json"), data)
+    return dict(out=out, cells=n, land_fraction=round(sum(1 for o in ocean if not o) / float(n), 3), fit=rep,
+                places_left_out=recipe["import"].get("places_left_out", 0), **info)
+
+
+def rebuild(d, tmp, language=None):
+    """The folder again from its own import.json (for check and for renaming)."""
+    rc = G.load(d, "recipe.json")
+    return build(G.load(d, "import.json"), tmp, rc["tool_version"], language or rc.get("language"))
+
+
+def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, raster_px=512, version="0",
+               title=None, plates=12, max_places=MAX_PLACES, **opts):
+    t0 = time.perf_counter()
+    if not 100 <= cells <= 400000:
+        raise ValueError("--cells wants 100 to 400000")
+    base, src, notes = None, [], []
+    where = {}
+    for path in paths:
+        kind, L = read_input(path, opts, base)
+        with open(path, "rb") as f:
+            src.append(dict(file=os.path.basename(path), kind=kind, sha256=hashlib.sha256(f.read()).hexdigest()))
+        notes += L.notes
+        if base is None:
+            base = L
+            where = {k: k for k in ("water", "z", "rivers", "places") if getattr(L, k) is not None}
+            continue
+        if abs(L.w / L.h - base.w / base.h) > 0.02 * base.w / base.h:
+            raise ValueError("%s has another shape than %s; crop both to the same frame"
+                             % (os.path.basename(path), os.path.basename(paths[0])))
+        for k in ("water", "z", "rivers", "places"):
+            if getattr(base, k) is None and getattr(L, k) is not None:
+                if k in ("water", "z") and (L.pw, L.ph) != (base.pw, base.ph):
+                    rows = getattr(L, k)
+                    setattr(base, k, [[rows[min(L.ph - 1, (2 * y + 1) * L.ph // (2 * base.ph))]
+                                       [min(L.pw - 1, (2 * x + 1) * L.pw // (2 * base.pw))]
+                                       for x in range(base.pw)] for y in range(base.ph)])
+                else:
+                    setattr(base, k, getattr(L, k))
+                where[k] = k
+        base.names += L.names
+        if L.lake is not None and any(map(any, L.lake)):
+            # lakes from a later input lie on what the first one shows as land
+            if base.lake is None:
+                split_lakes(base)
+            if not any(map(any, base.lake)):
+                for y in range(base.ph):
+                    row = L.lake[min(L.ph - 1, (2 * y + 1) * L.ph // (2 * base.ph))]
+                    for x in range(base.pw):
+                        if row[min(L.pw - 1, (2 * x + 1) * L.pw // (2 * base.pw))] and not base.water[y][x]:
+                            base.water[y][x] = base.lake[y][x] = 1
+    if base.water is None:
+        raise ValueError("the first input holds no coast")
+    from_z = src[0]["kind"] == "heightmap"
+    M = make_mesh(seed, base.w, base.h, cells)
+    s = sample(base, M)
+    if not any(v > 0 for v in s["sd"]):
+        raise ValueError("no land on the map at this cell size")
+    band = "stated"
+    if lat_top is None or lat_bottom is None:
+        band = "imported" if base.band else "filled in"
+        dt, db = base.band or (60.0, 0.0)
+        lat_top, lat_bottom = dt if lat_top is None else lat_top, db if lat_bottom is None else lat_bottom
+    if not (-90 <= lat_bottom <= 90 and -90 <= lat_top <= 90) or lat_top == lat_bottom:
+        raise ValueError("latitudes run from 90 to -90 and must differ")
+    lakes = any(s["lake"])
+    layers = dict(coast="imported", heights="imported" if s["z"] is not None else "filled in",
+                  lakes="imported" if lakes else "computed" if s["z"] is not None else "none",
+                  rivers="imported" if base.rivers else "computed",
+                  names="imported" if base.names else "computed",
+                  settlements="imported" if base.places else "computed", latitude=band,
+                  climate="computed", biomes="computed", roads="computed", plates="filled in")
+    rnd = lambda ln: [[round(x, 2), round(y, 2)] for x, y in ln]   # noqa: E731
+    data = dict(version=IMPORT_VERSION, seed=seed, title=title or base.title or os.path.splitext(
+                os.path.basename(paths[0]))[0], frame=[round(base.w, 6), round(base.h, 6)],
+                params=dict(cells=cells, plates=plates, lat_top=lat_top, lat_bottom=lat_bottom, raster_px=raster_px,
+                            max_places=max_places),
+                sources=src, layers=layers, sd=s["sd"], lake=s["lake"], z=s["z"],
+                rivers=[rnd(ln) for ln in base.rivers or []], names=_name_cells(M, base),
+                places=[dict(x=round(p["x"], 2), y=round(p["y"], 2), name=p["name"], size=p["size"])
+                        for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
+    r = build(data, out, version)
+    r.update(layers=layers, notes=notes, from_heights=from_z, seconds=round(time.perf_counter() - t0, 2))
+    return r

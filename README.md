@@ -67,6 +67,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures |
+| More from a map you already have | `import` | Your picture, heightmap, GeoJSON or Azgaar save as a world folder: restyle it, zoom in, add climate, roads, realms and travel times |
 | Open map data | `find`, `fetch` | Sources with their licence and a credit line |
 | The map in another tool | `export` | Unity, Unreal, Godot, Roblox, Tiled, Universal VTT, 3D print, print PDF |
 
@@ -99,6 +100,16 @@ python scripts/mpw.py site --geojson scripts/data/site-sample.geojson -o pack/lo
 | Aerial with contours | `lots-aerial-contours.png` | Slope read against what is on the ground |
 
 The sample file holds invented lots, not real property lines. The same command also makes assemblage maps (a colour per lot) and neighbourhood maps (a wider frame with the neighbours in thin lines). [How to make site maps](references/site-maps.md) covers the GeoJSON, the options and what to check before you send one. Outlines and contours are approximate and never a survey.
+
+## What's new in 1.6.0
+
+- **Import a map made elsewhere.** `import` turns a map picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save into a world folder. It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. Then every world command runs on your map. See [Importing maps](references/importing-maps.md).
+- **Cleaner river tracing.** `trace --mode lines` keeps a slanting line in one piece instead of breaking it at every pixel step.
+
+```
+python scripts/mpw.py import my-world.map --out my-world
+python scripts/mpw.py render my-world -o my-world.png --style fantasy
+```
 
 ## What's new in 1.5.0
 
