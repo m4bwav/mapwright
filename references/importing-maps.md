@@ -10,8 +10,8 @@
 |---|---|---|
 | Picture (PNG; others need Pillow) | Sea and land by colour, rivers as thin water lines, enclosed water as lakes | `--sea-colour #rrggbb` when the sea is not blue, or `--land-colour` when the land is one flat colour |
 | Heightmap (8 or 16-bit greyscale PNG) | Heights, and the coast at sea level | `--sea-value V` (the grey value at sea level), `--high-m M` (metres of the highest value) |
-| GeoJSON | Land polygons or closed coast lines, lake polygons, river lines, named points as settlements | `--bbox W,S,E,N` for the whole map; without it the data plus 5 percent |
-| Azgaar's Fantasy Map Generator `.map` | Heights, coast, lakes, towns with names and size, latitude, title, and rivers when the save holds the drawn layer | nothing |
+| GeoJSON | Land polygons or closed coast lines, lake polygons, river lines, named points as settlements, country polygons | `--bbox W,S,E,N` for the whole map; without it the data plus 5 percent |
+| Azgaar's Fantasy Map Generator `.map` | Heights, coast, lakes, towns with names and size, latitude, title, and rivers and states when the save holds the drawn layers | nothing |
 | One Page Dungeon JSON export | A dungeon folder: rooms, round rooms, door kinds, secret doors, notes, columns, water, title and story | `--pps` pixels per square |
 | Medieval Fantasy City Generator JSON export | A city folder: buildings, roads, walls, river, sea, piers, fields, greens, trees, named districts, in metres | `--title` (the export holds no city name; the file name is used) |
 
@@ -30,6 +30,7 @@ GeoJSON tags it knows (in `kind`, `type`, `class`, `natural`, `waterway`, `place
 - **Rivers.** Drawn rivers win over the heights. The bed is lowered until it runs downhill, gaps of up to three cells are bridged, and a river that stops on land is carried on to the nearest water. The command prints how many of each and the deepest cut. A large cut means the heights and the rivers disagree.
 - **Lakes.** Enclosed water under 2 percent of the map is a lake; more is a sea.
 - **Settlements.** The largest 150 are kept (`--max-places`); the rest are counted. Roads are always computed.
+- **Borders** (1.20.0). GeoJSON polygons tagged `country`, `state`, `realm` or `kingdom` keep their borders and names, and so do the states of an Azgaar save. `gen realms --parent DIR` then draws those realms instead of growing new ones. When a save holds no drawn states layer, export its cells as GeoJSON and give both files: `import my.map cells.geojson`. A town with `capital` set to `yes`, or a capital in a save, is the capital of its realm; without one the largest town is.
 - **Edges.** Land may run off the map, and rivers may leave there.
 - Climate, biomes and roads are computed by the same rules of thumb as for a generated world.
 
@@ -45,7 +46,7 @@ On a finished map with labels, legend and title, land and sea agree on 96 percen
 
 ## What it does not do
 
-- It does not recognise hill or forest symbols, borders, or names lettered on a picture. Mountains drawn as round humps, shaded relief or from above are not found by shape either; use `--mountain-box`.
+- It does not recognise hill or forest symbols, borders drawn on a picture, or names lettered on a picture. Mountains drawn as round humps, shaded relief or from above are not found by shape either; use `--mountain-box`.
 - `gen tectonic` on an import fits plates to the land (1.14.0): one plausible answer, and little better than chance when the map has neither heights nor marked mountains. See [geologic-maps.md](geologic-maps.md).
 - Newer Azgaar saves may hold no drawn river layer. The file stores river courses only as ids of cells it does not include, so rivers are then computed from the heights. To keep the originals, export the rivers as GeoJSON from the generator and give both files: `import my.map rivers.geojson`.
 - A coast line that does not close is refused, because its land side is unknown. Give land polygons.
@@ -66,6 +67,7 @@ Four generated worlds were exported without their towns, imported again and comp
 - **With heights**, the Koppen group agrees on 88 to 91 percent of the land and the exact class on 80 to 83 percent; most of the rest lies one cell from a class border. 95 to 100 percent of the original cities and towns have a new one within 35 km.
 - **Without heights** (a picture or outlines), the group agrees on 59 to 73 percent, and on 71 to 81 percent when the mountains are marked exactly (TESTS.md T-20261221-5). Mean land height came out at 59 to 83 percent of the original without marks and 96 to 104 percent with them. Treat climate, biomes and town sites as a first guess. Folders imported before 1.9.0 keep their old placeholder heights; import again to get the estimate.
 - **With drawn peaks found by shape** (TESTS.md T-20261222-5), the estimated heights of eight fantasy maps followed the real relief at r 0.70 to 0.82, against 0.22 to 0.52 without, and the mean error fell by 15 to 35 percent.
+- **Realms** (TESTS.md T-20261222-6). Six realms grown on eight maps, imported again with their towns and heights, agree with the original on 79 to 99 percent of the land, and on 72 to 95 percent from outlines and towns. Without towns it is 52 to 90 percent, and from a bare picture 47 to 84, no better than realms grown from random capitals (43 to 78).
 - **Currents** need only the coast and the latitude, so they agree for every input. They are rules by coast and latitude, not a circulation model.
 
 ## Dungeons and cities

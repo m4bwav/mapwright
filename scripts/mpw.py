@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.19.0"
+VERSION = "1.20.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1678,7 +1678,8 @@ def _more_parsers(gs):
     x.add_argument("--braid", type=float, default=0.0, help="share of dead ends opened into loops (0-1)")
     x = p("realms", "political realms on a world: capitals from its settlements grow over land by travel cost")
     x.add_argument("--parent", required=True, help="world or region recipe folder")
-    x.add_argument("--count", type=int, default=6)
+    x.add_argument("--count", type=int, help="realms, 2 to 12 (default 6; an imported map with borders keeps its own)")
+    x.add_argument("--capitals", help="towns to start from, by name: \"First;Second;Third\"")
     x = p("metroidvania", "metroidvania world map: areas behind ability gates (dash, double jump, swim, grapple, "
           "bomb, key), proven completable with no softlock")
     x.add_argument("--cols", type=int, default=10)
@@ -1710,7 +1711,11 @@ def cmd_gen_more(a):
                 metro=("lines", "grid", "name_style"), maze=("w", "h", "algo", "braid"), realms=("parent", "count"),
                 metroidvania=("cols", "rows", "abilities", "loops"))
     try:
-        r = mpw_more.GEN[a.what](a.seed, a.out, version=VERSION, **{k: getattr(a, k) for k in keys[a.what]})
+        kw = {k: getattr(a, k) for k in keys[a.what]}
+        if a.what == "realms":
+            named = [t.strip() for t in (a.capitals or "").split(";") if t.strip()]
+            kw = dict(parent=a.parent, **mpw_more.realm_plan(a.parent, a.count, named))
+        r = mpw_more.GEN[a.what](a.seed, a.out, version=VERSION, **kw)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:
