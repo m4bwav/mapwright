@@ -12,6 +12,21 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-5 · 2026-12-21 · unittest (tests/), one process per file · Windows · 564 passed, 2 skipped
+- Heights estimated by `import` against the true ones: worlds of seeds 4, 7, 11, 23 at 16000 cells, exported without heights and imported again. The slope constants were chosen on seeds 4 and 7; 11 and 23 took no part. "Marked" is the colour picture with the land over 1,500 m painted in one colour and `--mountain-colour`, so the marks are as good as marks can be. A map drawn by hand will do worse.
+
+| Input | Mean land height, % of the original | Mean error, m | Correlation | Koppen group same | Koppen class same |
+|---|---|---|---|---|---|
+| lines, placeholder of 1.8.0 | 14 to 18 | 741 to 1,205 | 0.07 to 0.24 | 53 to 68 % | 29 to 38 % |
+| lines, estimated | 59 to 83 | 567 to 905 | 0.23 to 0.42 | 59 to 73 % | 44 to 58 % |
+| picture, estimated | 59 to 81 | 561 to 909 | 0.22 to 0.43 | 60 to 73 % | 45 to 59 % |
+| picture, mountains marked | 96 to 104 | 316 to 635 | 0.72 to 0.85 | 71 to 81 % | 50 to 62 % |
+
+- Held-out seeds alone: placeholder error 1,205 and 741 m; estimate from lines 905 and 567 m; marked 635 and 316 m.
+- With no marks the mean is right only because most lands average near 800 m. Seed 11 averages 1,440 m and the estimate says 849.
+- Drawn lakes lost on import: 4 of the 12 imports made with 1.8.0 lost one, the largest 147 cells. None of 16 now. Of 12 pictures imported at 3000, 6000 and 30000 cells, one at 3000 still loses a lake of 3 cells, where another river reaches the sea beside it.
+- Bars at 6000 cells on held-out seed 11: mean within 50 percent without marks and 25 percent with them, error under 0.9 of the placeholder's, and under 0.75 of that again with marks.
+
 ### T-20261221-4 · 2026-12-21 · unittest (tests/), one process per file · Windows · 558 passed, 2 skipped
 - How far the analysis of an import agrees with the original: worlds of seeds 4, 7, 11, 23 at 16000 cells, exported without their towns and imported again. Koppen classes are compared cell by cell with the nearest original cell. A town matches when an original lies within 17.5 km, half the least spacing; a random dry spot does so 7 to 17 percent of the time.
 
