@@ -22,3 +22,10 @@ Problem: a map imported without heights got a placeholder of 150 to 200 m on ave
 - A coast and rivers do not say how high the land is. Without marks the estimate gives a plausible height, not the real one.
 - Since 1.19.0 drawn peaks are found by shape (`scripts/mpw_symbols.py`). Round humps are since 1.29.0. Since 1.30.0 `--shaded-relief` estimates heights from light and shadow (`scripts/mpw_shading.py`). Hill symbols are not found.
 - The test maps are this tool's own worlds, so the fit is to its terrain.
+
+## Hill arcs (second pass, 1.38.0)
+
+- `hills` in `scripts/mpw_symbols.py`: a separate stroke whose upper edge follows a parabola within 0.75 px on average, 0.17 to 0.45 as high as wide, with four or more near each other.
+- The cells within 18 map units of one go into `hills` of import.json. `estimate_heights` gives them a middle slope and, on a map that has hills, a gentler one to ground without symbols. An import.json without the key is rebuilt as before.
+- Bar: better rank correlation on the mean of twelve worlds and on none worse. Met: 0.61 to 0.72, better on all (TESTS.md T-20261222-26).
+- Not done: arcs that touch another symbol, forests drawn as trees.

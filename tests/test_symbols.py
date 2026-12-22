@@ -134,6 +134,49 @@ class Symbols(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, said):
                 D.render_svg(w, style, peaks=peaks)
 
+    def arcs(self, s, spots, fall=0.55):
+        for x, y, w in spots:
+            s.line(*[(x + w * t / 8, y + fall * w * (t / 8) ** 2) for t in range(-8, 9)])
+
+    def test_hill_arcs_are_found_and_nothing_else(self):
+        spots = [(400 + 40 * (i % 3) + 5 * (i // 3), 200 + 40 * (i // 3), 8 + i % 4) for i in range(12)]
+        s = Sheet()
+        for p in PEAKS:
+            s.peak(*p)
+        r = random.Random(3)
+        for i in range(12):
+            s.word(170 + 85 * (i % 3), 370 + 30 * (i // 3), r.choice([10, 14]))
+            s.tree(r.uniform(130, 170), r.uniform(230, 340), r.uniform(4, 6))
+        self.assertEqual(S.hills(s.image()), [])
+        self.arcs(s, spots)
+        got = S.hills(s.image())
+        self.assertGreaterEqual(len(got), 10)
+        for p in got:
+            self.assertTrue(any(abs(p[0] - x) < 3 and abs(p[1] - y) < 3 for x, y, _ in spots), p)
+        self.assertEqual(S.hills(s.image(), [(380, 180, 560, 370)]), [])
+
+    def test_import_raises_the_ground_under_hills_a_little(self):
+        s, pic = Sheet(), os.path.join(self.tmp, "hills.png")
+        for p in PEAKS:
+            s.peak(*p)
+        self.arcs(s, [(240 + 40 * (i % 4), 370 + 28 * (i // 4), 9) for i in range(12)])
+        s.save(pic)
+        mean = {}
+        for name, find in (("on", True), ("off", False)):
+            out = os.path.join(self.tmp, name)
+            r = I.run_import([pic], out, cells=1500, find_mountains=find)
+            with open(os.path.join(out, "mesh.json"), encoding="utf-8") as f:
+                m = json.load(f)
+            for area, (x0, y0, x1, y1) in dict(hills=(400, 610, 610, 740), flat=(180, 420, 290, 640), peaks=(330, 320, 540, 480)).items():
+                h = [v for v, x, y in zip(m["h"], m["x"], m["y"]) if x0 < x < x1 and y0 < y < y1]
+                mean[name, area] = sum(h) / len(h)
+            self.assertEqual(r["layers"].get("hills"), "found by shape" if find else None)
+        self.assertGreater(mean["on", "hills"] / mean["on", "flat"], 1.3 * mean["off", "hills"] / mean["off", "flat"])
+        self.assertGreater(mean["on", "peaks"], mean["on", "hills"])
+        self.assertLess(mean["on", "flat"], mean["off", "flat"])
+        import mpw_gen as G
+        self.assertEqual([b for b in G.check(os.path.join(self.tmp, "on")) if not b[2]], [])
+
     def test_a_few_strays_are_not_a_range(self):
         s = Sheet()
         for p in ((200, 200, 14), (400, 250, 14), (300, 420, 14), (215, 225, 14)):

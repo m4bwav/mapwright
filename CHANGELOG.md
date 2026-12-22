@@ -6,6 +6,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-25 · 2026-12-22 · 1.38.0: `import` reads drawn hills
+- because: a map with drawn mountains usually shows hills too, as small arcs, and `import` passed over them, so the land between the ranges came out flat or high by guess (a gap in wishlist W6).
+- files: scripts/mpw_symbols.py, scripts/mpw_import.py, scripts/mpw_outline.py, tests/test_symbols.py, tests/test_outline.py, references/importing-maps.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import` finds hill arcs by their shape and gives that ground a middle slope between plain and mountains. `--no-find-mountains` leaves both kinds out. Pictures without hill arcs import as before.
+- Fixed: with `--outline`, two boxes on the edge of the picture (a legend and a compass) could cut the sea in two, and one half came in as land.
+
 ### C-20261222-24 · 2026-12-22 · 1.37.0: `import --river-colour` reads rivers and lakes drawn as lines
 - because: `import` took thin blue areas as rivers, so rivers drawn as fine lines on paper were lost, and lakes on a line map had to be named by hand (a gap in wishlist W1).
 - files: scripts/mpw_lines.py (new), scripts/mpw_import.py, scripts/mpw.py, scripts/mpw_marks.py, scripts/data/marks.html, tests/test_outline.py, tests/test_marks.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

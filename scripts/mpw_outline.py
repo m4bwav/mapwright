@@ -54,6 +54,38 @@ def thinned(img, k):
     return R.Image(len(rows[0]) // 3, len(rows), rows, "thinned")
 
 
+def _shares(ring, tag, wall, skip):
+    """[length along the ring, areas] of each sea or land that the ring passes. Areas parted there by nothing but a box that
+    is not map, such as a compass in the corner, are one."""
+    runs, start = [], next((i for i, (x, y) in enumerate(ring) if tag[y][x]), 0)
+    for x, y in ring[start:] + ring[:start]:
+        t = tag[y][x]
+        if t and runs and runs[-1][0] == t:
+            runs[-1][1] += 1
+        elif t:
+            runs.append([t, 1, False])
+        elif runs:
+            if skip[y][x] and runs[-1][2] is False:
+                runs[-1][2] = True                      # a box follows
+            elif wall[y][x] and not skip[y][x]:
+                runs[-1][2] = None                      # a line follows
+    out = {r[0]: r[0] for r in runs}
+
+    def root(i):
+        while out[i] != i:
+            i = out[i]
+        return i
+    for r, q in zip(runs, runs[1:] + runs[:1]):
+        if r[2]:
+            out[root(r[0])] = root(q[0])
+    got = {}
+    for t, k, _ in runs:
+        g = got.setdefault(root(t), [0, set()])
+        g[0] += k
+        g[1].add(t)
+    return list(got.values())
+
+
 def read(img, skip, sea_at=(), gap=None):
     """(water, unknown, gap) of a line map: water rows, rows of the pixels to be voted on, and the gap that was closed.
     `skip` rows mark what is not map. The sea touches the edge of the picture, or it is every water that `sea_at` points into.
@@ -64,7 +96,8 @@ def read(img, skip, sea_at=(), gap=None):
     wall = [bytearray(a | b for a, b in zip(r, s)) for r, s in zip(wall, skip)]
     far = I.chamfer(wall, w, h) if any(map(any, wall)) else [[1e9] * w for _ in range(h)]
     m = int(RING * max(w, h))
-    ring = [(x, y) for x in range(m, w - m) for y in (m, h - 1 - m)] + [(x, y) for y in range(m, h - m) for x in (m, w - 1 - m)]
+    a, b = w - 1 - m, h - 1 - m             # once around, in order
+    ring = [(x, m) for x in range(m, a)] + [(a, y) for y in range(m, b)] + [(x, b) for x in range(a, m, -1)] + [(m, y) for y in range(b, m, -1)]
     tries, held = [], {}
     for g in (GAPS if gap is None else (gap / 2.0 / unit,)):
         g *= unit
@@ -73,10 +106,7 @@ def read(img, skip, sea_at=(), gap=None):
         for i, c in enumerate(comps, 1):
             for x, y in c:
                 tag[y][x] = i
-        share = {}
-        for x, y in ring:
-            if tag[y][x]:
-                share[tag[y][x]] = share.get(tag[y][x], 0) + 1
+        share = _shares(ring, tag, wall, skip)
         sea, q = set(), []
         for n, (x, y) in enumerate(sea_at):
             near = [(abs(p - x) + abs(q - y), tag[q][p]) for q in range(max(0, int(y - 4 - g)), min(h, int(y + 5 + g)))
@@ -89,7 +119,7 @@ def read(img, skip, sea_at=(), gap=None):
             else:
                 raise ValueError("--sea-at: point %d lies on a line; name open water" % (n + 1))
         if share and not sea_at:
-            sea.add(max(share, key=lambda i: (share[i], -i)))
+            sea |= max(share, key=lambda s: (s[0], [-i for i in sorted(s[1])]))[1]
         q += [p for i in sorted(sea) for p in comps[i - 1]]
         water = [bytearray(w) for _ in range(h)]
         for x, y in q:
@@ -109,7 +139,7 @@ def read(img, skip, sea_at=(), gap=None):
             break
     dry, g, water = tries[-1]
     if dry < LEAST * w * h:
-        raise ValueError("no closed coast found; its line may have wide gaps (--gap PIXELS closes them) or be too pale")
+        raise ValueError("no closed coast found; its line may have wide gaps (--gap PIXELS closes them) or be too pale, or the sea wants naming (--sea-at)")
     rest = [bytearray(0 if a or b else 1 for a, b in zip(r, s)) for r, s in zip(water, wall)]
     for c in I.blobs(rest, w, h, diagonal=False):       # paper outside a drawn border is not land
         if all(min(x, y, w - 1 - x, h - 1 - y) < m for x, y in c):

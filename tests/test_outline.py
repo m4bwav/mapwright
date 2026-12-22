@@ -119,6 +119,19 @@ class Outline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no line on the land"):
             self.read(rows, river_colour="#ff00ff")
 
+    def test_boxes_at_the_edge_do_not_part_the_sea(self):
+        a = [(-2, 120), (120, 90), (260, 100), (402, 130)], [(402, 200), (250, 220), (120, 215), (-2, 190)]
+        ring = [(0, 120), (120, 90), (260, 100), (W, 130), (W, 200), (250, 220), (120, 215), (0, 190)]
+
+        def land(x, y, f=self.inside(ring)):
+            return f(x, y)
+        # land from edge to edge: the sea has two parts, and a line parts them, not a box
+        self.assertGreater(self.wrong(self.read(paper(a)), land), 0.2)
+        self.assertLess(self.wrong(self.read(paper(a), sea_at=[(200, 40), (200, 260)]), land), 0.03)
+        b = island(200, 150, 80)
+        box = [(200, 0, 260, 75), (200, 225, 260, 300)]          # two boxes that reach from the edge to the island
+        self.assertLess(self.wrong(self.read(paper([b + b[:1]]), ignore=box), self.inside(b)), 0.04)
+
     def test_refusals(self):
         a = island(180, 150, 90)
         rows = paper([a + a[:1]])
