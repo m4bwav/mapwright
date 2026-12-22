@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.34.0"
+VERSION = "1.35.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2963,7 +2963,7 @@ def build_parser():
     s.add_argument("--parent", help="make it from this folder instead of the one it came from")
     s.set_defaults(fn=cmd_remake)
 
-    s = sub.add_parser("import", help="turn a map made elsewhere (picture, heightmap, GeoJSON, Azgaar .map) into a "
+    s = sub.add_parser("import", help="turn a map made elsewhere (picture, heightmap, GeoJSON, Azgaar .map or JSON) into a "
                                       "world recipe folder, or a Watabou JSON export into a dungeon or city")
     s.add_argument("inputs", nargs="+", help="the first sets the frame; later ones add layers it lacks")
     s.add_argument("--out", required=True)
