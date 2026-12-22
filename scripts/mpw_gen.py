@@ -1524,6 +1524,14 @@ def gen_region(parent, window, cells, out, detail=0.03, raster_px=512, version="
     if pp.get("km_per_unit"):
         M["kmu"] = pp["km_per_unit"]
     temp, prc, biome = climate(seed, M, H, hyd, pp["lat_top"], pp["lat_bottom"], climate_opts, edge, ex)
+    if pp.get("biomes") == "drawn":             # the parent took its biomes from a picture: so does its region
+        near = Grid(pm["x"], pm["y"], psp)
+        for c in range(n):
+            if not hyd["ocean"][c] and hyd["lake"][c] < 0:
+                for _, q in near.near(M["X"][c], M["Y"][c], 7):
+                    if not pm["ocean"][q] and pm["lake"][q] < 0:
+                        biome[c] = pm["biome"][q]
+                        break
     recipe = dict(kind="region", seed=seed, generator=GEN_VERSION, tool="mapwright", tool_version=version,
                   params=dict(cells=cells, cells_actual=n, spacing_km=sp, parent_spacing_km=psp, detail=detail,
                               lat_top=pp["lat_top"], lat_bottom=pp["lat_bottom"], river_threshold=thr,
@@ -1532,6 +1540,8 @@ def gen_region(parent, window, cells, out, detail=0.03, raster_px=512, version="
                   extent=[x0, y0, x1, y1],
                   parent=dict(path=ref if ref is not None else parent_ref(parent, out), window=[x0, y0, x1, y1]),
                   deltas=[], language=prec_.get("language") or mpw_names.make_language(prec_["seed"]))
+    if pp.get("biomes"):
+        recipe["params"]["biomes"] = pp["biomes"]
     if place is not None:
         recipe["place"] = place
     if climate_opts is not None:
@@ -1966,8 +1976,9 @@ def climate_bars(rc, m):
                  "; ".join(ratios) if vals else "n/a (no land 1500 km from the sea)"))
     low = sum(1 for c in range(len(X)) if m["biome"][c] == BIOME_ID["alpine"]
               and h[c] * ELEV_LAND < snowline_m(lat_of(Y[c], lt, lb)) - ALPINE_BELOW_SNOW - 1)
-    bars.append(("snowline: no alpine cell more than %d m below snowline(lat)" % ALPINE_BELOW_SNOW, low == 0,
-                 "%d alpine cells below it" % low))
+    drawn = rc["params"].get("biomes") == "drawn"
+    bars.append(("snowline: no alpine cell more than %d m below snowline(lat)" % ALPINE_BELOW_SNOW, low == 0 or drawn,
+                 "n/a (biomes read from a picture)" if drawn else "%d alpine cells below it" % low))
     kc, bad = koppen_counts(rc, m)
     top = sorted(kc.items(), key=lambda kv: -kv[1])[:6]
     bars.append(("Koppen (Peel 2007): every land cell one class", bad == 0 and bool(kc),

@@ -131,6 +131,7 @@ The sample file holds invented lots, not real property lines. The same command a
 
 ## What's new: work on a map you already have
 
+- **Forests and deserts off a painted map** (1.26.0). Name the colours of its legend, and `import` keeps the biomes where they were painted.
 - **Heights off a tinted map** (1.25.0). Give the colours of its legend, and `import` reads the heights a green-to-brown map paints instead of guessing them.
 - **Ocean gyres** (1.24.0). `render WORLD --gyres` works out the currents from the winds and your coast: great gyres, fast warm currents on one side, cold ones on the other. On the real Earth it gets 17 of 18 named currents right.
 - **Names off a picture** (1.23.0). List the towns, realms and ranges a picture shows in a small CSV, and `import map.png places.csv` keeps them where they stand.

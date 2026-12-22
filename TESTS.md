@@ -8,6 +8,18 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-13 · 2026-12-22 · unittest (tests/), one process per file, and biomes read from colours · Windows · 656 passed, 2 skipped
+- Worlds drawn in the atlas style at 1000 px with 9 to 11 biomes, imported at about 5000 cells, compared cell by cell with the nearest original cell. Tuned on seeds 1, 4 and 7; held out:
+
+| Seed | 2 | 3 | 8 | 9 | 13 | 16 | 20 | 21 | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| biomes computed | 0.46 | 0.44 | 0.35 | 0.42 | 0.47 | 0.58 | 0.60 | 0.38 | 0.46 |
+| `--biome-colours` | 0.79 | 0.76 | 0.74 | 0.77 | 0.80 | 0.80 | 0.82 | 0.70 | 0.77 |
+| height correlation without | 0.02 | 0.09 | 0.34 | 0.05 | 0.31 | 0.18 | 0.23 | 0.31 | 0.19 |
+| height correlation with painted rock as a mark | 0.57 | 0.67 | 0.65 | 0.51 | 0.81 | 0.23 | 0.74 | 0.72 | 0.61 |
+
+- The largest confusion is cold desert read as tundra: their colours lie 19 apart, less than the hillshade moves them.
+
 ### T-20261222-12 · 2026-12-22 · unittest (tests/), one process per file, and heights read from tints · Windows · 655 passed, 2 skipped
 - Worlds drawn in the topographic style at 1000 px (tints, hillshade, lettering, roads), imported at about 5000 cells, land heights compared cell by cell outside the legend. Tuned on seeds 1, 4, 7 and 12; seeds 2, 3, 8, 9, 13, 16, 20 and 21 were held out.
 

@@ -396,6 +396,8 @@ def rebuild(d, out, language=None, edits=None, recipe=None):
         M, H, hyd = w.M, w.H, w.hyd
         ex = {}
         temp, prec, biome = G.climate(rc["seed"], M, H, hyd, p["lat_top"], p["lat_bottom"], p.get("climate"), extra=ex)
+        if p.get("biomes") == "drawn":
+            mpw_import.drawn_biomes(G.load(tmp, "import.json"), biome, hyd["ocean"], hyd["lake"])
         changed = [c for c, h in enumerate(H) if h != base["H"][c]]
         towns = _towns(tmp, w)
         grown = [c for c in changed if H[c] >= 0 and base["H"][c] < 0]
