@@ -13,7 +13,7 @@ This file records what was asked and how far mapwright is from it. "Today" was c
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
 | W1 | Import a map made somewhere else, with as much of its information as possible. The named pain: tools that only analyse maps they generated themselves | Shipped. 1.7.0 adds One Page Dungeon and Medieval Fantasy City Generator exports as dungeon and city folders. 1.6.0 covers pictures, greyscale heightmaps, GeoJSON and Azgaar `.map`: `import` writes a world recipe folder and every world command runs on it ([importing-maps.md](../../references/importing-maps.md)). It keeps the coast, heights, rivers, lakes, settlements and names the source holds, and says what it filled in | Watabou's village generator is untried. Borders, cultures, lettering on a picture and mountain symbols are not read. Newer Azgaar saves need their rivers exported beside them |
-| W2 | Edit an imported map and keep what it holds | No. A recipe grows from a seed. `names` can rename a world, and `lint` reads a hand-edited room plan or `sandbox.json` | No command moves a coast, raises a range or reroutes a river and then reruns the steps that depend on it (rivers, climate, settlements) |
+| W2 | Edit an imported map and keep what it holds | Shipped in 1.15.0: `edit WORLD raise, lower, land, sea, coast or river` on a generated or imported map. Water, climate, towns and roads rerun, the report names what changed, the rest stays, and `undo` is exact | Erosion does not run again. Regions and realms made from the world do not follow; make them again. Edits are typed as coordinates or place names, not drawn |
 
 ## Analysis layers on an existing map
 

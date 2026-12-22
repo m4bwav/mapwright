@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.14.0"
+VERSION = "1.15.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1768,6 +1768,26 @@ def _print_place(r, as_json):
         print("note: %d outlines without area left out" % r["dropped"])
 
 
+def cmd_edit(a):
+    import mpw_edit as E
+    try:
+        if a.action == "list":
+            for line in E.listing(a.dir) or ["no edits"]:
+                print(line)
+            return
+        if bool(a.out) == a.in_place:
+            die("say where the edited world goes: --out FOLDER, or --in-place")
+        if a.action == "undo":
+            r = E.run(a.dir, a.out or a.dir, undo=int(a.points[0]) if a.points else 1)
+        else:
+            e = E.make_edit(a.action, [E.place(a.dir, p) for p in a.points], a.by, a.reach, a.fill, a.lakes, a.keep_rivers)
+            r = E.run(a.dir, a.out or a.dir, e)
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    for line in [E.dumps(r)] if a.json else E.report(r):
+        print(line)
+
+
 def cmd_import(a):
     _gen()
     import mpw_import
@@ -2214,7 +2234,10 @@ def cmd_names(a):
             if a.style or a.pattern:
                 rc["language"] = mpw_names.make_language(rc["seed"], a.style, a.pattern)
                 p = rc["params"]
-                if rc.get("import"):
+                if rc.get("edits"):
+                    import mpw_edit
+                    mpw_edit.rebuild(a.dir, a.dir, rc["language"])
+                elif rc.get("import"):
                     import mpw_import
                     mpw_import.rebuild(a.dir, a.dir, rc["language"])
                 else:
@@ -2810,6 +2833,24 @@ def build_parser():
     s.add_argument("--prompt", action="store_true", help="print the checklist for an agent's own vision to fill in")
     s.add_argument("--answers", help="JSON answers from --prompt to check against the picture")
     s.set_defaults(fn=cmd_read)
+
+    s = sub.add_parser("edit", help="change the ground, the coast or a river of a world folder, then rerun water, climate, "
+                                    "towns and roads and say what changed")
+    s.add_argument("dir", help="world recipe folder, generated or imported")
+    s.add_argument("action", choices=("raise", "lower", "land", "sea", "coast", "river", "undo", "list"),
+                   help="raise or lower ground; make land or sea; move a coast; reroute or add a river; take the last edit off; "
+                        "list the edits")
+    s.add_argument("points", nargs="*", metavar="POINT", help="x,y in map units (0 to 1000, y down), or the name of a place on the map; "
+                                                               "two or more make a line. undo: how many edits (default 1)")
+    s.add_argument("--by", type=float, help="raise, lower: metres at the crest. coast: map units, plus is out to sea, minus is inland")
+    s.add_argument("--reach", type=float, help="map units on each side of the points (default: raise and lower 60, coast 80, land and sea 30)")
+    s.add_argument("--fill", action="store_true", help="the points are an outline, filled")
+    s.add_argument("--lakes", action="store_true", help="raise, lower: let water stand in the hollows this makes")
+    s.add_argument("--keep-rivers", action="store_true", help="raise: rivers keep their beds and cut through")
+    s.add_argument("--out", help="folder for the edited world")
+    s.add_argument("--in-place", action="store_true", help="write over the folder itself (undo still works)")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_edit)
 
     s = sub.add_parser("import", help="turn a map made elsewhere (picture, heightmap, GeoJSON, Azgaar .map) into a "
                                       "world recipe folder, or a Watabou JSON export into a dungeon or city")

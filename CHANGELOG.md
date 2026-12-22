@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-1 · 2026-12-22 · 1.15.0: edit a world and keep the rest
+- because: one coast, range or river could not be changed without making the whole map again, with new towns and names (wishlist W2).
+- files: scripts/mpw_edit.py, scripts/mpw_gen.py, scripts/mpw_import.py, scripts/mpw_human.py, scripts/mpw.py, tests/test_edit.py, references/editing-worlds.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`edit WORLD raise|lower|land|sea|coast|river POINTS` changes a generated or imported world, reruns water, climate, towns, roads and names, and reports each layer. The recipe keeps the edits in a list, `edits`, which `check` plays back and `edit WORLD undo` shortens. `check` has one more bar on an edited folder: nothing changes outside the reach of the edits. Folders without the list are made as before. Also fixed: `check` failed on worlds made with `gen world --hook`, because the second run left out the sea level of the preset.
+
 ### C-20261221-10 · 2026-12-21 · 1.14.0: plates fitted to the land of an imported map
 - because: an imported map has no plates of its own, and the ones drawn for it came from the seed and ignored its mountains and coasts (wishlist W5).
 - files: scripts/mpw_plates.py, scripts/mpw_geology.py, scripts/mpw.py, tests/test_plates.py, references/geologic-maps.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
