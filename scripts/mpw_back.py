@@ -417,7 +417,7 @@ def slide(block, p, gap, sp):
 class Sheet:
     """Lands on a flat map: what `assemble` has to know about how they lie and move. A globe answers the same questions."""
 
-    still, after, undo, mend = STILL, staticmethod(after), staticmethod(undo), False
+    still, after, undo = STILL, staticmethod(after), staticmethod(undo)
 
     def __init__(self, shapes, land, nx, sp, gap, tol):
         self.shapes, self.land, self.nx, self.sp, self.gap, self.tol = shapes, land, nx, sp, gap, tol
@@ -520,68 +520,8 @@ def assemble(on, hold=None, beam=8, most=8):
                     if len(states) >= beam:
                         break
         return tuned([at for _, at in states])
-
-    def joined():
-        """On a globe: the surest pairs are joined first, then groups with groups, the best few ways to do it kept at each step."""
-        states = [(0.0, [{k: on.still} for k in range(n)])]
-        for _ in range(n - 1):
-            new = []
-            for v, groups in states:
-                for b in range(1, len(groups)):
-                    for a in range(b):
-                        A, C = groups[a], groups[b]
-                        for i in A:
-                            for j in C:
-                                for g in ways[(i, j)]:
-                                    h = after(after(A[i], g), undo(C[j]))           # from the frame of the one group to that of the other
-                                    to = {**A, **{k: after(h, C[k]) for k in C}}
-                                    w = sum(worth(o, k, to, False) for o in A for k in C)
-                                    if w > 0:
-                                        new.append((v + w, a, b, to, groups))
-            new.sort(key=lambda e: (-e[0], e[1], e[2], sorted(e[3].items())))
-            old, states, seen = states, [], []
-            for v, a, b, to, groups in new:     # different ones only
-                rest = [q for k, q in enumerate(groups) if k not in (a, b)]
-                all_ = rest[:a] + [to] + rest[a:]
-                look = {(i, j): after(undo(q[i]), q[j]) for q in all_ for i in q for j in q if i < j}
-                if all(look.keys() != o.keys() or any(on.other(p[1], look[p], o[p]) for p in look) for o in seen):
-                    states.append((v, all_))
-                    seen.append(look)
-                    if len(states) >= beam:
-                        break
-            if not states:                      # nothing more fits: the rest slides up, land by land
-                states = old
-                break
-        out = []
-        for _, groups in states:
-            at = max(groups, key=lambda q: (sum(shapes[k].area for k in q), -min(q)))
-            while len(at) < n:
-                j, g = on.slide(at)
-                at = {**at, j: g}
-            back = undo(at[0])
-            out.append(mended({k: after(back, at[k]) for k in at}))
-        return tuned(out)
-
-    def mended(at):
-        """Every piece in turn is taken out and laid where it fits best among the others."""
-        done = False
-        while not done:
-            done = True
-            for j in sorted(at, key=lambda k: (shapes[k].area, k)):
-                rest = [i for i in at if i != j]
-                mine = lambda g: sum(worth(i, j, {**at, j: g}, False) for i in rest)      # noqa: B023, E731
-                v, g = mine(at[j]), None
-                for i in rest:
-                    for h in ways[(i, j)]:
-                        w = mine(after(at[i], h))
-                        if w > v + 1.0:
-                            v, g = w, after(at[i], h)
-                if g:
-                    at, done = {**at, j: g}, False
-        return at
     total = lambda at: sum(worth(i, j, at, True) for i in at for j in at if i < j)      # noqa: E731
     tuned = lambda some: [at for _, _, at in sorted(((total(at), -k, at) for k, at in enumerate(some)), key=lambda t: t[:2], reverse=True)]     # noqa: E731
-    search = joined if on.mend else search
     left = search()
     some = tuned([settle(on, at, worth) for at in left[:FINAL]])
     yield some[0]
