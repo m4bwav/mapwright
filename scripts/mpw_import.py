@@ -49,6 +49,8 @@ class Layers:
         self.lake = None               # rows, 1 = lake (split off water later when None)
         self.z = None                  # rows, metres
         self.mount = None              # rows, 1 = marked as mountains
+        self.realm = None              # rows, 0 = no realm, else a number of realm_names
+        self.realm_names = {}
         self.found = 0                 # mountain symbols found by shape; 0 when the marks were given
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
@@ -352,6 +354,9 @@ LAKE_WORDS = {"lake", "water", "reservoir", "lagoon", "pond"}
 PLACE_WORDS = {"settlement", "city", "town", "village", "hamlet", "burg", "capital", "place"}
 
 
+REALM_WORDS = {"country", "admin-0 country", "state", "realm", "kingdom", "empire", "duchy", "nation", "principality",
+               "republic"}
+CAPITAL = 1e9           # added to the size of a town marked as a capital, so it comes first
 NAME_KINDS = {"sea", "ocean", "land", "range"}
 
 
@@ -386,6 +391,8 @@ def read_geojson(path, opts, base=None):
     if feats is None:
         raise ValueError("%s: not a GeoJSON Feature or FeatureCollection" % os.path.basename(path))
     land, lakes, coast, rivers, places, names = [], [], [], [], [], []
+    tiles = []                                  # rings of a cell export, filled in one go: its cells never overlap
+    realms, called, claimed = {}, {}, []        # polygons by realm number, its name, polygons that are land only as realms
     peaks = dict(Polygon=[], LineString=[], Point=[])
     for f in feats:
         g, pr = f.get("geometry") or {}, f.get("properties") or {}
@@ -396,7 +403,23 @@ def read_geojson(path, opts, base=None):
                 peaks[what] += _parts(g, what)
             if not _parts(g, "Point"):
                 continue
+        who = pr.get("state")
+        if isinstance(who, int) and not isinstance(who, bool) and _parts(g, "Polygon"):    # one cell of Azgaar's cell export
+            if who > 0 and not words & (LAKE_WORDS | {"ocean", "sea"}):
+                realms.setdefault(who, []).extend(_parts(g, "Polygon"))
+            if not words & (LAKE_WORDS | {"ocean", "sea"}):
+                tiles += [r for poly in _parts(g, "Polygon") for r in poly]
+                continue
+        elif words & REALM_WORDS and _parts(g, "Polygon"):
+            label = name or next((str(pr[k]) for k in ("NAME", "ADMIN", "admin") if pr.get(k)), None)
+            who = next((k for k, v in called.items() if label and v == label), len(realms) + 1)
+            called[who] = label or "Realm %d" % who
+            realms.setdefault(who, []).extend(_parts(g, "Polygon"))
+            claimed += _parts(g, "Polygon")
+            continue
         for poly in _parts(g, "Polygon"):
+            if words & {"ocean", "sea"}:
+                continue
             if name and words & LAKE_WORDS:
                 names += [("lake", p, name) for p in poly[0]] + [("lake", _middle(poly[0]), name)]
             (lakes if words & LAKE_WORDS or opts.get("polygons") == "water" else land).append(poly)
@@ -413,7 +436,16 @@ def read_geojson(path, opts, base=None):
             elif name and (words & PLACE_WORDS or not words):
                 size = pr.get("population", {"city": 3e5, "capital": 5e5, "town": 3e4, "village": 1e3}.get(
                     pr.get("rank") or next(iter(words & PLACE_WORDS), ""), 0))
-                places.append((pt, name, float(size) if isinstance(size, (int, float)) else 0.0))
+                size = float(size) if isinstance(size, (int, float)) else 0.0
+                if "population" not in pr and isinstance(pr.get("score"), (int, float)):
+                    size += float(pr["score"])          # towns of one rank in a mapwright file keep their order
+                if pr.get("capital") in (True, 1, "yes", "true", "primary") or "capital" in (words | {pr.get("rank")}):
+                    size += CAPITAL
+                places.append((pt, name, size))
+    if tiles:
+        land.append(tiles)
+    if not land and not coast:
+        land = claimed
     if base is not None:
         if base.to_frame is None:
             raise ValueError("%s: the first input has no georeference to place it on (world file or --gcp)"
@@ -483,6 +515,10 @@ def read_geojson(path, opts, base=None):
                         L.lake[y][x] = 1
                         if L.water is not None:
                             L.water[y][x] = 1
+    if realms:
+        L.realm, L.realm_names = [[0] * L.pw for _ in range(L.ph)], called
+        for who, polys in sorted(realms.items()):
+            _claim(L.realm, fill_rings([ring(r) for poly in polys for r in poly], L.pw, L.ph, sx, sy), who)
     if any(peaks.values()):
         L.mount = [bytearray(L.pw) for _ in range(L.ph)]
         for poly in peaks["Polygon"]:
@@ -506,6 +542,15 @@ def read_geojson(path, opts, base=None):
     if places:
         L.places = [dict(x=tf(*p[:2])[0], y=tf(*p[:2])[1], name=n, size=s) for p, n, s in places]
     return L, None
+
+
+def _claim(rows, part, who):
+    for y, r in enumerate(part):
+        if any(r):
+            row = rows[y]
+            for x, v in enumerate(r):
+                if v:
+                    row[x] = who
 
 
 def _sibling_box(path):
@@ -627,7 +672,20 @@ def read_azgaar(path, opts):
     burgs = [b for b in json.loads(rec[15] or "[]") if isinstance(b, dict) and b.get("name") and not b.get("removed")]
     if burgs:
         L.places = [dict(x=b["x"] * k, y=b["y"] * k, name=b["name"],
-                         size=float(b.get("population") or 0) * 1000.0 + (1e9 if b.get("capital") else 0)) for b in burgs]
+                         size=float(b.get("population") or 0) * 1000.0 + (CAPITAL if b.get("capital") else 0)) for b in burgs]
+    states = [s for s in json.loads(rec[14] or "[]") if isinstance(s, dict) and s.get("i") and not s.get("removed")]
+    L.realm_names = {s["i"]: s.get("name") or "Realm %d" % s["i"] for s in states}
+    shapes = {}
+    for tag in re.findall(r'<path[^>]*\bid="state\d+"[^>]*>', rec[5]):
+        d, i = re.search(r'\bd="([^"]+)"', tag), int(re.search(r'\bid="state(\d+)"', tag).group(1))
+        if d and i in L.realm_names:
+            shapes[i] = [[(x * k, y * k) for x, y in _svg_points(p)] for p in re.findall(r"M[^M]*", d.group(1))]
+    if shapes:
+        L.realm = [[0] * L.pw for _ in range(L.ph)]
+        for i, rings in sorted(shapes.items()):
+            _claim(L.realm, fill_rings([r for r in rings if len(r) > 2], L.pw, L.ph, L.pw / fw, L.ph / fh), i)
+    elif states:
+        L.notes.append("this save has no drawn states layer; to keep its borders, export the cells as GeoJSON and add that file")
     if coords is None:
         L.notes.append("no latitude in the save")
     return L, (w, h)
@@ -739,6 +797,15 @@ def sample(L, M):
     if L.mount is not None and L.z is None:
         out["mount"] = [c for c, (x, y) in enumerate(zip(M["X"], M["Y"])) if out["sd"][c] > 0
                         and L.mount[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))]]
+    if L.realm is not None:
+        out["realm"] = [L.realm[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))]
+                        if out["sd"][c] > 0 and not out["lake"][c] else 0 for c, (x, y) in enumerate(zip(M["X"], M["Y"]))]
+        for c in [c for c, v in enumerate(out["realm"]) if not v and out["sd"][c] > 0 and not out["lake"][c]
+                  and any(out["sd"][q] <= 0 for q in M["nb"][c])]:      # shore cells the shapes just miss
+            by = sorted(((M["X"][q] - M["X"][c]) ** 2 + (M["Y"][q] - M["Y"][c]) ** 2, out["realm"][q])
+                        for q in M["nb"][c] if out["realm"][q])
+            if by:
+                out["realm"][c] = by[0][1]
     # a lake smaller than a cell keeps the nearest land cell, so it is not lost
     grid = None
     for comp in blobs(L.lake, pw, ph, diagonal=False):
@@ -1209,16 +1276,17 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         if base is None:
             base = L
             found = L.found
-            where = {k: k for k in ("water", "z", "mount", "rivers", "places") if getattr(L, k) is not None}
+            where = {k: k for k in ("water", "z", "mount", "realm", "rivers", "places") if getattr(L, k) is not None}
             continue
         if abs(L.w / L.h - base.w / base.h) > 0.02 * base.w / base.h:
             raise ValueError("%s has another shape than %s; crop both to the same frame"
                              % (os.path.basename(path), os.path.basename(paths[0])))
         if found and L.mount is not None and not L.found:       # marks that were given beat marks that were found
             base.mount, found = None, 0
-        for k in ("water", "z", "mount", "rivers", "places"):
+        base.realm_names = {**L.realm_names, **base.realm_names} if base.realm is None else base.realm_names
+        for k in ("water", "z", "mount", "realm", "rivers", "places"):
             if getattr(base, k) is None and getattr(L, k) is not None:
-                if k in ("water", "z", "mount") and (L.pw, L.ph) != (base.pw, base.ph):
+                if k in ("water", "z", "mount", "realm") and (L.pw, L.ph) != (base.pw, base.ph):
                     rows = getattr(L, k)
                     setattr(base, k, [[rows[min(L.ph - 1, (2 * y + 1) * L.ph // (2 * base.ph))]
                                        [min(L.pw - 1, (2 * x + 1) * L.pw // (2 * base.pw))]
@@ -1279,6 +1347,12 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         if found:
             notes.append("%d mountain symbols found by their shape, used to estimate the heights "
                          "(--no-find-mountains leaves them out)" % found)
+    if any(s.get("realm") or ()):
+        ids = sorted(set(s["realm"]) - {0})
+        data["realms"] = [base.realm_names.get(i) or "Realm %d" % i for i in ids]
+        data["realm"] = [ids.index(v) if v else -1 for v in s["realm"]]
+        layers["borders"] = "imported"
+        notes.append("%d realms with their borders kept; `gen realms --parent %s` draws them" % (len(ids), out))
     if kmu:
         data["kmu"] = round(kmu, 9)
     r = build(data, out, version)

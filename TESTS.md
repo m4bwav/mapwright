@@ -12,6 +12,22 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-6 · 2026-12-22 · unittest (tests/), one process per file, and realms on eight maps imported again · Windows · 642 passed, 2 skipped
+- Worlds 1, 4, 5, 7, 11, 12, 23, 31 (8000 cells), six realms, share of land in the same realm under the best pairing:
+
+| Compared with the realms of the original | before 1.20.0 | 1.20.0 |
+|---|---|---|
+| imported with heights and towns | 0.58 to 0.96 | 0.79 to 0.99 |
+| imported outlines, rivers and towns | 0.66 to 0.94 | 0.72 to 0.95 |
+| heights, no towns | 0.59 to 0.90 | the same |
+| outlines and rivers, no towns | 0.52 to 0.87 | the same |
+| a picture | 0.47 to 0.84 | the same |
+| same world, another seed | 0.76 to 0.94 | the same |
+| same world, random capitals (24 runs) | 0.43 to 0.78 | the same |
+
+- The lowest, world 5, differs in one of six capitals: two towns just far enough apart on one mesh and not on the other.
+- The save layout was read from the generator's source on 2026-12-22 and tested on a hand-made save, not on a real one. 9,600 exported cells join a save in 2.9 s.
+
 ### T-20261222-5 · 2026-12-22 · unittest (tests/), one process per file, and a sweep of pictures · Windows · 637 passed, 2 skipped
 - Finder tuned on worlds 1, 4, 11 and 12 pictures in a second drawing style; the numbers below are from worlds and pictures it was not tuned on.
 - Fantasy style, worlds 5, 7, 12, 23, 31: 39 to 97 finds per 1000 px picture, 0 to 2 of them wrong, 32 to 39 percent of the peaks. At 2000 px 56 to 69 percent, 0 to 12 wrong, mostly hill arcs.

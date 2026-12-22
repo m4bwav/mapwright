@@ -6,6 +6,14 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-6 · 2026-12-22 · 1.20.0: realms follow the imported map
+- because: `gen realms` on an imported map ranked its towns by a computed score, so a village could become a capital while the map's own capital did not; and borders that came with a map were dropped (gaps left in wishlist W1 and W7).
+- files: scripts/mpw_import.py, scripts/mpw_more.py, scripts/mpw.py, tests/test_realms.py, references/importing-maps.md, references/more-map-types.md, references/cli-generate.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `import` keeps country polygons of a GeoJSON file and the states of an Azgaar save (its drawn states layer, or its cells exported as GeoJSON). `gen realms` draws them with their names and capitals.
+- Without borders, realms start from the marked capitals of the map, then its largest towns. `--capitals "First;Second"` names them.
+- Polygons tagged `sea` or `ocean` no longer count as land.
+- New recipe keys `by` and `capitals`. A realms recipe without them grows as before.
+
 ### C-20261222-5 · 2026-12-22 · 1.19.0: drawn mountains found by their shape
 - because: a picture without heights gave good ground only when someone boxed its mountains by hand or named their colour; the peaks drawn on it were ignored (gap left in wishlist W6).
 - files: scripts/mpw_symbols.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_symbols.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

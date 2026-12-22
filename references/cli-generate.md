@@ -42,6 +42,6 @@ Research, rules, measured numbers and sources: [more-map-types.md](more-map-type
 - `MPW gen skirmish [--size 64 --players 2|4]`: symmetric fair strategy map; skirmish.json.
 - `MPW gen metro [--lines 5 --grid 40 --name-style S]`: octilinear metro diagram; metro.json, with station labels placed so none overlap or leave the canvas (`labels`).
 - `MPW gen maze [--w 24 --h 16 --algo backtracker|wilson|prim|kruskal --braid 0]`: maze with solution; maze.json.
-- `MPW gen realms --parent WORLD [--count 6]`: realms grown from settlements over a world or region; realms.json. Move the folder with its parent.
+- `MPW gen realms --parent WORLD [--count 6] [--capitals "First;Second"]`: realms grown from settlements over a world or region; realms.json. An imported map with borders keeps its own. Move the folder with its parent.
 - `MPW gen metroidvania [--cols 10 --rows 7 --abilities 4 --loops 0.4]`: world map of areas behind ability gates (dash, double jump, swim, grapple, bomb, key), proven completable with no softlock; metroidvania.json, map.svg with a gate legend.
 - `MPW render DIR -o map.png` on any of these converts its map.svg (png or pdf need Chrome or Edge).

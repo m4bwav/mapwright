@@ -71,6 +71,7 @@ Source (verified 2026-12-13, corrected): Azgaar's Fantasy Map Generator ([repo](
 
 - Capitals: cities first, then towns by score, at least 6 cell spacings apart, up to `--count`. Multi-source Dijkstra over 8 neighbours of land cells; step cost grows with height change and high ground, entering a river adds 3 spacings, each realm has a seeded reach of 0.85 to 1.15 so borders are not plain bisectors.
 - A shortest-path tree keeps each realm in one piece. Islands with no capital stay unclaimed and are counted.
+- Capitals: the best town sites on a generated world; on an imported map its marked capitals, then its largest towns (1.20.0). `--capitals "First;Second"` names them. An imported map that came with borders keeps them, unless `--count` or `--capitals` asks for grown ones.
 - Bars: capital inside its realm, realms contiguous, all land reachable from a capital claimed, no sea claimed. The folder stores its parent's path relative to itself, as `gen region` does.
 
 ## 9. Metroidvania world map (`gen metroidvania`)

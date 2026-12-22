@@ -7,6 +7,7 @@ Every kind's bars end with byte-identical regeneration from recipe.json. Researc
 references/more-map-types.md. Code and word lists are our own; no game's data is copied.
 """
 # harvestwright: 1yhf9c0 https://www.reddit.com/r/proceduralgeneration/comments/1yhf9c0/trying_to_add_more_variance_to_my_planet_generator/ tier - 2026-12-14 (gen wfc --share: a per-map terrain mix and cells pre-collapsed by it)
+import html
 import heapq
 import json
 import math
@@ -1333,8 +1334,77 @@ REALM_LAND = ("#e6b8a2", "#f0d08a", "#c9e6b8", "#e6dcb8", "#d4b8e6", "#b9ddb0", 
               "#cbb59a", "#d9a0a0", "#a0d9a8", "#c4a0d9")      # none that reads as sea
 
 
-def gen_realms(seed, out, parent, count=6, version="0"):
+def realm_plan(parent, count=None, capitals=None):
+    """How to share out this parent: the map's own borders, the capitals named, the map's own order of towns, or scores."""
+    if capitals:
+        return dict(count=len(capitals), by="named", capitals=list(capitals))
+    f = os.path.join(parent, "import.json")
+    d = _load(parent, "import.json") if os.path.isfile(f) else {}
+    if d.get("realm") and count is None:
+        return dict(by="drawn")
+    if d.get("places"):
+        marked = sum(1 for p in d["places"] if p["size"] >= 1e9)
+        return dict(count=count or (min(12, marked) if marked > 1 else 6), by="size")
+    return dict(count=count or 6)
+
+
+def _tints(owner, nx, n):
+    """A colour number per realm; two that touch differ (greedy, busiest first)."""
+    if n <= len(REALM_LAND):
+        return list(range(n))
+    near = [set() for _ in range(n)]
+    for c, k in enumerate(owner):
+        for q in ((c + 1 if (c + 1) % nx else -1), c + nx, (c + nx + 1 if (c + 1) % nx else -1), (c + nx - 1 if c % nx else -1)):
+            if k >= 0 and 0 <= q < len(owner) and owner[q] >= 0 and owner[q] != k:
+                near[k].add(owner[q])
+                near[owner[q]].add(k)
+    tint = [None] * n
+    for k in sorted(range(n), key=lambda k: (-len(near[k]), k)):
+        used = {tint[q] for q in near[k]}
+        free = [t for t in range(len(REALM_LAND)) if t not in used]
+        tint[k] = min(free, key=lambda t: (tint.count(t), t)) if free else k % len(REALM_LAND)
+    return tint
+
+
+def _drawn_realms(seed, out, parent, version, t0):
+    """The realms of an imported map with the borders it came with."""
+    import mpw_gen as G
+    m, d = _load(parent, "mesh.json"), _load(parent, "import.json")
+    if not d.get("realm"):
+        raise ValueError("realms: %s holds no drawn borders" % parent)
+    land = [m["ocean"][i] == 0 and m["lake"][i] < 0 for i in range(m["nx"] * m["ny"])]
+    keep = sorted({k for i, k in enumerate(d["realm"]) if k >= 0 and land[i]})
+    owner = [keep.index(k) if k >= 0 and land[i] else -1 for i, k in enumerate(d["realm"])]
+    sets = [f["properties"] for f in _load(parent, "features.geojson")["features"]
+            if f["properties"].get("kind") == "settlement"]
+    sets.sort(key=lambda p: p["id"])            # the map's own order: marked capitals first, then by size
+    tint, realms, marks = _tints(owner, m["nx"], len(keep)), [], []
+    for k, was in enumerate(keep):
+        cells = [i for i, o in enumerate(owner) if o == k]
+        mine = [p for p in sets if owner[p["cell"]] == k]
+        r = dict(id=k, name=d["realms"][was], cells=len(cells), settlements=sorted(p["id"] for p in mine), tint=tint[k])
+        if mine:
+            r.update(capital=mine[0]["id"], capital_name=mine[0].get("name"))
+            marks.append(mine[0])
+        else:                                   # no town on it: the name stands near its middle
+            mx, my = sum(m["x"][i] for i in cells) / len(cells), sum(m["y"][i] for i in cells) / len(cells)
+            marks.append(dict(cell=min(cells, key=lambda i: ((m["x"][i] - mx) ** 2 + (m["y"][i] - my) ** 2, i)), bare=True))
+        realms.append(r)
+    unclaimed = sum(1 for i, o in enumerate(owner) if land[i] and o < 0)
+    data = dict(parent=os.path.relpath(parent, out).replace(os.sep, "/"), source="drawn", owner=owner, realms=realms,
+                unclaimed_land=unclaimed)
+    params = dict(parent=data["parent"], by="drawn")
+    _write(out, {"recipe.json": _js(_recipe("realms", seed, params, version)), "realms.json": _js(data),
+                 "map.svg": _realms_map(data, m, marks)})
+    return _done(dict(out=out, realms=len(realms), unclaimed=unclaimed, borders="as imported"), t0)
+
+
+def gen_realms(seed, out, parent, count=6, version="0", by=None, capitals=None):
+    """by: None takes the best sites as capitals, "size" the largest towns of an imported map, "named" the
+    towns in `capitals`, "drawn" keeps the borders of an imported map."""
     t0 = time.time()
+    if by == "drawn":
+        return _drawn_realms(seed, out, parent, version, t0)
     if not (2 <= count <= 12):
         raise ValueError("realms needs --count 2-12")
     m = _load(parent, "mesh.json")
@@ -1345,12 +1415,27 @@ def gen_realms(seed, out, parent, count=6, version="0"):
     sets = [f["properties"] for f in fe["features"] if f["properties"].get("kind") == "settlement"]
     rank = dict(city=0, town=1, village=2)
     sets.sort(key=lambda p: (rank.get(p.get("rank"), 3), -p.get("score", 0), p["id"]))
-    caps = []
+    caps, apart = [], 6 * m["sp"]
+    if by == "size":
+        sets.sort(key=lambda p: p["id"])
+        places = _load(parent, "import.json").get("places") or []
+        if sum(1 for p in places if p["size"] >= 1e9) >= count:
+            apart = 0.0                         # the map says so, however close they stand
+    if by == "named":
+        apart, order = 0.0, []
+        for name in capitals:
+            hit = [p for p in sets if str(p.get("name", "")).lower() == name.lower()]
+            if not hit:
+                raise ValueError("no settlement is called %r" % name)
+            if hit[0] in order:
+                raise ValueError("%r is named twice" % name)
+            order.append(hit[0])
+        sets = order + [p for p in sets if p not in order]
     for p in sets:
         c = p["cell"]
         if not land[c]:
             continue
-        if all(math.hypot(m["x"][c] - m["x"][q["cell"]], m["y"][c] - m["y"][q["cell"]]) > 6 * m["sp"] for q in caps):
+        if all(math.hypot(m["x"][c] - m["x"][q["cell"]], m["y"][c] - m["y"][q["cell"]]) > apart for q in caps):
             caps.append(p)
         if len(caps) == count:
             break
@@ -1396,6 +1481,10 @@ def gen_realms(seed, out, parent, count=6, version="0"):
     data = dict(parent=os.path.relpath(parent, out).replace("\\", "/"), owner=owner, realms=realms,
                 unclaimed_land=unclaimed)
     params = dict(parent=data["parent"], count=count)
+    if by:
+        params["by"] = by
+    if capitals:
+        params["capitals"] = list(capitals)
     _write(out, {"recipe.json": _js(_recipe("realms", seed, params, version)), "realms.json": _js(data),
                  "map.svg": (_realms_svg if _older(version, (1, 8)) else _realms_map)(data, m, caps)})
     return _done(dict(out=out, realms=len(realms), unclaimed=unclaimed), t0)
@@ -1457,7 +1546,8 @@ def _realms_map(d, m, caps):
             sea.append(path(out))
     body = ['<rect width="%.1f" height="%.1f" fill="#9cc3dc"/>' % (W, Ht)]
     for k in sorted((k for k in fill if k is not None), key=str):
-        col = "#9cc3dc" if k == "lake" else REALM_LAND[k % len(REALM_LAND)] if k >= 0 else "#ddd"
+        col = "#9cc3dc" if k == "lake" else REALM_LAND[(d["realms"][k].get("tint", k)) % len(
+            REALM_LAND)] if k >= 0 else "#ddd"
         body.append('<path fill="%s" stroke="%s" stroke-width="0.7" d="%s"/>' % (col, col, "".join(fill[k])))
     body.append('<path class="borders" fill="none" stroke="#5a4636" stroke-width="1.4" stroke-linecap="round" d="%s"/>'
                 % "".join(border))
@@ -1466,9 +1556,14 @@ def _realms_map(d, m, caps):
                 % "".join("M" + "L".join(map(P, ln)) for ln in G.coast_lines(X, Y, H, tris)))
     for r, p in zip(d["realms"], caps):
         x, y = X[p["cell"]] * s, Y[p["cell"]] * s
+        if p.get("bare"):
+            body.append('<text x="%.1f" y="%.1f" font-size="12" font-family="serif" text-anchor="middle" stroke="#fff" '
+                        'stroke-width="2.5" stroke-opacity="0.7" paint-order="stroke">%s</text>'
+                        % (min(W - 45, max(45, x)), max(14, y), html.escape(r["name"])))
+            continue
         body.append('<circle cx="%.1f" cy="%.1f" r="5" fill="#222"/><text x="%.1f" y="%.1f" font-size="12" '
                     'font-family="serif" text-anchor="middle" stroke="#fff" stroke-width="2.5" stroke-opacity="0.7" '
-                    'paint-order="stroke">%s</text>' % (x, y, min(W - 45, max(45, x)), max(14, y - 8), r["name"]))
+                    'paint-order="stroke">%s</text>' % (x, y, min(W - 45, max(45, x)), max(14, y - 8), html.escape(r["name"])))
     return _svg(W, Ht, chr(10).join(body), "realms")
 
 
@@ -1503,6 +1598,16 @@ def _realms_bars(d, folder):
         return [(j + b) * nx + i + a for a in (-1, 0, 1) for b in (-1, 0, 1)
                 if (a or b) and 0 <= i + a < nx and 0 <= j + b < ny]
 
+    if d.get("source") == "drawn":
+        im = _load(parent, "import.json")
+        same = [im["realm"][i] for i in range(nx * ny)]
+        off = sum(1 for i in range(nx * ny) if land[i] and (d["realms"][own[i]]["name"] if own[i] >= 0 else None)
+                  != (im["realms"][same[i]] if same[i] >= 0 else None))
+        sea = sum(1 for i, o in enumerate(own) if o >= 0 and not land[i])
+        lost = [r["name"] for r in d["realms"] if "capital" in r and own[sets[r["capital"]]["cell"]] != r["id"]]
+        return [("capital inside its own realm", not lost, ", ".join(lost) or "%d realms" % len(d["realms"])),
+                ("borders as imported", off == 0, "%d cells differ" % off),
+                ("no sea claimed", sea == 0, "%d sea cells, %d land cells in no realm" % (sea, d["unclaimed_land"]))]
     split, cap_ok = [], True
     for r in d["realms"]:
         cap = sets[r["capital"]]["cell"]
