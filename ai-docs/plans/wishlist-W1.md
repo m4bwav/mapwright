@@ -42,3 +42,13 @@ The first release shipped in 1.6.0, `--ignore` in 1.6.1 and the Watabou reader i
 ## Not in W1
 
 Heights read from mountain symbols (W6), plates fitted to the land (W5: `gen tectonic` runs but draws plates from the seed), real distances (W7), names read from the picture, borders and cultures.
+
+## Import page (second pass, 1.33.0)
+
+Problem: a good import needs pixel boxes for the legend, a CSV of towns, a colour for the borders and the real width. All of that is typed.
+
+- `serve PICTURE --out NEW` opens a page over the picture: box what is not map, click towns and realms and name them, outline mountains, pick the sea and border colours off the picture, draw a line of known length, tick shaded relief. Import runs, the result shows beside the picture, and marks can be changed and imported again.
+- The page writes `NEW-marks.csv` and `NEW-marks.geojson` beside NEW and shows the command that does the same. So the marks are kept, and the import can be repeated without the page.
+- `import PICTURE marks.geojson` takes GeoJSON in pixels of the picture when the file says so (`"mapwright": {"coordinates": "pixel"}`, as `trace` writes).
+
+Bars: the folder made by the page and the one made by the printed command have the same bytes; refusals change nothing; the same guards on the server as the drawing page.

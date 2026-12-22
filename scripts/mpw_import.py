@@ -509,7 +509,11 @@ def read_geojson(path, opts, base=None):
         land.append(tiles)
     if not land and not coast:
         land = claimed
-    if base is not None:
+    size = d.get("mapwright") or {}
+    if base is not None and base.px and size.get("coordinates") == "pixel":        # drawn over the picture itself
+        pw, ph = float(size.get("width") or base.px[0]), float(size.get("height") or base.px[1])
+        tf, L = (lambda X, Y: (X * base.w / pw, Y * base.h / ph)), Layers(base.w, base.h, base.pw, base.ph)
+    elif base is not None:
         if base.to_frame is None:
             raise ValueError("%s: the first input has no georeference to place it on (world file or --gcp)"
                              % os.path.basename(path))

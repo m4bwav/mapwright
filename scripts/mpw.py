@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.32.0"
+VERSION = "1.33.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2786,13 +2786,17 @@ def cmd_aistyle(a):
 
 def cmd_serve(a):
     r = _render()
-    _need_recipe(a.dir)
+    flat = os.path.isfile(a.dir)
+    if flat and (a.edit or a.in_place or not a.out):
+        die("a picture is marked for its import: serve PICTURE --out FOLDER, without --edit or --in-place")
+    if not flat:
+        _need_recipe(a.dir)
     if a.edit and bool(a.out) == a.in_place:
         die("say where the edited world goes: --out FOLDER, or --in-place")
-    if not a.edit and (a.out or a.in_place):
+    if not a.edit and not flat and (a.out or a.in_place):
         die("--out and --in-place go with --edit")
     try:
-        if a.edit:
+        if a.edit or flat:
             import mpw_draw
             srv = mpw_draw.make_server(a.dir, a.out or a.dir, a.style, a.port)
         else:
@@ -2800,7 +2804,7 @@ def cmd_serve(a):
     except (ValueError, OSError) as e:
         die(str(e))
     url = "http://%s:%d/" % srv.server_address[:2]
-    print("%s %s (127.0.0.1 only; Ctrl+C stops)" % ("draw on the map at" if a.edit else "serving", url), flush=True)
+    print("%s %s (127.0.0.1 only; Ctrl+C stops)" % ("draw on the map at" if a.edit or flat else "serving", url), flush=True)
     if a.open:
         import webbrowser
         webbrowser.open(url)
@@ -3469,10 +3473,11 @@ def build_parser():
     s.add_argument("--list", action="store_true")
     s.set_defaults(fn=cmd_style)
 
-    s = sub.add_parser("serve", help="pan/zoom page of the rendered map on 127.0.0.1 only, or with --edit a page to draw changes on")
-    s.add_argument("dir")
+    s = sub.add_parser("serve", help="pan/zoom page of the rendered map on 127.0.0.1 only, or a page to draw on: changes to a "
+                                     "world with --edit, or marks on a picture before its import")
+    s.add_argument("dir", help="recipe folder, or a picture to mark and import into --out")
     s.add_argument("--edit", action="store_true", help="world: draw ranges, coasts and rivers on the map; each runs as an `edit`")
-    s.add_argument("--out", help="--edit: folder for the edited world; the first folder stays as it is")
+    s.add_argument("--out", help="folder for the edited or the imported world; the first one stays as it is")
     s.add_argument("--in-place", action="store_true", help="--edit: change the folder itself (undo still works)")
     s.add_argument("--open", action="store_true", help="open the page in your browser")
     s.add_argument("--style", default="topographic")
