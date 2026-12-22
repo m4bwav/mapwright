@@ -6,6 +6,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-18 · 2026-12-22 · 1.31.0: drawn symbols placed from an imported map
+- because: `render PICTURE` drew mountains, hills and trees only where someone pointed, although `import` had worked out where they are (gap in wishlist W8). And a peak whose foot met a road, a river or a letter was filled with that colour.
+- files: scripts/mpw_texture.py, scripts/mpw.py, tests/test_texture.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `render PICTURE --symbols-from DIR` takes the mountains, hills and forests from the world folder `import` made of the same picture. An area named with `--mountains`, `--hills` or `--forest` beats it.
+- Symbols over a picture are filled with the usual colour of the ground around the foot. Pictures rendered before can differ in a few fills.
+
 ### C-20261222-17 · 2026-12-22 · 1.30.0: heights from shaded relief
 - because: a map that shows its mountains only by light and shadow gave no heights on import (gap in wishlist W6).
 - files: scripts/mpw_shading.py, scripts/mpw_import.py, scripts/mpw_tints.py, scripts/mpw.py, tests/test_shading.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
