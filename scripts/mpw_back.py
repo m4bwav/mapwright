@@ -417,18 +417,25 @@ def slide(block, p, gap, sp):
 class Sheet:
     """Lands on a flat map: what `assemble` has to know about how they lie and move. A globe answers the same questions."""
 
-    still, after, undo = STILL, staticmethod(after), staticmethod(undo)
+    still, after, undo, mend = STILL, staticmethod(after), staticmethod(undo), False
 
     def __init__(self, shapes, land, nx, sp, gap, tol):
         self.shapes, self.land, self.nx, self.sp, self.gap, self.tol = shapes, land, nx, sp, gap, tol
         self.one = [Block([(p, STILL)]) for p in shapes]
+        full = [p.coast + p.border for p in shapes]
+        quick = [q[::max(1, len(q) // 60)] for q in full]
+        for k, q in enumerate(full):            # the few points stand for the whole edge; length and weight come last
+            part = sum(p[-2] for p in q) / (sum(p[-2] for p in quick[k]) or 1.0)
+            quick[k] = [p[:-2] + (p[-2] * part, p[-1]) for p in quick[k]]
+        self.points = quick, full
 
     def fits(self, i, j, most, bar=None):
         return fits(self.one[i], self.one[j], self.land, self.nx, self.sp, self.gap, self.tol, most, bar)
 
-    def worth(self, i, j, coast, g, held=()):
-        """How well land j lies beside land i when moved by g. held: borders that count when they stay together."""
-        v, a, b = contact(self.one[i], coast, g, self.gap, self.tol), self.shapes[i], self.shapes[j]
+    def worth(self, i, j, g, fine=True, held=()):
+        """How well land j lies beside land i when moved by g, by all the points of its coast or by a few. held: borders that count
+        when they stay together."""
+        v, a, b = contact(self.one[i], self.points[fine][j], g, self.gap, self.tol), self.shapes[i], self.shapes[j]
         for x, y in held:
             v += self.sp * math.exp(-math.dist(put(g, x, y), (x, y)) ** 2 / self.tol ** 2)
         return liking(v, g, (a.x, a.y), (b.x, b.y), self.nx * self.sp)
@@ -464,13 +471,7 @@ def assemble(on, hold=None, beam=8, most=8):
     That two lands hang together today counts for nothing: Panama is younger than the Atlantic. on: a Sheet or a globe. hold: borders
     {(i, j): [places]} that count all the same, because a plate map says that nothing came together there."""
     shapes, after, undo = on.shapes, on.after, on.undo
-    n, hold = len(shapes), hold or {}
-    full = [p.coast + p.border for p in shapes]
-    quick = [q[::max(1, len(q) // 60)] for q in full]
-    for k, q in enumerate(full):                # the few points stand for the whole edge; length and weight come last
-        part = sum(p[-2] for p in q) / (sum(p[-2] for p in quick[k]) or 1.0)
-        quick[k] = [p[:-2] + (p[-2] * part, p[-1]) for p in quick[k]]
-    ways = {}
+    n, hold, ways = len(shapes), hold or {}, {}
     for i in range(n):
         for j in range(i + 1, n):
             f = [on.still] * ((i, j) in hold) + [g for _, g in on.fits(i, j, most)]
@@ -478,17 +479,17 @@ def assemble(on, hold=None, beam=8, most=8):
 
     barred, known = {}, {}                      # how a pair must not lie: {(i, j): [motions of j]}; sums done before
 
-    def worth(i, j, at, coasts):
+    def worth(i, j, at, fine):
         """How well two placed pieces lie together."""
         if i > j:
             i, j = j, i
         g = after(undo(at[i]), at[j])
         if any(on.alike(i, j, h, g) for h in barred.get((i, j), ())):
             return -1e9
-        key = coasts is quick and (i, j, *on.key(g))
+        key = not fine and (i, j, *on.key(g))
         if key in known:
             return known[key]
-        v = on.worth(i, j, coasts[j], g, hold.get((i, j), ()))
+        v = on.worth(i, j, g, fine, hold.get((i, j), ()))
         if key:
             known[key] = v
         return v
@@ -506,7 +507,7 @@ def assemble(on, hold=None, beam=8, most=8):
                         for g in ways[(i, j)]:
                             to = dict(at)
                             to[j] = after(at[i], g)
-                            new.append((v + sum(worth(o, j, to, quick) for o in at), to))
+                            new.append((v + sum(worth(o, j, to, False) for o in at), to))
             if not new:                         # no coast faces any that is placed: the nearest piece slides up
                 v, at = states[0]
                 j, g = on.slide(at)
@@ -519,17 +520,77 @@ def assemble(on, hold=None, beam=8, most=8):
                     if len(states) >= beam:
                         break
         return tuned([at for _, at in states])
-    total = lambda at: sum(worth(i, j, at, full) for i in at for j in at if i < j)      # noqa: E731
+
+    def joined():
+        """On a globe: the surest pairs are joined first, then groups with groups, the best few ways to do it kept at each step."""
+        states = [(0.0, [{k: on.still} for k in range(n)])]
+        for _ in range(n - 1):
+            new = []
+            for v, groups in states:
+                for b in range(1, len(groups)):
+                    for a in range(b):
+                        A, C = groups[a], groups[b]
+                        for i in A:
+                            for j in C:
+                                for g in ways[(i, j)]:
+                                    h = after(after(A[i], g), undo(C[j]))           # from the frame of the one group to that of the other
+                                    to = {**A, **{k: after(h, C[k]) for k in C}}
+                                    w = sum(worth(o, k, to, False) for o in A for k in C)
+                                    if w > 0:
+                                        new.append((v + w, a, b, to, groups))
+            new.sort(key=lambda e: (-e[0], e[1], e[2], sorted(e[3].items())))
+            old, states, seen = states, [], []
+            for v, a, b, to, groups in new:     # different ones only
+                rest = [q for k, q in enumerate(groups) if k not in (a, b)]
+                all_ = rest[:a] + [to] + rest[a:]
+                look = {(i, j): after(undo(q[i]), q[j]) for q in all_ for i in q for j in q if i < j}
+                if all(look.keys() != o.keys() or any(on.other(p[1], look[p], o[p]) for p in look) for o in seen):
+                    states.append((v, all_))
+                    seen.append(look)
+                    if len(states) >= beam:
+                        break
+            if not states:                      # nothing more fits: the rest slides up, land by land
+                states = old
+                break
+        out = []
+        for _, groups in states:
+            at = max(groups, key=lambda q: (sum(shapes[k].area for k in q), -min(q)))
+            while len(at) < n:
+                j, g = on.slide(at)
+                at = {**at, j: g}
+            back = undo(at[0])
+            out.append(mended({k: after(back, at[k]) for k in at}))
+        return tuned(out)
+
+    def mended(at):
+        """Every piece in turn is taken out and laid where it fits best among the others."""
+        done = False
+        while not done:
+            done = True
+            for j in sorted(at, key=lambda k: (shapes[k].area, k)):
+                rest = [i for i in at if i != j]
+                mine = lambda g: sum(worth(i, j, {**at, j: g}, False) for i in rest)      # noqa: B023, E731
+                v, g = mine(at[j]), None
+                for i in rest:
+                    for h in ways[(i, j)]:
+                        w = mine(after(at[i], h))
+                        if w > v + 1.0:
+                            v, g = w, after(at[i], h)
+                if g:
+                    at, done = {**at, j: g}, False
+        return at
+    total = lambda at: sum(worth(i, j, at, True) for i in at for j in at if i < j)      # noqa: E731
     tuned = lambda some: [at for _, _, at in sorted(((total(at), -k, at) for k, at in enumerate(some)), key=lambda t: t[:2], reverse=True)]     # noqa: E731
+    search = joined if on.mend else search
     left = search()
-    some = tuned([settle(on, at, worth, full) for at in left[:FINAL]])
+    some = tuned([settle(on, at, worth) for at in left[:FINAL]])
     yield some[0]
-    yield from tuned(some[1:] + [settle(on, at, worth, full) for at in left[FINAL:]])
+    yield from tuned(some[1:] + [settle(on, at, worth) for at in left[FINAL:]])
     yield None
     here, pool = (some[0], {}, {}), []
     for _ in range(ROUNDS):                     # part one pair that lies well together, and put all together again without it
         at, bans, old = here
-        for v, i, j in sorted(((worth(i, j, at, full), i, j) for i in at for j in at if i < j), key=lambda t: (-t[0], t[1:]))[:TRIES]:
+        for v, i, j in sorted(((worth(i, j, at, True), i, j) for i in at for j in at if i < j), key=lambda t: (-t[0], t[1:]))[:TRIES]:
             if v > 0:
                 bar = {**bans, (i, j): bans.get((i, j), []) + [after(undo(at[i]), at[j])]}
                 f = [g for _, g in on.fits(i, j, most, lambda g: any(on.alike(i, j, h, g) for h in bar[(i, j)]))]     # noqa: B023
@@ -541,7 +602,7 @@ def assemble(on, hold=None, beam=8, most=8):
         if not pool or pool[0][0] <= 0:
             return
         here = pool.pop(0)[2:]
-        yield settle(on, here[0], worth, full)      # free to slide back: then it was no guess of its own
+        yield settle(on, here[0], worth)        # free to slide back: then it was no guess of its own
 
 
 def alike(shapes, i, j, g, h):
@@ -552,13 +613,13 @@ def alike(shapes, i, j, g, h):
     return math.dist(put(g, p.x, p.y), put(h, p.x, p.y)) <= ELSE * math.sqrt(p.area) and abs(math.degrees(g[0] - h[0])) <= SPUN
 
 
-def settle(on, at, worth, coasts):
+def settle(on, at, worth):
     """Move and turn every piece but the largest a little until the whole lies best."""
     at, turn, move = dict(at), 0.06, 1.5 * on.sp
     while move > 0.3 * on.sp:
         still = True
         for j in sorted(at, reverse=True)[:-1]:
-            mine = lambda g: sum(worth(o, j, {**at, j: g}, coasts) for o in at if o != j)      # noqa: B023, E731
+            mine = lambda g: sum(worth(o, j, {**at, j: g}, True) for o in at if o != j)      # noqa: B023, E731
             v = mine(at[j])
             for g in on.beside(j, at[j], turn, move):
                 if mine(g) > v + 1e-6:

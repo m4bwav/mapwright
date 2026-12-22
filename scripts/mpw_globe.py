@@ -249,6 +249,7 @@ class Rings:
 
 # ------------------------------------------------------------------ the shape of a land
 NEAR_KM = 900.0         # directions to a coast are known this near to it
+THICK_KM = 1000.0       # no land counts as thicker than this
 BAY_KM, HORN_KM = 150.0, 150.0      # the main line of a coast: bays and straits narrower than twice the first are filled, horns and
 #                                     islands narrower than twice the second are left out
 
@@ -292,7 +293,8 @@ class Land:
                     t = (soft[o] - soft[c]) / far_ * edge
                     x, y, w = x + t * way[0], y + t * way[1], w + t * way[2]
                 self.side[c] = unit((x, y, w))
-        self.coast, self.border, spot = [], [], []      # (place, direction, km of coast, weight): x, y, z, u, v, w, run, weight
+        self.coast, self.border, spot = [], [], []      # (place, direction, km of coast, weight, half the land behind it in km):
+        #                                                 x, y, z, u, v, w, run, weight, thick
         for c in solid:
             for o, far_, edge, way in S.beside[c]:
                 if inside[o]:
@@ -308,14 +310,17 @@ class Land:
                 n = unit((n[0] - t * m[0], n[1] - t * m[1], n[2] - t * m[2]))
                 if lab[o] >= 0 and lab[o] != k:         # where two pieces hang together there is no coast
                     if cut:
-                        self.border.append((*m, *n, run, 0.0))
+                        self.border.append((*m, *n, run, 0.0, 0.0))
                     continue
-                high, back = 0.0, (-n[0], -n[1], -n[2])
-                for i in range(int(200.0 / S.km) + 2):  # the highest ground within 200 km behind the coast
+                high, back, i = 0.0, (-n[0], -n[1], -n[2]), 0
+                while i < THICK_KM / S.km:              # the highest ground within 200 km behind the coast, and the next coast
                     e = S.at(step(p, back, i * S.km))
-                    if inside[e]:
+                    if inside[e] and i * S.km < 200.0 + 2 * S.km:
                         high = max(high, z[e])
-                self.coast.append((*m, *n, run, 1.0 - steep * min(1.0, max(0.0, (high - 800.0) / 1200.0))))
+                    if not inside[e] and i:
+                        break
+                    i += 1
+                self.coast.append((*m, *n, run, 1.0 - steep * min(1.0, max(0.0, (high - 800.0) / 1200.0)), 0.5 * i * S.km))
                 spot.append(c)
         self.length = sum(p[6] for p in self.coast)
         self.area = len(self.cells) * S.km ** 2
@@ -343,14 +348,19 @@ class Land:
 
 
 # ------------------------------------------------------------------ the fit of two lands
+MISS = 1.0              # how much coasts that face each other but stay apart count against a fit
+TODAY = 0.5             # the cosine of the angle at which two coasts still face each other across the sea of today
+
+
 def contact(A, coast, g, gap, tol, over):
     """Km of coast that lie beside land A when moved by g, at the distance gap (give or take tol) and facing it. Land over land
-    counts against it."""
-    S, d, side, W = A.S, A.d, A.side, A.w
-    count, first, rows, high, last = S.count, S.first, S.rows - 2, S.high, 2.5 * tol + gap
+    counts against it, and so do coasts that face each other but stay apart: two coasts laid together by chance must come out
+    below nothing, or many short touches beat one true fit."""
+    S, d, side, W, miss = A.S, A.d, A.side, A.w, MISS
+    count, first, rows, high, last = S.count, S.first, S.rows - 2, S.high, NEAR_KM if miss else 2.5 * tol + gap
     a, b, c, e, f, h, i, j, k = g
     acos, atan2, exp, turn, tot = math.acos, math.atan2, math.exp, 1.0 / (2.0 * math.pi), 0.0
-    for x, y, z, u, v, w, run, much in coast:
+    for x, y, z, u, v, w, run, much, thick in coast:
         Z = i * x + j * y + k * z
         t = acos(Z if -1.0 < Z < 1.0 else 1.0 if Z > 0 else -1.0) / high - 0.5
         p = int(t) if t > 0 else 0
@@ -364,7 +374,7 @@ def contact(A, coast, g, gap, tol, over):
         t -= p
         t = 0.0 if t < 0 else 1.0 if t > 1 else t
         near = o + (A0 if A0 >= 0 else n - 1)
-        if d[near] > last + 300.0:
+        if d[near] > last + 150.0:
             continue
         N = first[p + 1]
         B0, D0 = o + (A0 + 1 if A0 + 1 < n else 0), N + (C0 + 1 if C0 + 1 < m else 0)
@@ -372,21 +382,45 @@ def contact(A, coast, g, gap, tol, over):
         D = (d[near] * (1 - s) + d[B0] * s) * (1 - t) + (d[C0] * (1 - r) + d[D0] * r) * t
         if D > last:
             continue
-        if D < -0.25 * tol:                     # land over land
-            tot -= run * min(3.0, -D / tol) * over
-        elif much:
+        if D < -0.25 * tol:                     # land over land, by its area
+            tot -= run * min(3.0, -D / tol, thick / tol) * over
+        else:
             o = (D0 if r > 0.5 else C0) if t > 0.5 else (B0 if s > 0.5 else near)
             n = side[o]
             if n:
                 face = -(n[0] * (a * u + b * v + c * w) + n[1] * (e * u + f * v + h * w) + n[2] * (i * u + j * v + k * w))
                 if face > 0:
                     q = (D - gap) / tol
-                    tot += run * much * W[o] * face * exp(-q * q)
+                    if q < 2.5:
+                        t = run * much * W[o] * face * exp(-q * q)
+                        if TODAY:               # torn coasts go on facing each other across the sea that opened between them
+                            X, Y = a * x + b * y + c * z, e * x + f * y + h * z
+                            s = x * X + y * Y + z * Z
+                            s = 0.05 + (1.0 - s * s if s * s < 1.0 else 0.0) ** 0.5
+                            r = (min(n[0] * x + n[1] * y + n[2] * z, u * X + v * Y + w * Z) + 0.05) / s
+                            t *= 0.0 if r < 0 else r / TODAY if r < TODAY else 1.0
+                        tot += t
+                    if q > 1.5:
+                        tot -= run * face * miss * (0.5 * q - 0.75 if q < 3.5 else 1.0)
     return tot
 
 
 TURN = 70.0             # most degrees a land may turn against another; North America came 59 degrees round Africa
 WAY_KM = 6000.0         # a way this long halves the worth of a fit; the continents of the Earth have come 4,500 to 6,400
+
+
+FEW = (50, 160)         # points of a coast in the two stages of the search
+FIRST = 60              # so many places of two lands climb in the first stage
+LEVEL = 1
+TURNS = (0.0, 0.2, -0.2)
+FACE, FACE_COS, CLEAR, WIDE = 1, 0.2, 1, 1.5
+
+
+def sample(coast, k):
+    """About k points that stand for the whole of a coast."""
+    some = coast[::max(1, len(coast) // k)]
+    part = sum(p[6] for p in coast) / (sum(p[6] for p in some) or 1.0)
+    return [p[:6] + (p[6] * part,) + p[7:] for p in some]
 
 
 def thin(coast, km):
@@ -401,10 +435,11 @@ def thin(coast, km):
 class Globe:
     """Lands on a globe: what mpw_back.assemble has to know about how they lie and move."""
 
-    still, after, undo = STILL, staticmethod(after), staticmethod(undo)
+    still, after, undo, mend = STILL, staticmethod(after), staticmethod(undo), True
 
     def __init__(self, shapes, land, S, gap, tol, over, easy):
         self.shapes, self.land, self.S, self.sp, self.gap, self.tol, self.over, self.easy = shapes, land, S, S.km, gap, tol, over, easy
+        self.few = [[sample(p.coast + p.border, k) for p in shapes] for k in FEW + (100000,)]
 
     def liking(self, v, g, i, j):
         """The worth of a fit: a turn or a long way makes it less likely."""
@@ -415,9 +450,11 @@ class Globe:
         way = 0.5 * (far(q, b) + far(put(undo(g), a), a))
         return v / (1.0 + (math.degrees(t) / self.easy) ** 2) / (1.0 + (way / WAY_KM) ** 2)
 
-    def worth(self, i, j, coast, g, held=()):
-        """How well land j lies beside land i when moved by g. held: borders that count when they stay together."""
-        v = contact(self.shapes[i], coast, g, self.gap, self.tol, self.over)
+    def worth(self, i, j, g, fine=True, held=()):
+        """How well land j lies beside land i when moved by g, by all the points of both coasts or by a few. held: borders that
+        count when they stay together."""
+        few = self.few[2 if fine else LEVEL]
+        v = 0.5 * (contact(self.shapes[i], few[j], g, self.gap, self.tol, self.over) + contact(self.shapes[j], few[i], undo(g), self.gap, self.tol, self.over))
         for p in held:
             v += self.sp * math.exp(-(far(put(g, p), p) / self.tol) ** 2)
         return self.liking(v, g, i, j)
@@ -434,52 +471,55 @@ class Globe:
 
     def fits(self, i, j, most, bar=None):
         """The best ways to lay land j against land i: [(score, motion of j)], the best first. bar: motions that do not count, nor
-        those that slide into one."""
+        those that slide into one. Every place of one coast is tried on every place of the other that it faces; the best of them
+        climb a little with few points of the coasts, and the best of those to the end with more."""
         A, B, sp, gap, tol = self.shapes[i], self.shapes[j], self.sp, self.gap, self.tol
-        ca, cb, own = A.coast, B.coast + B.border, B.coast
         apart = max(2.0 * sp, (A.length + B.length) / 150.0)
-        sa, sb, quick, out = thin(ca, apart), thin(own, apart), cb[::max(1, len(cb) // 60)], []
-        ends = []                                       # the frame of a coast of i: a place a gap away from it, looking at it
-        for x, y, z, u, v, w, _, _ in sa:
+        ends, out = [], []                              # the frame of a coast of i: a place a gap away from it, looking at it
+        for x, y, z, u, v, w, *_ in thin(A.coast, apart):
             p, n = (x, y, z), (u, v, w)
             c, s = math.cos(gap / R), math.sin(gap / R)
             q, m = step(p, n, gap), (s * x - c * u, s * y - c * v, s * z - c * w)
             ends.append((p, n, q, m, cross(q, m)))
-        for x, y, z, u, v, w, _, _ in sb:
+        few = self.few[0][j]
+        for x, y, z, u, v, w, *_ in thin(B.coast, apart):
             b, n = (x, y, z), (u, v, w)
             k = cross(b, n)
             for p, m, q, e, f in ends:
-                if dot(b, p) < -0.5:
-                    continue
-                if dot(n, toward(b, p)) < 0.2 or dot(m, toward(p, b)) < 0.2:
+                if FACE and (dot(n, toward(b, p)) < FACE_COS or dot(m, toward(p, b)) < FACE_COS):
                     continue                            # they do not face each other
-                g = tuple(q[r] * b[t] + e[r] * n[t] + f[r] * k[t] for r in range(3) for t in range(3))
-                if abs(math.degrees(turned(g, B.mid)[0])) > TURN or not self.clear(b, p) or bar and bar(g):
+                h = tuple(q[r] * b[t] + e[r] * n[t] + f[r] * k[t] for r in range(3) for t in range(3))
+                if CLEAR and not self.clear(b, p):
                     continue
-                out.append((self.liking(contact(A, quick, g, gap, 1.5 * tol, self.over), g, i, j), g))
-        out.sort(key=lambda e: (-e[0], e[1]))
-        keep = []
-        for v, g in out:
-            t, q = turned(g, B.mid)
-            if all(far(q, o) > 3 * sp or abs(t - s) > 0.12 for _, s, o in keep):
-                keep.append((v, t, q))
-                if len(keep) >= (3 * most if bar else most):
-                    break
-        done = []
-        for _, t, q in keep:
-            g = about(t, B.mid, q)
-            best, turn, move = self.worth(i, j, cb, g), 0.1, 2.0 * sp
-            while move > 0.2 * sp:
-                for h in self.beside(j, g, turn, move):
-                    v = self.worth(i, j, cb, h)
-                    if v > best + 1e-9 and abs(math.degrees(turned(h, B.mid)[0])) <= TURN:
-                        best, g = v, h
+                for turn in TURNS:
+                    g = after(spin(q, turn), h) if turn else h
+                    if abs(math.degrees(turned(g, B.mid)[0])) > TURN or bar and bar(g):
+                        continue
+                    out.append((self.liking(contact(A, few, g, gap, WIDE * tol, self.over), g, i, j), g))
+        for size, count, turn, move, end in ((0, FIRST, 0.1, 2.0 * sp, 0.8 * sp), (1, 3 * most if bar else most, 0.05, sp, 0.2 * sp)):
+            out.sort(key=lambda e: (-e[0], e[1]))
+            keep, done, ca, cb = [], [], self.few[size][i], self.few[size][j]
+            for v, g in out:
+                t, q = turned(g, B.mid)
+                if all(far(q, o) > 3 * sp or abs(t - s) > 0.12 for _, s, o in keep):
+                    keep.append((g, t, q))
+                    if len(keep) >= count:
                         break
-                else:
-                    turn, move = turn / 2, move / 2
-            if not (bar and bar(g)):
-                done.append((best, g))
-        return sorted(done, key=lambda e: (-e[0], e[1]))[:most]
+            for g, _, _ in keep:
+                worth = lambda h: self.liking(0.5 * (contact(A, cb, h, gap, tol, self.over) + contact(B, ca, undo(h), gap, tol, self.over)), h, i, j)      # noqa: E731
+                best, a, m = worth(g), turn, move
+                while m > end:
+                    for h in self.beside(j, g, a, m):
+                        v = worth(h)
+                        if v > best + 1e-9 and abs(math.degrees(turned(h, B.mid)[0])) <= TURN:
+                            best, g = v, h
+                            break
+                    else:
+                        a, m = a / 2, m / 2
+                if not (bar and bar(g)):
+                    done.append((best, g))
+            out = done
+        return sorted(out, key=lambda e: (-e[0], e[1]))[:most]
 
     def alike(self, i, j, g, h, other=0.6, spun=40.0):
         """Whether land j lies to land i by the motion h much as by g: the smaller of the two not clearly elsewhere, nor turned."""
