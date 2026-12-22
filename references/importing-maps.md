@@ -4,6 +4,8 @@
 
 `MPW import <file> [<file> ...] --out DIR` turns a finished map into a world recipe folder. After that every world command runs on it: `check`, `render`, `zoom`, `gen region`, `gen realms`, `gen tectonic`, `path`, `travel`, `label`, `export`.
 
+**A page to mark the picture on** (1.33.0): `serve picture.png --out mine --open`. The person boxes the legend and title, clicks and names towns and realms, outlines mountains, picks the sea and border colours and draws along the scale bar, then presses Import. Offer it when someone would rather point than describe; run it in the background and give them the printed address. The page prints the `import` command it ran, and keeps the marks in `mine-marks.csv` and `mine-marks.geojson`, so you can add options and run it again. When you can see the picture yourself, writing the command is quicker.
+
 ## What to give it
 
 | Input | What it reads | Say this |

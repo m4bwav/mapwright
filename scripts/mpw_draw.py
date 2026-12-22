@@ -1,4 +1,5 @@
-"""The drawing page: edit a world folder in the browser, on this computer only (`serve WORLD --edit`)."""
+"""Pages to draw on in the browser, on this computer only: changes to a world folder (`serve WORLD --edit`), and marks on a
+picture before its import (mpw_marks)."""
 import http.server
 import json
 import math
@@ -10,7 +11,9 @@ import mpw_edit as E
 import mpw_gen as G
 import mpw_render as D
 
-PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "draw.html")
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+PAGE = os.path.join(DATA, "draw.html")
+RASTER = ("image/png", "image/jpeg", "image/gif", "image/webp")
 MOST = 200000           # bytes of one request
 POINTS = 2000           # points of one drawing
 KEYS = ("do", "points", "by", "reach", "fill", "lakes", "keep_rivers")
@@ -28,6 +31,7 @@ class Table:
         self.src, self.out, self.style, self.title = src, out, style, rc.get("title") or "world"
         self.first, self.km = len(rc.get("edits", [])), float(G.load(src, "mesh.json").get("kmu") or 1.0)
         self.lock, self.pictures = threading.Lock(), {}
+        self.posts = {"/edit": self.edit, "/undo": lambda q: self.undo()}
 
     @property
     def now(self):
@@ -76,17 +80,25 @@ class Table:
 
 
 def make_server(src, out, style="topographic", port=0):
-    """HTTP server of the drawing page, bound to 127.0.0.1. Only the page it serves holds the key its commands want."""
-    table, key = Table(src, out, style), secrets.token_urlsafe(24)
-    table.picture(style)
-    with open(PAGE, encoding="utf-8") as f:
-        page = f.read().replace("@@KEY@@", key).encode("utf-8")
+    """HTTP server of a page to draw on, bound to 127.0.0.1. Only the page it serves holds the key its commands want.
+    src: a world folder to edit, or a picture to mark and import."""
+    if style not in D.STYLES:
+        raise ValueError("unknown style %r (%s)" % (style, ", ".join(D.STYLES)))
+    flat, key = os.path.isfile(src), secrets.token_urlsafe(24)
+    if flat:
+        import mpw_marks
+        table, name = mpw_marks.Marks(src, out, style), mpw_marks.PAGE
+    else:
+        table, name = Table(src, out, style), PAGE
+        table.picture(style)
+    with open(name, encoding="utf-8") as f, open(os.path.join(DATA, "page.css"), encoding="utf-8") as g:
+        page = f.read().replace("@@KEY@@", key).replace("@@CSS@@", g.read()).encode("utf-8")
 
     class H(http.server.BaseHTTPRequestHandler):
         def send(self, code, body, kind="application/json"):
             body = body if isinstance(body, bytes) else body.encode("utf-8") if isinstance(body, str) else json.dumps(body).encode("utf-8")
             self.send_response(code)
-            self.send_header("Content-Type", kind + "; charset=utf-8")
+            self.send_header("Content-Type", kind if kind in RASTER else kind + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Frame-Options", "DENY")
@@ -115,25 +127,29 @@ def make_server(src, out, style="topographic", port=0):
                     self.send(200, table.picture(want), "image/svg+xml")
                 except ValueError as e:
                     self.send(400, dict(error=str(e)))
+            elif path == "/picture" and flat:
+                self.send(200, table.raw, table.mime)
             elif path == "/state":
                 self.send(200, table.state())
             else:
                 self.send(404, dict(error="not here"))
 
         def do_POST(self):
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = -1
+            body = self.rfile.read(size) if 0 <= size <= MOST else None      # read before any refusal: closing on unread bytes resets the connection
             if not self.own():
                 return
             if not secrets.compare_digest(self.headers.get("X-Mapwright") or "", key):
                 return self.send(403, dict(error="this page is out of date; open it again"))
             try:
-                size = int(self.headers.get("Content-Length") or 0)
-                if not 0 <= size <= MOST:
+                if body is None:
                     return self.send(413, dict(error="too much at once"))
-                q = json.loads(self.rfile.read(size) or b"{}")
-                if self.path == "/edit":
-                    self.send(200, table.edit(q))
-                elif self.path == "/undo":
-                    self.send(200, table.undo())
+                q = json.loads(body or b"{}")
+                if self.path in table.posts:
+                    self.send(200, table.posts[self.path](q))
                 else:
                     self.send(404, dict(error="not here"))
             except (ValueError, TypeError, KeyError, IndexError, OSError) as e:

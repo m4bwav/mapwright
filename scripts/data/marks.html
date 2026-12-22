@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mapwright: mark a picture</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@@CSS@@
+#over text { font: 600 13px system-ui, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+#list { list-style: none; padding: 0; margin: 4px 0; font-size: 13.5px; }
+#list li { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+#list span { flex: 1; }
+#list input { flex: 1; min-width: 0; border: 1px solid #98a2a6; border-radius: 5px; padding: 4px 6px; }
+#list button { min-height: 30px; padding: 2px 9px; }
+.chip { display: inline-block; width: 18px; height: 18px; border: 1px solid #777; border-radius: 4px; vertical-align: -4px; }
+#command { width: 100%; height: 92px; }
+</style>
+</head>
+<body>
+<main id="view"><div id="sheet"><img id="map" alt="The picture being marked"><svg id="over" aria-hidden="true"></svg></div></main>
+<aside id="side">
+  <h1 id="title">Picture</h1>
+  <p class="soft">Say what the picture shows, then import it into the folder <b id="folder"></b>. The picture itself is not changed.</p>
+
+  <h2>What to mark</h2>
+  <div class="tools" id="tools"></div>
+  <p id="how" class="soft"></p>
+  <div class="row" id="kind-row"><label for="kind">Kind</label><select id="kind"></select></div>
+  <div class="row" id="km-row"><label for="km">Length of that line</label><input id="km" type="number" min="1" value="100"> <span>km</span></div>
+
+  <h2>Marks</h2>
+  <ul id="list"></ul>
+  <p id="none" class="soft">None yet. Start with a box around the legend and the title: they would read as land.</p>
+
+  <h2>Mountains</h2>
+  <label class="check"><input id="shaded" type="checkbox"> <span>The picture shows relief by light and shadow</span></label>
+  <div class="row" id="high-row" hidden><label for="high">Highest ground</label><input id="high" type="number" min="100" step="100" value="3000"> <span>m</span></div>
+  <div class="row"><label for="cells">Detail</label><select id="cells"><option value="6000">quick look</option><option value="16000" selected>normal</option><option value="30000">fine, slower</option></select></div>
+
+  <div class="two" style="grid-template-columns:2fr 1fr"><button class="go" id="go">Import</button><button id="flip" disabled>Result</button></div>
+  <div id="say" role="status" aria-live="polite" hidden></div>
+  <div id="after" hidden>
+    <h2><label for="command">The same as a command</label></h2>
+    <textarea id="command" readonly></textarea>
+    <p class="soft">The marks are kept in files beside the folder. Change marks and import again as often as you like.</p>
+  </div>
+
+  <h2>View</h2>
+  <div class="row"><label for="style">Style of the result</label><select id="style"></select></div>
+  <div class="row"><span style="flex:1">Zoom</span><button id="out" aria-label="Zoom out">&minus;</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
+</aside>
+<script>
+"use strict";
+const KEY = "@@KEY@@", $ = id => document.getElementById(id);
+const TOOLS = {
+  ignore: { name: "Not map", how: "Drag a box around a legend, title, compass or scale bar." },
+  place: { name: "Place", how: "Click the dot of a town, or anywhere inside a realm, then type its name in the list." },
+  mountains: { name: "Mountains", how: "Drag an outline around a range." },
+  sea: { name: "Sea colour", how: "Click the sea if it is not blue." },
+  border: { name: "Borders", how: "Click a border line between realms. Zoom in to hit it." },
+  scale: { name: "Scale", how: "Drag along the scale bar, or between two towns, and give the length." }
+};
+const KINDS = ["town", "city", "capital", "village", "realm", "range", "river", "lake", "sea", "land"];
+let S = null, tool = "ignore", marks = [], line = null, zoom = 1, busy = false, result = false, pixels = null;
+
+function pick(t) {
+  tool = t;
+  for (const b of $("tools").children) b.setAttribute("aria-pressed", String(b.dataset.tool === t));
+  $("how").textContent = TOOLS[t].how; $("kind-row").hidden = t !== "place"; $("km-row").hidden = t !== "scale";
+  if (result) flip(false);
+}
+function draw() {
+  const o = $("over"); o.replaceChildren();
+  if (!S) return;
+  o.setAttribute("viewBox", "0 0 " + S.width + " " + S.height); o.style.display = result ? "none" : "";
+  const u = S.width / Math.max(1, $("sheet").clientWidth);
+  const add = (n, a, t) => { const q = document.createElementNS("http://www.w3.org/2000/svg", n); for (const k in a) q.setAttribute(k, a[k]); if (t) q.textContent = t; o.append(q); };
+  const both = (n, a, c) => { add(n, { ...a, fill: "none", stroke: "#fff", "stroke-width": 5 * u }); add(n, { ...a, fill: c + "22", stroke: c, "stroke-width": 2.5 * u }); };
+  const one = m => {
+    if (m.t === "ignore") both("rect", { x: Math.min(m.a[0], m.b[0]), y: Math.min(m.a[1], m.b[1]), width: Math.abs(m.a[0] - m.b[0]), height: Math.abs(m.a[1] - m.b[1]) }, "#444444");
+    if (m.t === "mountains") both("polygon", { points: m.p.map(p => p.join(",")).join(" "), "stroke-linejoin": "round" }, "#a3341f");
+    if (m.t === "scale") both("polyline", { points: m.a.join(",") + " " + m.b.join(",") }, "#1f5f7a");
+    if (m.t === "place") {
+      add("circle", { cx: m.a[0], cy: m.a[1], r: 6 * u, fill: "#a3341f", stroke: "#fff", "stroke-width": 2 * u });
+      add("text", { x: m.a[0] + 10 * u, y: m.a[1] - 8 * u, fill: "#7c1f0e", style: "font-size:" + 14 * u + "px;stroke-width:" + 3 * u + "px" }, m.name || m.kind);
+    }
+  };
+  marks.forEach(one);
+  if (line) one(tool === "mountains" ? { t: tool, p: line } : { t: tool, a: line[0], b: line[line.length - 1] });
+}
+function list(focus) {
+  $("list").replaceChildren(...marks.map((m, i) => {
+    const li = document.createElement("li"), s = document.createElement("span"), x = document.createElement("button");
+    if (m.t === "place") {
+      const n = document.createElement("input"); n.value = m.name; n.placeholder = "Name of the " + m.kind; n.setAttribute("aria-label", "Name of the " + m.kind);
+      n.oninput = () => { m.name = n.value; draw(); }; s.textContent = m.kind; s.style.flex = "0 0 58px"; li.append(s, n);
+      if (focus && i === marks.length - 1) setTimeout(() => n.focus(), 0);
+    } else {
+      if (m.colour) { const c = document.createElement("i"); c.className = "chip"; c.style.background = m.colour; li.append(c); }
+      s.textContent = TOOLS[m.t].name + (m.colour ? " " + m.colour : m.t === "scale" ? ": " + m.km + " km" : ""); li.append(s);
+    }
+    x.textContent = "Remove"; x.onclick = () => { marks.splice(i, 1); list(); draw(); }; li.append(x);
+    return li;
+  }));
+  $("none").hidden = marks.length > 0;
+}
+function put(m) {
+  if (["sea", "border", "scale"].includes(m.t)) marks = marks.filter(q => q.t !== m.t);      // one of each
+  marks.push(m); list(m.t === "place"); draw();
+}
+function thin(p, far) {
+  if (p.length < 3) return p;
+  const a = p[0], b = p[p.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+  let most = 0, at = 0;
+  for (let i = 1; i < p.length - 1; i++) {
+    const d = n < 1e-6 ? Math.hypot(p[i][0] - a[0], p[i][1] - a[1]) : Math.abs(dy * (p[i][0] - a[0]) - dx * (p[i][1] - a[1])) / n;
+    if (d > most) { most = d; at = i; }
+  }
+  return most <= far ? [a, b] : thin(p.slice(0, at + 1), far).slice(0, -1).concat(thin(p.slice(at), far));
+}
+function spot(ev) {
+  const r = $("sheet").getBoundingClientRect(), f = (v, m) => Math.round(Math.min(m, Math.max(0, v)) * 10) / 10;
+  return [f((ev.clientX - r.left) / r.width * S.width, S.width), f((ev.clientY - r.top) / r.height * S.height, S.height)];
+}
+function colour(p) {
+  if (!pixels) { const c = document.createElement("canvas"); c.width = S.width; c.height = S.height; pixels = c.getContext("2d", { willReadFrequently: true }); pixels.drawImage($("map"), 0, 0, S.width, S.height); }
+  const d = pixels.getImageData(Math.min(S.width - 1, Math.floor(p[0])), Math.min(S.height - 1, Math.floor(p[1])), 1, 1).data;
+  return "#" + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, "0")).join("");
+}
+$("sheet").addEventListener("pointerdown", ev => {
+  if (!S || busy || result || ev.button) return;
+  ev.preventDefault();
+  const p = spot(ev);
+  if (tool === "place") put({ t: tool, kind: $("kind").value, name: "", a: p });
+  else if (tool === "sea" || tool === "border") put({ t: tool, colour: colour(p) });
+  else { $("sheet").setPointerCapture(ev.pointerId); line = [p]; }
+});
+$("sheet").addEventListener("pointermove", ev => {
+  if (!line) return;
+  const p = spot(ev), q = line[line.length - 1];
+  if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 2) { line.push(p); draw(); }
+});
+for (const n of ["pointerup", "pointercancel"]) $("sheet").addEventListener(n, () => {
+  if (!line) return;
+  const p = line, a = p[0], b = p[p.length - 1]; line = null;
+  const wide = Math.max(...p.map(q => Math.hypot(q[0] - a[0], q[1] - a[1])));
+  if (tool === "mountains") { const r = thin(p, 2); if (r.length > 2) put({ t: tool, p: r }); }
+  else if (wide > 4) put({ t: tool, a, b, km: Number($("km").value) });
+  draw();
+});
+function say(lines, bad) {
+  const s = $("say"); s.hidden = !lines.length; s.className = bad ? "bad" : "";
+  s.replaceChildren(...lines.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
+}
+function flip(on) {
+  result = on;
+  return new Promise(done => {
+    const m = $("map"); m.onload = m.onerror = () => { draw(); done(); };
+    m.src = on ? "/map.svg?style=" + encodeURIComponent($("style").value) + "&n=" + Date.now() : "/picture";
+    m.alt = on ? "The imported map" : "The picture being marked"; $("flip").textContent = on ? "Picture" : "Result";
+  });
+}
+$("flip").onclick = () => flip(!result);
+$("style").onchange = () => { if (result) flip(true); };
+$("go").onclick = async () => {
+  const of = t => marks.filter(m => m.t === t), sc = of("scale")[0];
+  const q = { ignore: of("ignore").map(m => [...m.a, ...m.b]), places: of("place").map(m => ({ kind: m.kind, name: m.name, x: m.a[0], y: m.a[1] })),
+    mountains: of("mountains").map(m => m.p), sea: (of("sea")[0] || {}).colour, border: (of("border")[0] || {}).colour,
+    scale: sc && { a: sc.a, b: sc.b, km: sc.km }, shaded: $("shaded").checked, high_m: Number($("high").value) || null, cells: Number($("cells").value) };
+  busy = true; $("go").disabled = true; $("sheet").classList.add("busy"); say(["Reading the picture. This takes a few seconds, longer in fine detail."]);
+  try {
+    const r = await fetch("/import", { method: "POST", headers: { "Content-Type": "application/json", "X-Mapwright": KEY }, body: JSON.stringify(q) }), s = await r.json();
+    if (!r.ok) { say([s.error], true); return; }
+    $("command").value = s.command; $("after").hidden = false; $("flip").disabled = false;
+    await flip(true); say(s.report.slice(1));
+  } catch (e) {
+    say(["No answer from mapwright. Is the command still running in its window?"], true);
+  } finally { busy = false; $("go").disabled = false; $("sheet").classList.remove("busy"); }
+};
+$("km").oninput = () => { for (const m of marks) if (m.t === "scale") m.km = Number($("km").value); list(); };
+$("shaded").onchange = () => { $("high-row").hidden = !$("shaded").checked; };
+function scale(z) { zoom = Math.min(8, Math.max(1, z)); $("sheet").style.width = 100 * zoom + "%"; draw(); }
+$("in").onclick = () => scale(zoom * 1.5); $("out").onclick = () => scale(zoom / 1.5); $("fit").onclick = () => scale(1);
+for (const t in TOOLS) { const b = document.createElement("button"); b.textContent = TOOLS[t].name; b.dataset.tool = t; b.onclick = () => pick(t); $("tools").append(b); }
+for (const k of KINDS) $("kind").add(new Option(k, k));
+addEventListener("resize", draw);
+fetch("/state").then(r => r.json()).then(s => {
+  S = s; $("title").textContent = s.title; $("folder").textContent = s.folder;
+  for (const n of s.styles) $("style").add(new Option(n, n));
+  $("style").value = s.style; pick("ignore"); flip(false);
+});
+</script>
+</body>
+</html>

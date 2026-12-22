@@ -6,6 +6,13 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-20 · 2026-12-22 · 1.33.0: a page to mark a picture before its import
+- because: a good import needed pixel boxes for the legend, a list of towns with their pixels, a border colour and the width in km, all typed (gap in wishlist W1).
+- files: scripts/mpw_marks.py, scripts/data/marks.html, scripts/data/page.css, scripts/data/draw.html, scripts/mpw_draw.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_marks.py, references/importing-maps.md, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `serve PICTURE --out NEW` opens a page over the picture: box what is not map, click and name towns and realms, outline mountains, pick the sea and border colours, draw along the scale bar, tick shaded relief. Import shows the result. Marks can be changed and imported again.
+- The page runs the `import` command itself and shows it. The marks are kept in `NEW-marks.csv` and `NEW-marks.geojson`.
+- `import PICTURE marks.geojson` places a GeoJSON file by pixels when its header says so (`"mapwright": {"coordinates": "pixel", "width": W, "height": H}`).
+
 ### C-20261222-19 · 2026-12-22 · 1.32.0: a page to draw changes on
 - because: an edit had to be typed as numbers or drawn in a GIS, which most people who draw maps do not use (gap in wishlist W2).
 - files: scripts/mpw_draw.py, scripts/data/draw.html, scripts/mpw.py, scripts/mpw_edit.py, tests/test_draw.py, references/editing-worlds.md, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

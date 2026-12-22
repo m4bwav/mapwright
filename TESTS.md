@@ -8,6 +8,13 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-21 · 2026-12-22 · unittest (tests/), one process per file, and the marking page · Windows · 678 passed, 2 skipped
+- A picture marked through the page (a boxed corner, two towns, one with a comma in its name, a mountain outline, a sea colour, a line of 60 km) and the command the page prints give the same bytes in every file. A line of 100 pixels for 60 km on a picture 500 pixels wide gives 300 km.
+- Nine sets of bad marks (no name, unknown kind, outside the picture, two points for an outline, a line of no length, too much detail, a bad colour, a colour the picture does not have, not an object) are refused and leave no file. A wrong key is refused with 403.
+- By hand in Chrome on a shaded map 1000 km wide: four boxes, a town, the scale bar, shaded relief. A line dragged along the bar gave 998 km. No errors in the console.
+
+- Open: one single-process run (`discover`, the files from m, p and s) ended with one error whose text was not kept. Five repeats and the run by file were clean. One guess, a refused request closed before its body was read, did not show in 3,000 tries; the server now reads the body first anyway. Keep the log of a run, so the next one can be named.
+
 ### T-20261222-20 · 2026-12-22 · unittest (tests/), one process per file, and the drawing page · Windows · 675 passed, 2 skipped
 - An edit sent by the page and the same edit typed give the same bytes in every file; undo gives back the bytes of the first folder, which is never written to.
 - Eleven bad requests (no height, one point for a river, outside the map, unknown keys, 3,000 points, broken JSON) are refused and write nothing. Without the key of the page, with a wrong key or under another host name the answer is 403.
