@@ -126,3 +126,10 @@ Newest first. One entry per material finding; a quiet refresh gets one entry say
 - Sources: https://doi.org/10.5194/isprs-annals-xii-4-w1-2026-277-2026
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261221-1 · 2026-12-21 · Azgaar 1.163 solves winds, gyres and monsoons for winter and summer
+- Summary: Fantasy Map Generator replaced its climate (PR 2080, 1.163.0, 2026-12-19). It solves once for mid-winter and once for mid-summer and interpolates between. Gyres turn where two winds blow against each other, warm on one side and cold on the other, and move the coasts by fewer degrees than the sea. A map near the equator between the two trade winds gets no gyre, and that is correct. Users edit causes (winds, gyres, monsoons, local anomalies), never the climate itself. Climate model 2 here uses rules by coast and latitude; this is the recipe to read for wishlist item W4 (currents as gyres). MIT; write it fresh.
+- Track: subject
+- Sources: https://github.com/Azgaar/Fantasy-Map-Generator/pull/2080, https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Climate
+- Magnitude: minor
+- Applied: wishlist W4 gets the pointer
