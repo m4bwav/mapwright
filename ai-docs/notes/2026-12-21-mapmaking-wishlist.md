@@ -53,7 +53,7 @@ Pick one before building. Option 2 is the closest to what `gen tectonic` already
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
 | W10 | Lay a hex grid over an existing map | Shipped in 1.11.0: `render MAP --hexes 10km` lays numbered hexes over a picture, world, region or city, with a stated scale and a table of what each hex holds | On a map in degrees the scale is true at the middle latitude only; the command prints the error at the edges |
-| W11 | Add a more detailed sub-hex map inside any chosen hex, as wanted | No for land maps. Nearest: `gen region --chunk COL,ROW` regenerates one square chunk of a generated world with its own seed, and `gen system --sector-seed S --hex H` makes the system for one sector hex | Child hex maps keyed to a parent hex ID, at a stated ratio of small hexes to one large hex, that keep the parent hex's terrain and edges |
+| W11 | Add a more detailed sub-hex map inside any chosen hex, as wanted | Shipped in 1.12.0: `gen hexcrawl --parent DIR --hex 0807 --ratio 6` opens one hex of a hexcrawl, world or region into small hexes. Child maps made apart agree on every hex they share | On a hexcrawl the finer layout is invented. On a world it is no finer than the world's cells |
 
 ## What most rows share
 

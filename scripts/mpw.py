@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.11.0"
+VERSION = "1.12.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1432,12 +1432,37 @@ def _space():
     return mpw_space
 
 
-SPACE = ("sector", "system", "planet", "deck", "hexcrawl")
+SPACE = ("sector", "system", "planet", "deck", "hexcrawl", "subhex")
+
+
+def _gen_subhex(a):
+    """One hex of a larger map in small hexes."""
+    import mpw_subhex
+    if not a.parent or not a.hex:
+        raise ValueError("--parent and --hex go together: the larger map, and the number of one of its hexes")
+    _need_recipe(a.parent)
+    at = None
+    if a.hex_origin:
+        at = [float(v) for v in a.hex_origin.split(",")]
+        if len(at) != 2:
+            raise ValueError("--hex-origin wants x,y")
+    r = mpw_subhex.gen_subhex(a.parent, a.hex, a.out, a.ratio, VERSION, a.hex_size, a.hex_point, at)
+    if a.json:
+        print(json.dumps(r, indent=1))
+        return
+    print("wrote %s: hex %s of %s in %d hexes of %s, %d more on shared sides, %d sites" % (
+        r["out"], r["hex"], r["name"], r["hexes"], r["small"], r["shared"], r["sites"]))
+    print("land: " + ", ".join("%s %d%%" % (t, round(100 * v)) for t, v in sorted(r["shares"].items(), key=lambda t: (-t[1], t[0]))))
+    if r["cells"] is not None and r["cells"] < r["hexes"]:
+        print("note: the world holds %d cells in this hex, fewer than the small hexes, so neighbours repeat; a lower "
+              "--ratio fits, or a world with more --cells" % r["cells"])
 
 
 def cmd_gen_space(a):
     S = _space()
     try:
+        if a.what == "hexcrawl" and (a.parent or a.hex):
+            return _gen_subhex(a)
         if a.what == "hexcrawl":
             import mpw_hexcrawl
             r = mpw_hexcrawl.gen_hexcrawl(a.seed, a.out, a.cols, a.rows, a.keyed, a.miles, VERSION, a.name_style,
@@ -2899,6 +2924,12 @@ def build_parser():
     hc.add_argument("--anchors-only", action="store_true", help="large hexes: key one anchor site per feature "
                     "plus landmarks, marked detail on arrival")
     hc.add_argument("--risk-rings", action="store_true", help="risk tier 0-3 per hex in rings around villages")
+    hc.add_argument("--parent", metavar="DIR", help="sub-hex map: the larger map, a hexcrawl, world or region folder")
+    hc.add_argument("--hex", metavar="CCRR", help="sub-hex map: number of the parent's hex to detail, such as 0307")
+    hc.add_argument("--ratio", type=int, default=6, help="sub-hex map: small hexes across the large one (2-12)")
+    hc.add_argument("--hex-size", metavar="SIZE", help="world or region parent: size of its hexes, as in render --hexes")
+    hc.add_argument("--hex-point", action="store_true", help="world or region parent: its hexes stand on a point")
+    hc.add_argument("--hex-origin", metavar="X,Y", help="world or region parent: as in render --hex-origin")
     for x in (sc, sy, pl, dk, hc):
         x.add_argument("--out", required=True)
         x.add_argument("--json", action="store_true")

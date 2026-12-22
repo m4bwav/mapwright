@@ -12,6 +12,12 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-8 · 2026-12-21 · unittest (tests/), one process per file · Windows · 592 passed, 2 skipped
+- Sub-hex lattice: for every ratio from 2 to 12, flat and pointed, each large hex owns exactly ratio squared small ones, with no gap, no overlap and no number used twice.
+- Shared sides: 587 child maps of one hexcrawl (ratios 2, 5, 6, 12) hold 1,162 small hexes seen on a second map, 0 differ. Blocks of neighbouring child maps of a world agree the same way.
+- Hexcrawl parent: the parent's terrain keeps 0.80 of the hexes it owns, to the nearest whole hex.
+- World parent, seed 11, 50 km hexes: largest gap between a land share on the child map and in the world's own cells was 0.302 at ratio 3, 0.162 at ratio 6 and 0.106 at ratio 12, with means of 0.057, 0.034 and 0.022 (the worse of worlds with the default cells and 20,000). The bar is 0.9 / sqrt(the smaller of cells and small hexes) + 0.04. A low ratio is a coarse sample.
+
 ### T-20261221-7 · 2026-12-21 · unittest (tests/), one process per file · Windows · 583 passed, 2 skipped
 - Hex grid: 8,000 random points on four grids (flat and pointed, even and stretched scale) all lie inside the hex they are given. Every hex has six neighbours at the stated size to 1e-9. Layout and numbers equal those of `gen hexcrawl`. Every number read back from the drawing sits in its own hex.
 - A picture from 40 to 60 degrees north with `--hexes 50mi`: the six neighbours of a hex near 50 degrees lie 50 miles away by geodesic, within 0.5 percent.
