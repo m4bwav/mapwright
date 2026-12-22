@@ -21,7 +21,9 @@
 
 The first file sets the frame. Later files add layers it lacks, for example `import dem.png rivers.geojson --sea-value 1000`. A GeoJSON added to an Azgaar save is placed by the save's own coordinates. Added to a picture or heightmap, it needs a world file beside the first one or `--gcp px,py,lon,lat` (three or more). A picture added to another is taken to cover the same frame.
 
-GeoJSON tags it knows (in `kind`, `type`, `class`, `natural`, `waterway`, `place`): lake or water polygons, `coast` lines, river, stream or canal lines, and points marked as a settlement, or as a sea, ocean, land or range to name one.
+GeoJSON tags it knows (in `kind`, `type`, `class`, `natural`, `waterway`, `place`): lake or water polygons, `coast` lines, river, stream or canal lines, and points marked as a settlement, or as a sea, ocean, land or range to name one. When two names stand on one land, as Africa and Eurasia do, the map shows one of them, and `gen drift --back` gives each part its own (1.42.0).
+
+Real coasts: `fetch` the land polygons of [Natural Earth](https://github.com/nvkelso/natural-earth-vector) as GeoJSON, `project` them (`--to laea --center LON,LAT`) so that the lands keep their shape, and `import` the result with `--units m --bbox W,S,E,N` in metres.
 
 ## What it does with it
 

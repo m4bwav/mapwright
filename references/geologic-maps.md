@@ -14,6 +14,7 @@ How mapwright draws geologic maps, and what a reader expects from one. Load this
 | Plates drawn by hand | `gen tectonic --parent WORLD --boundary "KIND:X,Y X,Y"`, or `serve WORLD --plates` | `map.svg`, `tectonic.json` | The same, from lines you draw (1.40.0) |
 | Plates fitted to a map | `gen tectonic --parent IMPORTED [--plates N]`, or `--fit` on a generated world | `map.svg`, `tectonic.json` | The same, but worked out from the land as drawn (1.14.0) |
 | Plates run forward in time | `gen drift --seed N`, or `gen drift --parent WORLD` | a world folder, `history.svg`, `plates.svg`, `history.txt` | A world made by its plates moving, or a map some million years on (1.41.0) |
+| Lands put together again | `gen drift --back --parent WORLD` | a world folder, `history.svg`, `plates.svg`, `history.txt` | How the lands of a map may have lain before the seas between them opened (1.42.0) |
 
 ## How the geology is made
 
@@ -63,7 +64,7 @@ Plates drawn by hand are the third way (1.40.0), see Plates drawn by hand below.
 - Say to the reader that this is one plausible answer. Tested on 12 generated worlds whose plates were hidden from it, the closing boundaries agree with the true ones at F1 0.60 within 70 units of 1000, against 0.34 for plates of another seed (TESTS.md T-20261221-10).
 - A map without heights and without marked mountains gives little to go on: 0.37 to 0.50 against 0.30 to 0.35. Mark the mountains at import (`--mountain-colour`, `--mountain-box`) first: 0.66 to 0.69.
 - Peaks drawn on a picture are found by shape since 1.19.0, and that is enough: over 22 worlds the fit scores 0.31 to 0.32 within 40 units against 0.19 to 0.22 by chance, better than chance on 18. A bare coast stays near chance. Taking the middle of the land for high ground won on 12 worlds (0.29 against 0.19) and not on 10 others (0.21 against 0.22), so it was left out.
-- The map is taken as flat, plates shift but do not turn, and nothing is said about the past. What the plates would do next is `gen drift`, below.
+- The map is taken as flat, plates shift but do not turn, and nothing is said about the past. What the plates would do next is `gen drift`, below, and where the lands may have come from is `gen drift --back`.
 
 ## Plates drawn by hand
 
@@ -141,3 +142,51 @@ The way of working, plates as rigid pieces with crust that is made, lost and sta
 - D7: Eakins and Sharman 2012, as quoted in https://publications.pik-potsdam.de/pubman/item/item_30443_1/component/file_30444/1-s2.0-S0012821X2400503X-main.pdf
 - D8: 1 to 10 million years for the river alone and about six times longer with rebound (Baldwin, Whipple and Tucker 2003); 3 to 70 for flat-topped ranges, https://hal.science/hal-01172307
 - D9: Zahirovic and others 2015, https://www.earthbyte.org/Resources/Pdf/Zahirovic_2015_Tectonic_speed_limits_plate_reconstructions.pdf
+
+## Lands put together again
+
+`MPW gen drift --back --parent MAP --out OLD [--myr N | --speed 4] [--guess 2]` (1.42.0) closes the seas of a map and shows how its lands may have lain as one continent. It is a guess, since a made-up map has no past.
+
+MAP is a world, generated, imported or drifted, or a plate map of one. OLD is an ordinary world folder with the old land on it, so `check`, `render`, `zoom`, `edit` and `export` run on it. The map itself is not changed. Nobody lives on the old land, so it has no towns, roads or realms. The title gives the time, as in "The Seven Reaches, 18 million years ago". The folder also holds:
+
+| File | What it shows |
+|---|---|
+| `history.svg` | six stages from the old land to the map |
+| `plates.svg` | the old land with the coasts of today on it, each land in a colour, beside the same lands today |
+| `history.txt` | the story the command prints: which sea opened when and how wide it is, which coasts lay side by side and how well they fit, how far each land came and turned |
+| `drift.json` | the motion of every land |
+
+### How it works
+
+1. **Pieces.** Every land is a piece. Where two lands hang together by a neck that is narrow against the smaller of them, they are two. A land with less than 3 percent of all land rides with the piece it touches, and so does an island within 250 km. An island further out is taken as younger and is not there yet. With a plate map as MAP, the plates say what the pieces are, so a land can come apart along a line drawn by hand.
+2. **Fit.** A piece may shift, and turn by up to 60 degrees. It goes where as much coast as possible lies beside a coast it faces, with little land over land. The idea is that of Bullard, Everett and Smith, who fitted the lands around the Atlantic by computer [B1]. They used the edge of the shelf, since it fits better than the coast. A map seldom shows its shelves, so 150 km are left between the coasts for them. Coasts with mountains behind them count half, because they faced another ocean. A long way and a wide turn count against a fit.
+3. **All together.** The best few arrangements are kept while piece after piece is added, and the best one is then adjusted as a whole. An arrangement in which more than 4 percent of the land would have to go through other land on the way is passed over.
+4. **Order and time.** Going back, the narrowest sea closes first. The time is the width of the widest sea over the speed: 4 cm a year, about the median plate of the Earth [D9], or what `--speed` says, in whole million years. `--myr` sets the time instead.
+5. **Way.** Each part shifts and turns evenly from the old place to the new one.
+6. **Ground.** The land keeps the heights of today. Between two pieces lies low ground, since the shelves are land that was stretched when it broke [B2]. Rivers, lakes and climate are worked out again.
+
+`--guess 2` up to `--guess 5` give other arrangements. In each of them at least one pair of neighbours lies clearly otherwise. Some maps have only three or four, and the command says so.
+
+### Bars and measurements
+
+`check` adds four bars: every land lies in the old one with its shape and size, at most 5 percent of the land lies over other land at any stage, at least 90 percent of the land is one piece, and the run made again ends with the map of today and gives the same files. Measured (TESTS.md T-20261222-30):
+
+- **The Earth.** The lands around the Atlantic, taken from open coast data with the commands alone, close as they do in every atlas. South America comes to lie 236 km from its published place [B1] and turns by the published 30 degrees. No motion on a flat map gets nearer than 210 km, because the published one is a turn on a globe.
+- **Worlds with a hidden past.** In 48 worlds of `gen drift` 114 pairs of lands had torn apart. 80 of them (70 percent) came back to within 300 km of where they had been, 143 km in the median. Pushing every land straight to the others does that for 25 pairs (22 percent), with 731 km in the median.
+- **By eye.** Eight maps drawn by lot were shown both ways, fitted and pushed, to judges who did not know which was which. All 16 verdicts went to the fit.
+- About 3 to 6 seconds at 16,000 cells, and about 11 at 60,000.
+
+### What to tell the reader
+
+- It is one guess among many. The coasts of a made-up map fit by chance, unless somebody drew them to fit.
+- Coasts do not tell which lands came from elsewhere. A continent that ran into the others later is laid beside them all the same. With a plate map as MAP, lands that hang together today stay together unless their plates close.
+- Mountains stay on their land, also those that rose after the break.
+- The map is flat. A projection that stretches the lands far from the equator spoils their fit, so give it one that keeps shapes well.
+- For a world made by `gen drift --seed`, the real past is in its own `history.svg`.
+
+### Sources for the way back
+
+No published method was found that rebuilds an old continent from the coasts of a map by itself, so steps 1, 3 and 4 are choices of this project, set on the measurements above.
+
+- B1: Bullard, Everett and Smith 1965, The fit of the continents around the Atlantic, Philosophical Transactions of the Royal Society A 258 (1088), 41-51, https://doi.org/10.1098/rsta.1965.0020. Table 1, fit 9: South America turns 57.0 degrees about 44.0 N, 30.6 W against Africa, with 88 km of misfit.
+- B2: Dewey 2015, https://pmc.ncbi.nlm.nih.gov/articles/PMC4360082/: "Underlaps are mainly the result of continental stretching rather than a sharp break."

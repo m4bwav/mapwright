@@ -9,7 +9,7 @@
 `MPW fetch URL -o FOLDER` downloads one file and writes `sources.json` (URL, licence, credit, date, rate, sha256) and `CREDITS.txt` beside it; fetch into the recipe folder. It sends `User-Agent: mapwright/<version>` and nothing personal, waits out each source's rate (Nominatim 1 request per second, even across runs), caches every response (MAPWRIGHT_CACHE, default ~/.cache/mapwright) so a repeat costs no request, and refuses:
 - the never-scrape list (Google, Apple, Bing and Azure, Mapbox, MapTiler, HERE, TomTom, Esri, Stadia, Thunderforest, OSM tile servers, the OSM editing API), with the reason;
 - whole-planet and global sets, and anything over `--max-mb` (200 by default). Raise the cap only for a file you meant to get; a planet file or global DEM waits for the owner;
-- a host not in the catalogue unless you pass `--licence` and `--credit` from its terms page.
+- a host not in the catalogue unless you pass `--licence` and `--credit` from its terms page. On a host that many share, such as GitHub, the address decides (1.42.0): a repository that is not a source of the catalogue counts as unknown.
 
 OpenTopography needs the user's own free key in `OPENTOPOGRAPHY_API_KEY`; it is added to the request and never written to the cache name, sources.json or CREDITS.txt. Never ask the user for a key; tell them where to get one.
 

@@ -7,6 +7,9 @@ import re,sys,os,subprocess,shlex,shutil,json
 K,page,work=sys.argv[1:4]; ROOT=os.getcwd(); os.makedirs(work,exist_ok=True)
 t=open(K+"/"+page+".md",encoding="utf-8").read()
 items=re.finditer(r"!\[[^\]]*\]\(gallery/([^)]+)\)|```(\w*)\n(.*?)```|`([\w-]+\.csv)`",t,re.S)
+for m in re.finditer(r"```json\n(.*?)```",t,re.S):      # a file the page shows, named in the text before it; commands above it may use it
+    name=re.findall(r"`([\w-]+\.(?:geo)?json)`",t[:m.start()])
+    if name: open(work+"/"+name[-1],"w",encoding="utf-8",newline="\n").write(m.group(1))
 img=None; seen=set(); out={}; names=re.findall(r"([\w-]+\.csv)",t)
 for m in items:
     g,lang,body,_=(v or '' for v in m.groups())
@@ -18,7 +21,7 @@ for m in items:
     for l in body.strip().split("\n"):
         a=shlex.split(l)
         if a[:2]!=["python","scripts/mpw.py"] or l in seen or a[2]=="serve": continue
-        if a[2]=="import" and any(x.endswith((".json",".geojson")) for x in a) : print("SKIP",l[:80]); continue
+        if a[2]=="import" and any(x.endswith((".json",".geojson")) and not os.path.exists(work+"/"+x) for x in a): print("SKIP",l[:80]); continue
         seen.add(l); r=subprocess.run([sys.executable,ROOT+"/scripts/mpw.py"]+a[2:],cwd=work,capture_output=True,text=True,encoding="utf-8",errors="replace")
         if r.returncode: print("FAIL",l[:120],(r.stderr or r.stdout).strip()[-200:])
         if "-o" in a and a[a.index("-o")+1].endswith("png") and not r.returncode: out[img]=work+"/"+a[a.index("-o")+1]
