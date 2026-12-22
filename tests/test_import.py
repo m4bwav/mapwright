@@ -233,6 +233,29 @@ class Shapes(Base):
                              < 250), 0)
         self.bars(self.path("dem"))
 
+    def test_ignored_box_takes_the_side_around_it(self):
+        """A legend drawn over the sea is land to the colour rule until its box is ignored."""
+        rows = [bytearray(bytes((150, 195, 225)) * 200) for _ in range(150)]
+        for y in range(40, 110):
+            rows[y][3 * 70:3 * 150] = bytes((200, 205, 140)) * 80
+        for y in range(100, 150):
+            rows[y][0:3 * 50] = bytes((245, 240, 225)) * 50
+        p = self.path("legend.png")
+        with open(p, "wb") as f:
+            f.write(R.png_rgb_bytes(200, 150, rows))
+
+        def corner(d):
+            m = G.load(d, "mesh.json")
+            return sum(1 for x, y, o in zip(m["x"], m["y"], m["ocean"]) if x < 230 and y > 520 and not o)
+        I.run_import([p], self.path("lg1"), cells=1500)
+        self.assertGreater(corner(self.path("lg1")), 50)
+        code, text = run("import", p, "--ignore", "0,98,52,150", "--cells", "1500", "--out", self.path("lg2"))
+        self.assertEqual(code, 0, text)
+        self.assertEqual(corner(self.path("lg2")), 0)
+        self.bars(self.path("lg2"))
+        with self.assertRaisesRegex(ValueError, "outside"):
+            I.run_import([p], self.path("lg3"), cells=1500, ignore=[(0, 0, 900, 10)])
+
     def test_refusals(self):
         line = self.write("line.geojson", {"type": "FeatureCollection", "features": [
             feature("LineString", [[0, 0], [5, 5], [9, 1]], kind="coast")]})

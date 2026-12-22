@@ -25,7 +25,7 @@ Continue prompt: [plans/mapwright-continue-prompt.md](plans/mapwright-continue-p
 Prompt: [plans/2026-12-21-wishlist-continue-prompt.md](plans/2026-12-21-wishlist-continue-prompt.md). This section is its state.
 
 - Status: in progress (2026-12-21).
-- Shipped: W1 first part in 1.6.0 (`import` for pictures, heightmaps, GeoJSON and Azgaar `.map`).
+- Shipped: W1 first part in 1.6.0 (`import` for pictures, heightmaps, GeoJSON and Azgaar `.map`), 1.6.1 (`--ignore` boxes on pictures).
 - In flight: W1 second part, a Watabou JSON reader (One Page Dungeon to a dungeon recipe, city generator to a city recipe). Not started; scope in [plans/wishlist-W1.md](plans/wishlist-W1.md). It needs real sample exports to confirm the format.
 - For later rows: imports live in `scripts/mpw_import.py`; `build` turns import.json into the folder and `base_heights` is the placeholder W6 replaces. The longer side is always 1000 units, so W7 needs a real scale for `travel` and settlement spacing. `gen tectonic` on an import still draws plates from the seed (W5).
 - Waiting on the owner: nothing.

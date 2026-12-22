@@ -12,6 +12,9 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-2 · 2026-12-21 · unittest (tests/), one process per file · Windows · 543 passed, 2 skipped
+- `import` of a finished picture: world seed 7 rendered in the topographic style with labels, roads, legend, title, scale bar and north arrow (1000 px). Land and sea agree on 93.1 percent of cells, 96.0 with the four boxes ignored. 76.6 percent of the original river cells are found, 62.6 percent of the imported ones match; lettering and roads cut the rivers.
+
 ### T-20261221-1 · 2026-12-21 · unittest (tests/), one process per file · Windows · 542 passed, 2 skipped
 - New bars for `import`, on generated worlds (seeds 4, 7, 11, 23, 16000 cells) exported and imported again. Near means within 1.5 cell spacings.
 
