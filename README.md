@@ -12,15 +12,19 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 65 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 67 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
-**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator.
+**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/picture-before.jpg" width="24%" alt="a flat-coloured map picture"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/picture-symbols.jpg" width="24%" alt="the same picture with drawn mountains and trees"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-fantasy.jpg" width="24%" alt="an imported map redrawn in the fantasy style"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-city.jpg" width="24%" alt="a Watabou city export drawn by mapwright"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/hexes-world.jpg" width="24%" alt="a world map under numbered hexes"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/hexes-city.jpg" width="24%" alt="a city map under 100 m hexes"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/subhex-world.jpg" width="24%" alt="one hex of a world map in small hexes"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/subhex-hexcrawl.jpg" width="24%" alt="one hex of a hexcrawl in small hexes"></a>
 </p>
 
 **Made from scratch.**
@@ -116,6 +120,7 @@ The sample file holds invented lots, not real property lines. The same command a
 ## What's new: work on a map you already have
 
 - **Draw mountains, hills and trees on your picture** (1.10.0). `render map.png` with `--mountains`, `--hills` or `--forest` puts drawn symbols in the colours, boxes or outlines you name. Lettering and rivers stay clear, and `--layer` gives you the symbols alone. See [Draw on your map](https://github.com/m4bwav/mapwright/wiki/Draw-On-Your-Map).
+- **A detailed map inside one hex** (1.12.0). `gen hexcrawl --parent DIR --hex 0807` opens one hex of a hexcrawl, a world or a region into small hexes. Child maps made apart agree on the sides they share.
 - **A numbered hex grid at a real scale** (1.11.0). `--hexes 10km` lays hexes over your picture or over a world, region or city, numbered like a hexcrawl, and `--hex-table` lists what each one holds.
 - **Import a map made elsewhere** (1.6.0). A picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save becomes a world folder, and every world command runs on it. It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. `--ignore` skips a legend or title. See [Importing maps](references/importing-maps.md).
 - **Heights for a flat drawing** (1.9.0). They are estimated from the coast, the rivers and the mountains you point at, so relief and climate have something to stand on.

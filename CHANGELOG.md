@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-8 · 2026-12-21 · 1.12.0: a detailed map inside one hex
+- because: a hex of a large map could not be opened into a finer hex map that keeps its terrain and still fits the hexes beside it (wishlist W11).
+- files: scripts/mpw_subhex.py, scripts/mpw_space.py, scripts/mpw.py, tests/test_subhex.py, references/cities-and-dungeons.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`gen hexcrawl --parent DIR --hex CCRR --ratio N` makes a child map of one hex of a hexcrawl, a world or a region. Small hexes on a side have one owner and one rule, so neighbouring child maps agree without knowing of each other. `gen hexcrawl` without `--parent` does not change.
+
 ### C-20261221-7 · 2026-12-21 · 1.11.0: a numbered hex grid over any map
 - because: hexes only came with land that mapwright made itself, so a finished map could not be used for a hexcrawl without drawing the grid by hand (wishlist W10).
 - files: scripts/mpw_hexes.py, scripts/mpw_texture.py, scripts/mpw.py, tests/test_hexes.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

@@ -1710,6 +1710,9 @@ def render_svg(d, view=None):
     if k == "hexcrawl":
         import mpw_hexcrawl as H
         return H.render_svg(P.load(d, "sandbox.json"), P.load(d, "hexcrawl.json")["hexes"])
+    if k == "subhex":
+        import mpw_subhex as SH
+        return SH.render_svg(P.load(d, "parent.json"), P.load(d, "subhex.json"))
     if view is not None and view not in VIEWS.get(k, ()):
         raise ValueError("--view %s is not drawn for a %s; %s" % (
             view, k, ("use one of: " + ", ".join(VIEWS[k])) if k in VIEWS else "it has one view"))
@@ -1736,6 +1739,9 @@ def regenerate(d, tmp):
     if k == "hexcrawl":
         import mpw_hexcrawl as H
         H.regenerate(d, tmp)
+    elif k == "subhex":
+        import mpw_subhex as SH
+        SH.regenerate(d, tmp)
     elif k == "sector":
         gen_sector(rc["seed"], tmp, p["size"], p["density"], p["jump"], p["real"], p["radius_pc"], v, p["name_style"],
                    hazards=p.get("hazards", 0))
@@ -1761,6 +1767,9 @@ def check(d, determinism=True, labels=True):
     if k == "hexcrawl":
         import mpw_hexcrawl as H
         bars = H.bars(d)
+    elif k == "subhex":
+        import mpw_subhex as SH
+        bars = SH.bars(d)
     else:
         bars = {"sector": _sector_bars, "system": _system_bars, "planet": _planet_bars, "deck": _deck_bars}[k](d)
     if determinism:
