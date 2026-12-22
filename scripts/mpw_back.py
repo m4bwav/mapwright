@@ -37,20 +37,21 @@ CROSS = 0.04            # share of the land that may lie over other land at any 
 
 
 # ------------------------------------------------------------------ what the pieces are
-def lobes(land, nx, ny, sp, least, neck=NECK):
+def lobes(land, on, least, neck=NECK):
     """Label of every land cell, -1 elsewhere: lands, cut where they hang together by a narrow neck. least: cells of a piece."""
-    wet = [c for c in range(nx * ny) if not land[c]]
-    deep, _ = P.spread(wet, nx, ny, sp) if wet else ([1e9] * (nx * ny), None)
-    lab, boss, peak, size = [-1] * (nx * ny), [], [], []
+    n = len(land)
+    wet = [c for c in range(n) if not land[c]]
+    deep, _ = on.spread(wet) if wet else ([1e9] * n, None)
+    lab, boss, peak, size = [-1] * n, [], [], []
 
     def root(k):
         while boss[k] != k:
             boss[k] = boss[boss[k]]
             k = boss[k]
         return k
-    for c in sorted((c for c in range(nx * ny) if land[c]), key=lambda c: (-deep[c], c)):
+    for c in sorted((c for c in range(n) if land[c]), key=lambda c: (-deep[c], c)):
         near, best = [], None
-        for o, far in P.around(c, nx, ny):
+        for o, far in on.around(c):
             if lab[o] >= 0:
                 if root(lab[o]) not in near:
                     near.append(root(lab[o]))
@@ -74,13 +75,30 @@ def lobes(land, nx, ny, sp, least, neck=NECK):
     return [root(k) if k >= 0 else -1 for k in lab]
 
 
-def pieces(z, nx, ny, sp, km, plate=None, neck=NECK):
+class Cells:
+    """The cells of a flat map: which lie beside which, and how far they are from others."""
+
+    def __init__(self, nx, ny, sp):
+        self.nx, self.ny, self.sp = nx, ny, sp
+
+    def around(self, c):
+        return P.around(c, self.nx, self.ny)
+
+    def spread(self, start):
+        return P.spread(start, self.nx, self.ny, self.sp)
+
+    def parts(self, on):
+        return P.pieces(on, self.nx, self.ny)
+
+
+def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None):
     """(piece of every land cell, how many): -1 is sea, -3 an island too far out to ride along. z: heights in metres. km: of one
-    map unit. plate: the plate of every cell, when plates say what the pieces are. The largest piece is 0."""
-    n = nx * ny
+    map unit. plate: the plate of every cell, when plates say what the pieces are. The largest piece is 0. on: other cells than those
+    of a flat map."""
+    n, on = len(z), on or Cells(nx, ny, sp)
     land = [v >= 0 for v in z]
     least = max(12, LEAST * sum(land))
-    lab = [p if v else -1 for p, v in zip(plate, land)] if plate else lobes(land, nx, ny, sp, least, neck)
+    lab = [p if v else -1 for p, v in zip(plate, land)] if plate else lobes(land, on, least, neck)
     size = {}
     for k in lab:
         if k >= 0:
@@ -89,8 +107,8 @@ def pieces(z, nx, ny, sp, km, plate=None, neck=NECK):
     new = {k: i for i, k in enumerate(big)}
     lab = [new.get(k, -2 if k >= 0 else -1) for k in lab]
     # what is too small: a lobe goes to the piece it touches, an island to the nearest one within reach
-    far, near = P.spread([c for c in range(n) if lab[c] >= 0], nx, ny, sp) if big else ([0.0] * n, [-1] * n)
-    for part in P.pieces([k == -2 for k in lab], nx, ny):
+    far, near = on.spread([c for c in range(n) if lab[c] >= 0]) if big else ([0.0] * n, [-1] * n)
+    for part in on.parts([k == -2 for k in lab]):
         c = min(part, key=lambda c: (far[c], c))
         k = lab[near[c]] if big and far[c] * km <= RIDE_KM else -1
         for o in part:
@@ -396,22 +414,66 @@ def slide(block, p, gap, sp):
     return (0.0, ux * s, uy * s)
 
 
-def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
+class Sheet:
+    """Lands on a flat map: what `assemble` has to know about how they lie and move. A globe answers the same questions."""
+
+    still, after, undo = STILL, staticmethod(after), staticmethod(undo)
+
+    def __init__(self, shapes, land, nx, sp, gap, tol):
+        self.shapes, self.land, self.nx, self.sp, self.gap, self.tol = shapes, land, nx, sp, gap, tol
+        self.one = [Block([(p, STILL)]) for p in shapes]
+
+    def fits(self, i, j, most, bar=None):
+        return fits(self.one[i], self.one[j], self.land, self.nx, self.sp, self.gap, self.tol, most, bar)
+
+    def worth(self, i, j, coast, g, held=()):
+        """How well land j lies beside land i when moved by g. held: borders that count when they stay together."""
+        v, a, b = contact(self.one[i], coast, g, self.gap, self.tol), self.shapes[i], self.shapes[j]
+        for x, y in held:
+            v += self.sp * math.exp(-math.dist(put(g, x, y), (x, y)) ** 2 / self.tol ** 2)
+        return liking(v, g, (a.x, a.y), (b.x, b.y), self.nx * self.sp)
+
+    def alike(self, i, j, g, h):
+        return alike(self.shapes, i, j, g, h)
+
+    def other(self, k, g, h):
+        """Whether two places of land k are different ones."""
+        return math.hypot(g[1] - h[1], g[2] - h[2]) > 3 * self.sp or abs(g[0] - h[0]) > 0.1
+
+    def key(self, g):
+        return round(g[0], 8), round(g[1], 6), round(g[2], 6)
+
+    def slide(self, at):
+        """The nearest land that lies nowhere yet goes to the others: (which, its motion)."""
+        shapes = self.shapes
+        block = Block([(shapes[i], at[i]) for i in sorted(at)])
+        j = min((j for j in range(len(shapes)) if j not in at), key=lambda j: (math.dist(block.middle(), (shapes[j].x, shapes[j].y)), j))
+        return j, slide(block, shapes[j], self.gap, self.sp)
+
+    def beside(self, k, g, turn, move):
+        """Six motions of land k that differ a little from g."""
+        p = self.shapes[k]
+        (x, y), t = put(g, p.x, p.y), g[0]
+        for a, b, c in ((turn, 0, 0), (-turn, 0, 0), (0, move, 0), (0, -move, 0), (0, 0, move), (0, 0, -move)):
+            yield about(t + a, p.x, p.y, x + b, y + c)
+
+
+def assemble(on, hold=None, beam=8, most=8):
     """Where every piece lies when all seas are closed: a motion for each from the map of today, in the frame of piece 0. Gives the
     best arrangement, then others much like it, then None, then one after the other in which some pair lies clearly otherwise.
-    That two lands hang together today counts for nothing: Panama is younger than the Atlantic. hold: borders {(i, j): [(x, y)]}
-    that count all the same, because a plate map says that nothing came together there."""
+    That two lands hang together today counts for nothing: Panama is younger than the Atlantic. on: a Sheet or a globe. hold: borders
+    {(i, j): [places]} that count all the same, because a plate map says that nothing came together there."""
+    shapes, after, undo = on.shapes, on.after, on.undo
     n, hold = len(shapes), hold or {}
-    one = [Block([(p, STILL)]) for p in shapes]
     full = [p.coast + p.border for p in shapes]
     quick = [q[::max(1, len(q) // 60)] for q in full]
-    for k, q in enumerate(full):                # the few points stand for the whole edge
-        part = sum(p[4] for p in q) / (sum(p[4] for p in quick[k]) or 1.0)
-        quick[k] = [p[:4] + (p[4] * part, p[5]) for p in quick[k]]
+    for k, q in enumerate(full):                # the few points stand for the whole edge; length and weight come last
+        part = sum(p[-2] for p in q) / (sum(p[-2] for p in quick[k]) or 1.0)
+        quick[k] = [p[:-2] + (p[-2] * part, p[-1]) for p in quick[k]]
     ways = {}
     for i in range(n):
         for j in range(i + 1, n):
-            f = [STILL] * ((i, j) in hold) + [g for _, g in fits(one[i], one[j], land, nx, sp, gap, tol, most)]
+            f = [on.still] * ((i, j) in hold) + [g for _, g in on.fits(i, j, most)]
             ways[(i, j)], ways[(j, i)] = f, [undo(g) for g in f]
 
     barred, known = {}, {}                      # how a pair must not lie: {(i, j): [motions of j]}; sums done before
@@ -421,22 +483,19 @@ def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
         if i > j:
             i, j = j, i
         g = after(undo(at[i]), at[j])
-        if any(alike(shapes, i, j, h, g) for h in barred.get((i, j), ())):
+        if any(on.alike(i, j, h, g) for h in barred.get((i, j), ())):
             return -1e9
-        key = coasts is quick and (i, j, round(g[0], 8), round(g[1], 6), round(g[2], 6))
+        key = coasts is quick and (i, j, *on.key(g))
         if key in known:
             return known[key]
-        v = contact(one[i], coasts[j], g, gap, tol)
-        for x, y in hold.get((i, j), ()):
-            v += sp * math.exp(-math.dist(put(g, x, y), (x, y)) ** 2 / tol ** 2)
-        v = liking(v, g, (shapes[i].x, shapes[i].y), (shapes[j].x, shapes[j].y), nx * sp)
+        v = on.worth(i, j, coasts[j], g, hold.get((i, j), ()))
         if key:
             known[key] = v
         return v
 
     def search():
         """Piece by piece, the best few arrangements kept at each step: the finished ones, the best first."""
-        states = [(0.0, {0: STILL})]
+        states = [(0.0, {0: on.still})]
         for _ in range(n - 1):
             new = []
             for v, at in states:
@@ -450,14 +509,12 @@ def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
                             new.append((v + sum(worth(o, j, to, quick) for o in at), to))
             if not new:                         # no coast faces any that is placed: the nearest piece slides up
                 v, at = states[0]
-                block = Block([(shapes[i], at[i]) for i in sorted(at)])
-                j = min((j for j in range(n) if j not in at), key=lambda j: (math.dist(block.middle(), (shapes[j].x, shapes[j].y)), j))
-                new = [(v, {**at, j: slide(block, shapes[j], gap, sp)})]
+                j, g = on.slide(at)
+                new = [(v, {**at, j: g})]
             new.sort(key=lambda e: (-e[0], sorted(e[1].items())))
             states = []
             for v, at in new:                   # different ones only
-                if all(set(at) != set(o) or any(math.hypot(at[k][1] - o[k][1], at[k][2] - o[k][2]) > 3 * sp or abs(at[k][0] - o[k][0]) > 0.1 for k in at)
-                       for _, o in states):
+                if all(set(at) != set(o) or any(on.other(k, at[k], o[k]) for k in at) for _, o in states):
                     states.append((v, at))
                     if len(states) >= beam:
                         break
@@ -465,9 +522,9 @@ def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
     total = lambda at: sum(worth(i, j, at, full) for i in at for j in at if i < j)      # noqa: E731
     tuned = lambda some: [at for _, _, at in sorted(((total(at), -k, at) for k, at in enumerate(some)), key=lambda t: t[:2], reverse=True)]     # noqa: E731
     left = search()
-    some = tuned([settle(shapes, at, worth, full, sp) for at in left[:FINAL]])
+    some = tuned([settle(on, at, worth, full) for at in left[:FINAL]])
     yield some[0]
-    yield from tuned(some[1:] + [settle(shapes, at, worth, full, sp) for at in left[FINAL:]])
+    yield from tuned(some[1:] + [settle(on, at, worth, full) for at in left[FINAL:]])
     yield None
     here, pool = (some[0], {}, {}), []
     for _ in range(ROUNDS):                     # part one pair that lies well together, and put all together again without it
@@ -475,7 +532,7 @@ def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
         for v, i, j in sorted(((worth(i, j, at, full), i, j) for i in at for j in at if i < j), key=lambda t: (-t[0], t[1:]))[:TRIES]:
             if v > 0:
                 bar = {**bans, (i, j): bans.get((i, j), []) + [after(undo(at[i]), at[j])]}
-                f = [g for _, g in fits(one[i], one[j], land, nx, sp, gap, tol, most, lambda g: any(alike(shapes, i, j, h, g) for h in bar[(i, j)]))]     # noqa: B023
+                f = [g for _, g in on.fits(i, j, most, lambda g: any(on.alike(i, j, h, g) for h in bar[(i, j)]))]     # noqa: B023
                 new = {**old, (i, j): f, (j, i): [undo(g) for g in f]}
                 barred, kept, ways = bar, ways, {**ways, **new}
                 pool += [(total(to), -len(pool), to, bar, new) for to in search()[:1]]
@@ -484,7 +541,7 @@ def assemble(shapes, land, nx, sp, gap, tol, hold=None, beam=8, most=8):
         if not pool or pool[0][0] <= 0:
             return
         here = pool.pop(0)[2:]
-        yield settle(shapes, here[0], worth, full, sp)      # free to slide back: then it was no guess of its own
+        yield settle(on, here[0], worth, full)      # free to slide back: then it was no guess of its own
 
 
 def alike(shapes, i, j, g, h):
@@ -495,17 +552,15 @@ def alike(shapes, i, j, g, h):
     return math.dist(put(g, p.x, p.y), put(h, p.x, p.y)) <= ELSE * math.sqrt(p.area) and abs(math.degrees(g[0] - h[0])) <= SPUN
 
 
-def settle(shapes, at, worth, coasts, sp):
+def settle(on, at, worth, coasts):
     """Move and turn every piece but the largest a little until the whole lies best."""
-    at, turn, move = dict(at), 0.06, 1.5 * sp
-    while move > 0.3 * sp:
+    at, turn, move = dict(at), 0.06, 1.5 * on.sp
+    while move > 0.3 * on.sp:
         still = True
         for j in sorted(at, reverse=True)[:-1]:
-            p, mine = shapes[j], lambda g: sum(worth(o, j, {**at, j: g}, coasts) for o in at if o != j)      # noqa: B023, E731
-            x, y = put(at[j], p.x, p.y)
-            t, v = at[j][0], mine(at[j])
-            for a, b, c in ((turn, 0, 0), (-turn, 0, 0), (0, move, 0), (0, -move, 0), (0, 0, move), (0, 0, -move)):
-                g = about(t + a, p.x, p.y, x + b, y + c)
+            mine = lambda g: sum(worth(o, j, {**at, j: g}, coasts) for o in at if o != j)      # noqa: B023, E731
+            v = mine(at[j])
+            for g in on.beside(j, at[j], turn, move):
                 if mine(g) > v + 1e-6:
                     at[j], still = g, False
                     break
@@ -909,7 +964,7 @@ def result(s, frames=0):
     shapes = [Shape(i, L, Z, mx, my, sp * k, km, bool(s["plate"])) for i in range(count)]
     gap, tol = min(GAP_KM / km, GAP * wide), max(min(TOL_KM / km, TOL * wide), 1.2 * sp * k)
     joined, good, rest, box = touching(L, mx, my, sp * k), [], [], (wide, ny * sp)
-    hold, land = {p: v for p, v in joined.items() if list(p) in s["hold"]}, [v >= 0 for v in Z]
+    hold, on = {p: v for p, v in joined.items() if list(p) in s["hold"]}, Sheet(shapes, [v >= 0 for v in Z], mx, sp * k, gap, tol)
 
     def same(a, b, *cracks):
         """Whether two arrangements are one guess: every pair with a good length of coast side by side in either of them lies alike."""
@@ -918,7 +973,7 @@ def result(s, frames=0):
 
     def ways():                                     # if land goes through land in all of them, lands that hang together stay so
         for tie in (hold, joined)[:1 + (len(joined) > len(hold))]:
-            for at in assemble(shapes, land, mx, sp * k, gap, tol, tie):
+            for at in assemble(on, tie):
                 if at:
                     yield at
                 elif not good:
