@@ -57,6 +57,7 @@ class Layers:
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
         self.names = []                # (kind, x, y, name) of rivers, lakes, seas, land, ranges
+        self.seats = []                # dicts x, y, name: where a realm is written on a map without borders
         self.pointed = []              # dicts kind, x, y, name: names written beside their feature
         self.band = None               # latitude at the top and the bottom of the frame
         self.title = None
@@ -781,8 +782,9 @@ def read_list(path, base):
         if kind in LIST_SIZE:
             places.append(dict(x=fx, y=fy, name=name, size=size + (CAPITAL if kind == "capital" else 0)))
         elif kind in REALM_WORDS:
-            if base.realm is None:
-                raise ValueError("%s line %d: a realm needs borders; give --border-colour" % (where, n))
+            if base.realm is None:              # no borders on the map: `gen realms` grows them from here
+                L.seats.append(dict(x=round(fx, 2), y=round(fy, 2), name=name))
+                continue
             i = base.realm[min(base.ph - 1, int(fy * base.ph / base.h))][min(base.pw - 1, int(fx * base.pw / base.w))]
             if not i:
                 raise ValueError("%s line %d: %s stands in no realm; put the point inside its borders" % (where, n, name))
@@ -1429,6 +1431,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                 where[k] = k
         base.names += L.names
         base.pointed += L.pointed
+        base.seats += L.seats
         if L.lake is not None and any(map(any, L.lake)):
             # lakes from a later input lie on what the first one shows as land
             if base.lake is None:
@@ -1478,6 +1481,10 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                         for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
     if base.pointed:
         data["pointed"] = base.pointed
+    if base.seats and not base.realm:
+        data["seats"], layers["borders"] = base.seats, "grown from the names"
+        notes.append("%d realms by name and no borders; `gen realms --parent %s` grows them from their names"
+                     % (len({p["name"] for p in base.seats}), out))
     if s.get("mount"):
         data["mount"] = s["mount"]
         layers["mountains"] = "found by shape" if found else "imported"

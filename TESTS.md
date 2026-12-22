@@ -8,6 +8,16 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-16 · 2026-12-22 · unittest (tests/), one process per file, and realms grown from names · Windows · 663 passed, 2 skipped
+- Eight worlds drawn in the atlas style without borders, six realms each. The names stand at the deepest point inside each realm, the capitals where they are. Share of the land in the right realm:
+
+| True borders | capitals only (1.23.0) | names only | names and capitals |
+|---|---|---|---|
+| grown from the capitals by `gen realms` | 0.89 | 0.79 | 0.85 |
+| wavy lines between six random points, capital = best town inside | 0.59 | 0.72 | 0.71 |
+
+- The first row favours capitals: the truth was made that way. Worst cases with names and capitals: 0.71 and 0.62. No bar failed.
+
 ### T-20261222-15 · 2026-12-22 · unittest (tests/), one process per file, and legends read from pictures · Windows · 662 passed, 2 skipped
 - Legends of 4 to 12 random colours in six layouts (plain, outlined, rounded, in rows, in two columns, touching) on a map with patches of the same colours. Tuned on 72 pictures; held out, 72 others with 552 swatches. Found with each channel within 6:
 

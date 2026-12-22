@@ -173,11 +173,31 @@ class Realms(unittest.TestCase):
         self.assertTrue(any("near these names: No Such Lake" in n for n in r["notes"]), r["notes"])
         self.assertEqual([b for b in T.G.check(self.path("n")) if b[2] is False], [])
 
+    def test_realms_grow_from_their_names(self):
+        csv = self.places("realm,150,200,Westmark", "realm,360,200,Estmark", "realm,520,60,Far Isle",
+                          "capital,240,300,Low Seat,", "capital,420,300,Port,", "city,100,100,Big Town,90000")
+        r = I.run_import([self.drawn(), csv], self.path("s"), cells=4000)
+        self.assertEqual(r["layers"]["borders"], "grown from the names")
+        got = {x["name"]: x for x in self.realms("s", "sr")}
+        self.assertEqual(set(got), {"Westmark", "Estmark", "Far Isle"})     # the last is written in the sea beside its island
+        self.assertEqual(got["Westmark"]["capital_name"], "Low Seat")       # nearer to Westmark's name than Port is
+        self.assertEqual(got["Estmark"]["capital_name"], "Port")
+        self.assertNotIn("capital", got["Far Isle"])
+        m, own = self.load("s", "mesh.json"), self.load("sr", "realms.json")["owner"]
+        for name, x0, x1 in (("Westmark", 60, 200), ("Estmark", 330, 460), ("Far Isle", 530, 590)):
+            mine = [own[i] == got[name]["id"] for i in range(len(own)) if own[i] >= 0 and x0 < m["x"][i] * 0.6 < x1]
+            self.assertGreater(sum(mine) / len(mine), 0.95, name)
+        self.assertEqual([b for b in T.G.check(self.path("s")) if b[2] is False], [])
+        self.assertEqual([b for b in M.check(self.path("sr")) if not b[2]], [])
+        self.assertEqual(len(self.realms("s", "s2", count=2)), 2)           # --count still shares out by towns
+        r = I.run_import([self.drawn(), self.places("realm,150,200,West", "realm,150,201,Other")], self.path("t"), cells=2000)
+        with self.assertRaisesRegex(ValueError, "same place"):
+            self.realms("t", "tr")
+
     def test_a_list_with_a_mistake_names_the_line(self):
         pic = self.drawn()
         for row, said in (("town,900,20,Far", "line 2: 900,20 lies outside"), ("inn,90,90,Boar", "line 2: kind 'inn'"),
-                          ("town,a,20,Far", "line 2: x, y"), ("town,90,90,", "line 2: no name"),
-                          ("realm,150,200,West", "--border-colour")):
+                          ("town,a,20,Far", "line 2: x, y"), ("town,90,90,", "line 2: no name")):
             with self.assertRaisesRegex(ValueError, said):
                 I.run_import([pic, self.places(row)], self.path("bad"), cells=2000)
         with self.assertRaisesRegex(ValueError, "goes after"):

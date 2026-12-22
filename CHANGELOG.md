@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-15 · 2026-12-22 · 1.28.0: realms grown from their names on a map
+- because: many maps write the names of their realms and draw no borders, and `import` refused a `realm` row without `--border-colour` (gap in wishlist W7).
+- files: scripts/mpw_import.py, scripts/mpw_more.py, tests/test_realms.py, references/importing-maps.md, references/more-map-types.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `realm` rows in the list of places are kept as `seats` in import.json, and `gen realms` grows each realm from its name and its capital (recipe `params.by` = `seats`). Folders without seats keep every byte.
+
 ### C-20261222-14 · 2026-12-22 · 1.27.0: the colours of a legend, read off the picture
 - because: `import --height-colours` and `--biome-colours` want the exact colours of the legend, and `read` gave only the commonest colours of the whole picture: 2 or 3 of the 7 to 10 biomes on twelve test maps.
 - files: scripts/mpw_legend.py, scripts/mpw_read.py, scripts/mpw.py, tests/test_legend.py, references/importing-maps.md, references/reading-map-pictures.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

@@ -1342,6 +1342,8 @@ def realm_plan(parent, count=None, capitals=None):
     d = _load(parent, "import.json") if os.path.isfile(f) else {}
     if d.get("realm") and count is None:
         return dict(by="drawn")
+    if d.get("seats") and count is None:
+        return dict(by="seats")
     if d.get("places"):
         marked = sum(1 for p in d["places"] if p["size"] >= 1e9)
         return dict(count=count or (min(12, marked) if marked > 1 else 6), by="size")
@@ -1399,12 +1401,109 @@ def _drawn_realms(seed, out, parent, version, t0):
     return _done(dict(out=out, realms=len(realms), unclaimed=unclaimed, borders="as imported"), t0)
 
 
+def _reach(m, land, seeds, temper):
+    """Who holds each cell when realm k spreads from the cells seeds[k]: hills, high ground and rivers slow it."""
+    nx, ny = m["nx"], m["ny"]
+    owner, best, pq = [-1] * (nx * ny), [1e18] * (nx * ny), []
+    for k, cells in enumerate(seeds):
+        for c in cells:
+            if best[c] > 0.0:
+                best[c] = 0.0
+                heapq.heappush(pq, (0.0, c, k))
+    while pq:
+        dcost, c, k = heapq.heappop(pq)
+        if dcost > best[c] or owner[c] >= 0:
+            continue
+        owner[c] = k
+        i, j = c % nx, c // nx
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                if not (di or dj):
+                    continue
+                a, b = i + di, j + dj
+                if not (0 <= a < nx and 0 <= b < ny):
+                    continue
+                n = b * nx + a
+                if not land[n] or owner[n] >= 0:
+                    continue
+                step = math.hypot(m["x"][n] - m["x"][c], m["y"][n] - m["y"][c])
+                k_ = step * (1 + 12 * abs(m["h"][n] - m["h"][c]) + (2.0 if m["h"][n] > 0.45 else 0))
+                if m["river"][n] and not m["river"][c]:
+                    k_ += 3 * m["sp"]
+                nd = dcost + k_ * temper[k]
+                if nd < best[n]:
+                    best[n] = nd
+                    heapq.heappush(pq, (nd, n, k))
+    return owner, best
+
+
+def _seat_realms(seed, out, parent, version, t0):
+    """The realms of an imported map that names them and draws no borders: each spreads from where its name stands."""
+    m, d = _load(parent, "mesh.json"), _load(parent, "import.json")
+    if not d.get("seats"):
+        raise ValueError("realms: %s names no realms" % parent)
+    land = [m["ocean"][i] == 0 and m["lake"][i] < 0 for i in range(m["nx"] * m["ny"])]
+    ground = [i for i, v in enumerate(land) if v]
+    if not ground:
+        raise ValueError("realms: no land")
+    names, seeds = [], []
+    for p in d["seats"]:                        # a name in the sea beside its island still means the island
+        x, y = p["x"], p["y"]
+        c = min(ground, key=lambda i: ((m["x"][i] - x) ** 2 + (m["y"][i] - y) ** 2, i))
+        if any(c in s and n != p["name"] for n, s in zip(names, seeds)):
+            raise ValueError("realms: %s stands in the same place as another realm" % p["name"])
+        if p["name"] not in names:
+            names.append(p["name"])
+            seeds.append([])
+        seeds[names.index(p["name"])].append(c)
+    rnd = random.Random(seed)
+    temper = [rnd.uniform(0.85, 1.15) for _ in names]
+    sets = [f["properties"] for f in _load(parent, "features.geojson")["features"]
+            if f["properties"].get("kind") == "settlement"]
+    sets.sort(key=lambda p: p["id"])            # the map's own order: marked capitals first, then by size
+    marked = {p["name"] for p in d.get("places") or [] if p["size"] >= 1e9}
+    marked = [p for p in sets if p.get("name") in marked and land[p["cell"]]]
+    seat, pairs = {}, []
+    for k, cells in enumerate(seeds if marked else ()):
+        cost = _reach(m, land, [cells], [1.0])[1]
+        pairs += [(cost[p["cell"]], k, i) for i, p in enumerate(marked) if cost[p["cell"]] < 1e18]
+    for _, k, i in sorted(pairs):               # one capital to a realm, the easiest to reach from its name first
+        if k not in seat and i not in seat.values():
+            seat[k] = i
+    for k, i in seat.items():
+        if marked[i]["cell"] not in [c for s in seeds for c in s]:
+            seeds[k].append(marked[i]["cell"])
+    owner = _reach(m, land, seeds, temper)[0]
+    tint, realms, marks = _tints(owner, m["nx"], len(names)), [], []
+    for k, name in enumerate(names):
+        mine = [p for p in sets if owner[p["cell"]] == k]
+        if k in seat and marked[seat[k]] in mine:
+            mine.sort(key=lambda p, own=marked[seat[k]]: (p is not own, p["id"]))
+        r = dict(id=k, name=name, cells=owner.count(k), settlements=sorted(p["id"] for p in mine), tint=tint[k],
+                 seats=seeds[k], reach=round(temper[k], 4))
+        if mine:
+            r.update(capital=mine[0]["id"], capital_name=mine[0].get("name"))
+            marks.append(mine[0])
+        else:
+            marks.append(dict(cell=seeds[k][0], bare=True))
+        realms.append(r)
+    unclaimed = sum(1 for i, o in enumerate(owner) if land[i] and o < 0)
+    data = dict(parent=os.path.relpath(parent, out).replace(os.sep, "/"), source="seats", owner=owner, realms=realms,
+                unclaimed_land=unclaimed)
+    params = dict(parent=data["parent"], by="seats")
+    _write(out, {"recipe.json": _js(_recipe("realms", seed, params, version)), "realms.json": _js(data),
+                 "map.svg": _realms_map(data, m, marks)})
+    return _done(dict(out=out, realms=len(realms), unclaimed=unclaimed, borders="grown from the names"), t0)
+
+
 def gen_realms(seed, out, parent, count=6, version="0", by=None, capitals=None):
     """by: None takes the best sites as capitals, "size" the largest towns of an imported map, "named" the
-    towns in `capitals`, "drawn" keeps the borders of an imported map."""
+    towns in `capitals`, "drawn" keeps the borders of an imported map, "seats" grows the realms it names."""
     t0 = time.time()
     if by == "drawn":
         return _drawn_realms(seed, out, parent, version, t0)
+    if by == "seats":
+        return _seat_realms(seed, out, parent, version, t0)
     if not (2 <= count <= 12):
         raise ValueError("realms needs --count 2-12")
     m = _load(parent, "mesh.json")
@@ -1442,34 +1541,7 @@ def gen_realms(seed, out, parent, count=6, version="0", by=None, capitals=None):
     if len(caps) < 2:
         raise ValueError("realms: the world has fewer than 2 settlements on land far enough apart")
     temper = [rnd.uniform(0.85, 1.15) for _ in caps]  # each realm's reach, so borders are not plain bisectors
-    owner, best, pq = [-1] * (nx * ny), [1e18] * (nx * ny), []
-    for k, p in enumerate(caps):
-        best[p["cell"]] = 0.0
-        heapq.heappush(pq, (0.0, p["cell"], k))
-    while pq:
-        dcost, c, k = heapq.heappop(pq)
-        if dcost > best[c] or owner[c] >= 0:
-            continue
-        owner[c] = k
-        i, j = c % nx, c // nx
-        for di in (-1, 0, 1):
-            for dj in (-1, 0, 1):
-                if not (di or dj):
-                    continue
-                a, b = i + di, j + dj
-                if not (0 <= a < nx and 0 <= b < ny):
-                    continue
-                n = b * nx + a
-                if not land[n] or owner[n] >= 0:
-                    continue
-                step = math.hypot(m["x"][n] - m["x"][c], m["y"][n] - m["y"][c])
-                k_ = step * (1 + 12 * abs(m["h"][n] - m["h"][c]) + (2.0 if m["h"][n] > 0.45 else 0))
-                if m["river"][n] and not m["river"][c]:
-                    k_ += 3 * m["sp"]
-                nd = dcost + k_ * temper[k]
-                if nd < best[n]:
-                    best[n] = nd
-                    heapq.heappush(pq, (nd, n, k))
+    owner = _reach(m, land, [[p["cell"]] for p in caps], temper)[0]
     names = _names(seed + 7, len(caps))
     realms = []
     for k, p in enumerate(caps):
@@ -1608,6 +1680,19 @@ def _realms_bars(d, folder):
         return [("capital inside its own realm", not lost, ", ".join(lost) or "%d realms" % len(d["realms"])),
                 ("borders as imported", off == 0, "%d cells differ" % off),
                 ("no sea claimed", sea == 0, "%d sea cells, %d land cells in no realm" % (sea, d["unclaimed_land"]))]
+    if d.get("source") == "seats":
+        said = {p["name"] for p in _load(parent, "import.json")["seats"]}
+        loose = [r["name"] for r in d["realms"] if own.count(r["id"]) != len(_bfs(-1, lambda c, r=r: [
+            q for q in (r["seats"] if c == -1 else nb(c)) if own[q] == r["id"]])) - 1]
+        reach = _bfs(-1, lambda c: [q for r in d["realms"] for q in r["seats"]] if c == -1 else [q for q in nb(c) if land[q]])
+        miss = sum(1 for c in reach if c != -1 and own[c] < 0)
+        sea = sum(1 for i, o in enumerate(own) if o >= 0 and not land[i])
+        lost = [r["name"] for r in d["realms"] if "capital" in r and own[sets[r["capital"]]["cell"]] != r["id"]]
+        return [("every realm named on the map is there", said == {r["name"] for r in d["realms"]}, "%d realms" % len(said)),
+                ("capital inside its own realm", not lost, ", ".join(lost) or "%d realms" % len(d["realms"])),
+                ("every part of a realm holds its name or its capital", not loose, ", ".join(loose) or "whole"),
+                ("all land reachable from a name is claimed, no sea claimed", miss == 0 and sea == 0,
+                 "%d unclaimed reachable, %d sea, %d land on other islands" % (miss, sea, d["unclaimed_land"]))]
     split, cap_ok = [], True
     for r in d["realms"]:
         cap = sets[r["capital"]]["cell"]
