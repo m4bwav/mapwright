@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-26 · 2026-12-22 · 1.38.1: the description fits every agent
+- because: Copilot CLI drops a skill whose description is over 1,024 characters (the limit of the Agent Skills format) and Codex cuts it there, so the skill was missing in one agent and lost its last triggers in the other (https://docs.nvidia.com/skills/skillevaluator/harness-check)
+- files: skills/mapwright/SKILL.md (description), tests/test_skill_header.py, plugin.json, .claude-plugin/plugin.json
+- The description went from 1117 to 1019 characters and keeps its triggers. It also names projections now, which it never did.
+
 ### C-20261222-25 · 2026-12-22 · 1.38.0: `import` reads drawn hills
 - because: a map with drawn mountains usually shows hills too, as small arcs, and `import` passed over them, so the land between the ranges came out flat or high by guess (a gap in wishlist W6).
 - files: scripts/mpw_symbols.py, scripts/mpw_import.py, scripts/mpw_outline.py, tests/test_symbols.py, tests/test_outline.py, references/importing-maps.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
