@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.31.0"
+VERSION = "1.32.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2787,12 +2787,23 @@ def cmd_aistyle(a):
 def cmd_serve(a):
     r = _render()
     _need_recipe(a.dir)
+    if a.edit and bool(a.out) == a.in_place:
+        die("say where the edited world goes: --out FOLDER, or --in-place")
+    if not a.edit and (a.out or a.in_place):
+        die("--out and --in-place go with --edit")
     try:
-        svg, info = r.render_svg(a.dir, a.style)
-    except ValueError as e:
+        if a.edit:
+            import mpw_draw
+            srv = mpw_draw.make_server(a.dir, a.out or a.dir, a.style, a.port)
+        else:
+            srv = r.make_server(r.render_svg(a.dir, a.style)[0], os.path.basename(os.path.abspath(a.dir)), a.port)
+    except (ValueError, OSError) as e:
         die(str(e))
-    srv = r.make_server(svg, os.path.basename(os.path.abspath(a.dir)), a.port)
-    print("serving http://%s:%d/ (127.0.0.1 only; Ctrl+C stops)" % srv.server_address[:2], flush=True)
+    url = "http://%s:%d/" % srv.server_address[:2]
+    print("%s %s (127.0.0.1 only; Ctrl+C stops)" % ("draw on the map at" if a.edit else "serving", url), flush=True)
+    if a.open:
+        import webbrowser
+        webbrowser.open(url)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -3458,8 +3469,12 @@ def build_parser():
     s.add_argument("--list", action="store_true")
     s.set_defaults(fn=cmd_style)
 
-    s = sub.add_parser("serve", help="pan/zoom page of the rendered map on 127.0.0.1 only")
+    s = sub.add_parser("serve", help="pan/zoom page of the rendered map on 127.0.0.1 only, or with --edit a page to draw changes on")
     s.add_argument("dir")
+    s.add_argument("--edit", action="store_true", help="world: draw ranges, coasts and rivers on the map; each runs as an `edit`")
+    s.add_argument("--out", help="--edit: folder for the edited world; the first folder stays as it is")
+    s.add_argument("--in-place", action="store_true", help="--edit: change the folder itself (undo still works)")
+    s.add_argument("--open", action="store_true", help="open the page in your browser")
     s.add_argument("--style", default="topographic")
     s.add_argument("--port", type=int, default=8765)
     s.set_defaults(fn=cmd_serve)

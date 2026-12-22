@@ -277,8 +277,8 @@ class Water:
         end = path[-1]
         low = max(0.0, hyd["F"][end])
         if not ocean[end] and H[s] <= low + STEP * len(path) and rcv[end] >= 0:
-            raise ValueError("water would have to run uphill: the river stands at %.0f m where it leaves, and the line ends at "
-                             "%.0f m" % (G.elev_m(H[s]), G.elev_m(low)))
+            raise ValueError("water would have to run uphill: the river stands at %.0f m where it leaves, and the line %s "
+                             "%.0f m" % (G.elev_m(H[s]), "meets other water at" if lake[end] >= 0 or river[end] else "ends at", G.elev_m(low)))
         c, n = end, 0
         while c >= 0 and not ocean[c] and n < len(X):
             if c == s:
