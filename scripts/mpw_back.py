@@ -928,7 +928,9 @@ def result(s, frames=0):
                     g = after(at[e["parts"][0][0]], undo(at[e["parts"][1][0]]))
                     e["wide"], at = 0.0, {p: after(g, v) if p in e["parts"][1] else v for p, v in at.items()}
         far = nodes[-1]["wide"] * km                # km that the sea which opened first is wide
-        if far < 2 * s["km"]:
+        if far < 2 * s["km"]:                       # nothing moves
+            if good or rest:
+                continue
             raise ValueError("the lands of this map lie together already")
         if any(same(at, o[2], cracks, o[3]) for o in good):
             continue
