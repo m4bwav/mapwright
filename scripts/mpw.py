@@ -10,6 +10,7 @@ imported at the top level.
 import argparse
 import importlib
 import importlib.util
+import io
 import json
 import math
 import os
@@ -21,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.20.0"
+VERSION = "1.21.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1744,8 +1745,11 @@ def cmd_gen_geo(a):
         else:
             print("%.0f percent of the high ground lies near a closing boundary, against %.0f percent of all land" % (
                 100 * why["mountains"], 100 * why["land"]))
+        with open(os.path.join(a.parent, "import.json"), encoding="utf-8") if os.path.isfile(
+                os.path.join(a.parent, "import.json")) else io.StringIO("{}") as f:
+            marked = "mount" in json.load(f)
         print("this is one plausible answer among many; another --seed or --plates N gives another")
-        if r["heights"] == "estimated":
+        if r["heights"] == "estimated" and not marked:
             print("note: the heights of this map are an estimate, so its ranges are too. Mark the mountains at import "
                   "(--mountain-colour, --mountain-box) for a fit that means more")
     else:
@@ -2503,6 +2507,8 @@ def _recipe_hexes(a, svg):
 
 def _render_picture(a, r):
     """Symbols and hexes over a map picture."""
+    if a.realms:
+        die("--realms goes over a world or a region folder, not a picture")
     import mpw_texture
     hexed = None
     try:
@@ -2544,6 +2550,8 @@ def cmd_render(a):
     r = _render()
     if os.path.isfile(a.dir):
         return _render_picture(a, r)
+    if a.realms and _kind(a.dir) not in ("world", "region"):
+        die("--realms goes over a world or a region, not a %s" % _kind(a.dir))
     if any(getattr(a, k) for k in TEXTURE):
         die("--mountains, --hills and --forest draw over a picture; a recipe folder places its own (--style fantasy)")
     if a.hexes and os.path.isfile(os.path.join(a.dir, "recipe.json")):
@@ -2581,7 +2589,7 @@ def cmd_render(a):
         print("wrote %s" % a.out)
         return
     try:
-        svg, info = r.render_svg(a.dir, a.style, a.font, a.title, a.currents, a.grid or 0)
+        svg, info = r.render_svg(a.dir, a.style, a.font, a.title, a.currents, a.grid or 0, a.realms)
         if a.hexes:
             svg = _recipe_hexes(a, svg)
         r.write_out(svg, a.out)
@@ -3350,6 +3358,7 @@ def build_parser():
                    help="system: schematic (default, log distance axis and data table), scale (top view, orbits to "
                         "scale with an inner-system inset) or log (top view, log radius); planet: texture (default) "
                         "or globe (lit orthographic globe with atmosphere rim)")
+    s.add_argument("--realms", metavar="DIR", help="world or region: draw the borders and names of a `gen realms` folder")
     s.add_argument("--currents", action="store_true", help="world or region: draw the ocean currents climate model 2 "
                                                            "applies (warm red, cold blue arrows)")
     s.add_argument("--grid", type=int, help="world or region: letter-number index grid this many columns across")

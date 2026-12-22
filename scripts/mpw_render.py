@@ -502,10 +502,12 @@ def land_rows(rc, m, st, keep=None):
 
 # ------------------------------------------------------------------ labels
 LABEL_SPEC = {  # kind: size, letter-spacing, upper, italic, priority
+    "realm": (22, 4.0, True, False, -1),
     "ocean": (22, 4.0, False, True, 1), "sea": (16, 2.0, False, True, 3), "land": (20, 4.0, True, False, 2),
     "range": (12, 2.5, True, False, 5), "city": (15, 0.0, False, False, 0), "town": (12, 0.0, False, False, 4),
     "village": (9.5, 0.0, False, False, 7), "river": (10.5, 0.5, False, True, 6),
 }
+BORDER_COL = "#7b2d62"  # realm borders: a plum no road, river or coast uses
 INITIAL_K, INITIAL_RED = 1.55, "#9a2418"  # fantasy title initial: size factor and vermilion ink
 DOT = {"city": 4.5, "town": 3.2, "village": 2.0}
 
@@ -602,6 +604,8 @@ def place_labels(features, frame, st, reserved=(), metrics=None):
             r = DOT[pr["rank"]]
             obstacles.append((p[0] - r - 1, p[1] - r - 1, p[0] + r + 1, p[1] + r + 1))
             cands.append((LABEL_SPEC[pr["rank"]][4], -pr.get("score", 0), pr["name"], pr["rank"], p, r))
+        elif k == "realm":
+            cands.append((LABEL_SPEC[k][4], -pr["cells"], pr["name"], k, _to_px(f["geometry"]["coordinates"], x0, y0, s), 0))
         elif k in ("ocean", "sea", "land", "range") and pr.get("name"):
             cands.append((LABEL_SPEC[k][4], 0, pr["name"], k, _to_px(f["geometry"]["coordinates"], x0, y0, s), 0))
         elif k == "river" and pr.get("name"):
@@ -1451,13 +1455,13 @@ def gazetteer(d, cols):
     return sorted(set(rows), key=lambda r: (r[0].lower(), r[1], r[2]))
 
 
-def render_svg(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0):
+def render_svg(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None):
     """Return (svg_text, info). info: placed, dropped, legend, times, style."""
-    p, info = render_parts(d, style_name, font, title, currents, grid)
+    p, info = render_parts(d, style_name, font, title, currents, grid, realms)
     return "\n".join(p["head"] + p["ground"] + p["water"] + p["coast"] + p["over"] + ["</svg>"]) + "\n", info
 
 
-def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0):
+def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=False, grid=0, realms=None):
     """Return (parts, info). parts holds the SVG lines of the map in drawing order:
 
     head: the opening tag. ground: sea, land raster, star field, grid. water: lakes and rivers.
@@ -1542,6 +1546,18 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     arrows = current_arrows(rc, m, frame) if currents else []
     if arrows:
         o += currents_svg(arrows)
+    if realms:
+        import mpw_borders
+        lines, called = mpw_borders.over(d, realms)
+        bd = "".join("M" + "L".join("%.1f %.1f" % ((p[0] - x0) * s, (p[1] - y0) * s) for p in ln if p)
+                     + ("Z" if ln[-1] is None else "") for ln in lines)
+        dark = int(st["ink"][1:3], 16) > 128                # light ink: a dark map, so light borders
+        col = st["roads"][0] if dark else BORDER_COL
+        o.append('<g class="borders" fill="none" stroke="%s" stroke-linejoin="round">' % col)
+        o.append('<path stroke-width="7" stroke-opacity="0.18" d="%s"/>' % bd)
+        o.append('<path stroke-width="1.8" stroke-linecap="round" stroke-dasharray="7 3.5 0.1 3.5" d="%s"/></g>' % bd)
+        feats = feats + [dict(properties=dict(kind="realm", name=n, cells=k), geometry=dict(coordinates=(
+            x * 1000.0, (G.WORLD - y) * 1000.0))) for n, x, y, k in called]
     rk = {"major": (0, 1.6, ""), "minor": (1, 1.0, ""), "track": (2, 0.7, "3 2")}
     if fan and roads:
         o.append('<g class="roads"%s>' % tremor)
@@ -1573,6 +1589,8 @@ def render_parts(d, style_name=DEFAULT_STYLE, font=None, title=None, currents=Fa
     sb, sbox, km = scale_bar(frame, rc, st)
     na, nbox = compass_rose(frame, st) if fan else north_arrow(frame, st)
     ents = legend_entries(feats, m, st, rc)
+    if realms:
+        ents.append(dict(kind="line", label="realm border", stroke=col, width=1.8, dash="7 3.5 0.1 3.5"))
     for kind in ("warm", "cold"):
         if any(a[0] == kind for a in arrows):
             ents.append(dict(kind="line", label="%s current" % kind, stroke=CURRENT_COL[kind], width=1.6))
