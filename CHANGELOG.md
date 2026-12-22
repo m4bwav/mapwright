@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-10 · 2026-12-22 · 1.24.0: ocean gyres
+- because: currents were a rule by coast and latitude, so a map showed arrows at the coasts and no circulation (gap in wishlist W4).
+- files: scripts/mpw_gyres.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_gyres.py, references/cli-render.md, references/realistic-land.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `render WORLD --gyres` solves the wind-driven circulation of the sea around the map's coast and draws it as streamlines, warm, cold or along. The climate keeps its rule, and a map without the option keeps every byte.
+
 ### C-20261222-9 · 2026-12-22 · 1.23.0: names and towns of a picture, given as a list
 - because: a map imported as a picture lost its towns and names; the import computed new ones, and a GeoJSON of the old ones needed a georeference (gap in wishlist W1 and W7).
 - files: scripts/mpw_import.py, scripts/mpw_human.py, scripts/mpw.py, tests/test_realms.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
