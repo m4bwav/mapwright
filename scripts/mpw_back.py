@@ -91,14 +91,17 @@ class Cells:
         return P.pieces(on, self.nx, self.ny)
 
 
-def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None):
+def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=()):
     """(piece of every land cell, how many): -1 is sea, -3 an island too far out to ride along. z: heights in metres. km: of one
     map unit. plate: the plate of every cell, when plates say what the pieces are. The largest piece is 0. on: other cells than those
-    of a flat map."""
+    of a flat map. cut: cells along which a land comes apart."""
     n, on = len(z), on or Cells(nx, ny, sp)
     land = [v >= 0 for v in z]
     least = max(12, LEAST * sum(land))
-    lab = [p if v else -1 for p, v in zip(plate, land)] if plate else lobes(land, on, least, neck)
+    lab = [p if v else -1 for p, v in zip(plate, land)] if plate else lobes([v and c not in cut for c, v in enumerate(land)] if cut else land, on, least, neck)
+    if cut:                                         # the ground under the line goes to the land on its side
+        _, near = on.spread([c for c in range(n) if lab[c] >= 0])
+        lab = [lab[near[c]] if land[c] and k < 0 <= near[c] else k for c, k in enumerate(lab)]
     size = {}
     for k in lab:
         if k >= 0:
@@ -114,6 +117,22 @@ def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None):
         for o in part:
             lab[o] = k if k >= 0 else -3
     return lab, len(big)
+
+
+def along(lines, M):
+    """The cells of a flat map that lines in map units go through, with no gap between two that meet at a corner."""
+    nx, ny, sp, out = M["nx"], M["ny"], M["sp"], set()
+    for line in lines:
+        last = None
+        for (x, y), (u, v) in zip(line, line[1:]):
+            n = max(1, int(math.hypot(u - x, v - y) / sp * 8))
+            for q in range(n + 1):
+                i, j = (int(math.floor((a + (b - a) * q / n) / sp - M[g] + 0.5)) for a, b, g in ((x, u, "gx0"), (y, v, "gy0")))
+                if last and last[0] != i and last[1] != j:
+                    out.add((last[0], j))
+                last = i, j
+                out.add(last)
+    return {j * nx + i for i, j in out if 0 <= i < nx and 0 <= j < ny}
 
 
 # ------------------------------------------------------------------ rigid motions of the plane: (turn, shift x, shift y)
@@ -703,7 +722,9 @@ WAS = 80.0              # million years: the sea floor around the continent is t
 class Past:
     """The map of today, its pieces and their ways: gives the ground of any time in between."""
 
-    def __init__(self, M, z, lab, shapes, ways, nodes, ages, km, gap, seed):
+    def __init__(self, M, z, lab, shapes, ways, nodes, ages, km, gap, seed, shallow=False):
+        """shallow: the map only guesses at the depth of its sea, so the floor of the run stays to the end."""
+        self.shallow = shallow
         self.M, self.z, self.lab, self.shapes, self.ways, self.nodes = M, z, lab, shapes, ways, nodes
         self.km, self.gap, self.seed, self.total = km, gap, seed, ages[-1]
         nx, ny, sp = M["nx"], M["ny"], M["sp"]
@@ -832,7 +853,8 @@ class Past:
                         far = second if second < 1e17 else d
                         v += (-1000.0 * depth(max(0.0, age - t) * max(0.0, far - d) / max(1e-9, far + d)) - v) * fresh
                     what.append(NEW if fresh >= 0.5 else OLD)
-                v += (was - v) * now
+                if was >= 0 or not self.shallow:
+                    v += (was - v) * now
             z.append(v)
         return dict(t=t, z=[round(v, 1) if v >= 0 else min(round(v, 1), -0.1) for v in z], who=who, what=what, mid=mid, home=home, double=double)
 
@@ -918,8 +940,28 @@ def called(names, lab, count, nx, marks=()):
     return [v or "land " + P.letter(k) for k, v in enumerate(out)]
 
 
-def start(parent, seed=None, myr=None, speed=None, guess=1):
-    """(all a run follows from, as kept in drift.json; what else the folder needs)."""
+def said(folder, beside, cut):
+    """What a person knows of the past: ([[[x, y], [x, y], name, name]] of places that lay side by side, [[[x, y], ...]] lines along which
+    a land comes apart), from 'A+B' and 'X,Y X,Y ...'."""
+    import mpw_bounds
+    import mpw_edit
+    pairs, lines = [], []
+    for text in beside:
+        a, plus, b = (t.strip() for t in text.partition("+"))
+        if not (a and plus and b):
+            raise ValueError("--beside wants two places, by name or as x,y in map units: 'Recife+Douala', got %r" % text)
+        pairs.append([[round(v, 3) for v in mpw_edit.place(folder, t)] for t in (a, b)] + [a, b])
+    for text in cut:
+        kind, line = mpw_bounds.parse(text)
+        if kind:
+            raise ValueError("--cut wants points only, x,y in map units: '620,110 640,190', got %r" % text)
+        lines.append([[round(v, 3) for v in p] for p in line])
+    return pairs, lines
+
+
+def start(parent, seed=None, myr=None, speed=None, guess=1, beside=(), cut=()):
+    """(all a run follows from, as kept in drift.json; what else the folder needs). beside, cut: as `said` reads them."""
+    import mpw_pangaea
     from mpw_drift import TOP_SPEED, from_map
     if myr is not None and speed is not None:
         raise ValueError("--back takes --myr or --speed: the sea is as wide as it is, so one gives the other")
@@ -930,8 +972,17 @@ def start(parent, seed=None, myr=None, speed=None, guess=1):
     if not 1 <= guess <= GUESSES:
         raise ValueError("--guess wants 1 to %d" % GUESSES)
     w = from_map(parent, seed, back=True)
-    M, z = w["M"], w["z"]
-    lab, count = pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"])
+    M, z, boss = w["M"], w["z"], None
+    beside, cut = said(w["folder"], beside, cut)
+    if cut and w["plate"]:
+        raise ValueError("--cut goes with a map; of a plate map the plates say what the pieces are")
+    more = dict([("beside", beside)] * bool(beside) + [("cut", cut)] * bool(cut) + [("shallow", True)] * w["shallow"])
+    globe = mpw_pangaea.whole(w["mesh"]["frame"], w["band"])
+    if globe:                                       # the whole globe: its lands move on the ball
+        got = mpw_pangaea.lands(dict(mesh=w["mesh"], band=w["band"], z=z, plate=w["plate"], **more))
+        lab, count, boss = got["mesh"], got["count"], w["plate"] and mpw_pangaea.welded(w["plate"], M["nx"], M["ny"])
+    else:
+        lab, count = pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"], cut=along(cut, M))
     if count < 2:
         raise ValueError("this map has %s, so there is nothing to put together%s" % (("one land in one piece", ". If parts of it moved on their own, a plate map "
                          "says so: draw the borders with `gen tectonic --boundary` and give that folder as --parent") if count else ("no land", "")))
@@ -940,20 +991,45 @@ def start(parent, seed=None, myr=None, speed=None, guess=1):
         mine = [{} for _ in range(count)]
         for k, p in zip(lab, w["plate"]):
             if k >= 0:
+                p = boss[p] if boss else p
                 mine[k][p] = mine[k].get(p, 0) + 1
         of = [max(sorted(v), key=lambda p: v[p]) for v in mine]
         close = {}
         for e in w["bounds"]:
-            pair = tuple(sorted(e["plates"]))
+            pair = tuple(sorted(boss[p] if boss else p for p in e["plates"]))
             close[pair] = close.get(pair, 0) + (e["edges"] if e["type"] == "convergent" else -e["edges"])
         hold = [[i, j] for i in range(count) for j in range(i + 1, count) if close.get(tuple(sorted((of[i], of[j]))), 1) <= 0]
     s = dict(seed=w["seed"], myr=myr, speed=speed, guess=guess, hold=hold, km=round(M["sp"] * w["km"], 6), nx=M["nx"], ny=M["ny"], mesh=w["mesh"], band=list(w["band"]),
-             called=called(w["names"], lab, count, M["nx"], w["marks"]), lakes=w["lakes"], plate=w["plate"], z=z)
+             called=called(w["names"], lab, count, M["nx"], w["marks"]), lakes=w["lakes"], plate=w["plate"], z=z, **more)
+    if globe:
+        s["globe"] = mpw_pangaea.DEGREES
+    for (i, _, j, _), e in zip(mpw_pangaea.pinned(s, got) if globe else pinned(s, lab, M, w["km"]), beside):
+        if min(i, j) < 0:
+            raise ValueError("--beside %s+%s: no land that moves lies at %s" % (e[2], e[3], e[2] if i < 0 else e[3]))
+        if i == j:
+            raise ValueError("--beside %s+%s: both lie on %s; if it came apart between them, --cut says where" % (e[2], e[3], s["called"][i]))
     return s, w
+
+
+def pinned(s, lab, M, km):
+    """The pairs of places that lay side by side, as [(piece, place, other piece, its place)], places from the corner of the first cell."""
+    nx, ny, sp, out = M["nx"], M["ny"], M["sp"], []
+    dist, near = P.spread([c for c, k in enumerate(lab) if k >= 0], nx, ny, sp) if s.get("beside") else (None, None)
+    for e in s.get("beside", ()):
+        row = []
+        for x, y in e[:2]:
+            i, j = (min(n - 1, max(0, int(math.floor(v / sp - g + 0.5)))) for v, g, n in ((x, M["gx0"], nx), (y, M["gy0"], ny)))
+            c = j * nx + i
+            row += [lab[near[c]] if dist[c] * km <= RIDE_KM else -1, (x - (M["gx0"] - 0.5) * sp, y - (M["gy0"] - 0.5) * sp)]
+        out.append(tuple(row))
+    return out
 
 
 def result(s, frames=0):
     """All that follows from a start: (heights in metres before the break, what drift.json holds, the stages for the strip)."""
+    if "globe" in s:
+        import mpw_pangaea
+        return mpw_pangaea.result(s, frames)
     import mpw_import
     from mpw_drift import LIGHT, RISE, SEA_T, TOP_SPEED, WET
     M = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"])
@@ -1013,7 +1089,7 @@ def result(s, frames=0):
                          "Earth do about %g. --myr %d is the least" % (format(int(round(far)), ","), s["myr"], speed, TOP_SPEED, math.ceil(far / TOP_SPEED / 10.0)))
     ages = [round(e["wide"] * km / speed / 10.0, 3) for e in nodes]
     path = [[(tuple(round(v, 9) for v in g), age) for g, age in w] for w in travels(shapes, at, nodes, ages, box)]
-    past = Past(M, z, lab, shapes, path, nodes, ages, km, gap, s["seed"])
+    past = Past(M, z, lab, shapes, path, nodes, ages, km, gap, s["seed"], bool(s.get("shallow")))
     first = past.scene(ages[-1])
     X, Y = None, None
     if k > 1:                                       # the pictures of a large map need no more points than they show
@@ -1067,7 +1143,7 @@ def result(s, frames=0):
     return drained(M, first, s["lakes"]), dj, stages
 
 
-def gen_back(out, parent, seed=None, myr=None, speed=None, guess=1, version="0"):
+def gen_back(out, parent, seed=None, myr=None, speed=None, guess=1, version="0", beside=(), cut=()):
     """The world as it may have lain before its lands parted. Writes a world folder with drift.json, plates.svg, history.svg and
     history.txt, like a run forward."""
     import time
@@ -1078,13 +1154,13 @@ def gen_back(out, parent, seed=None, myr=None, speed=None, guess=1, version="0")
     t0 = time.perf_counter()
     if os.path.abspath(parent) == os.path.abspath(out):
         raise ValueError("--out must be another folder than --parent")
-    s, w = start(parent, seed, myr, speed, guess)
+    s, w = start(parent, seed, myr, speed, guess, beside, cut)
     z, dj, stages = result(s, mpw_strip.FRAMES)
     dj["from"] = dict(parent=G.parent_ref(parent, out), title=w["title"], before=w["before"])
     count, total = len(dj["pieces"]), dj["myr"]
-    keep = dict(file="drift.json", version=VERSION, myr=0.0, back=total, speed=dj["speed"], start="map", from_latitudes=not w["scale"], title=w["title"],
+    keep = dict(file="drift.json", version=dj["version"], myr=0.0, back=total, speed=dj["speed"], start="map", from_latitudes=not w["scale"], title=w["title"],
                 before=round(w["before"] - total, 3))
-    data = dict(version=VERSION, seed=w["mesh"]["seed"], title=mpw_strip.dated(w["title"], w["before"] - total), frame=w["mesh"]["frame"],
+    data = dict(version=dj["version"], seed=w["mesh"]["seed"], title=mpw_strip.dated(w["title"], w["before"] - total), frame=w["mesh"]["frame"],
                 params=dict(cells=w["mesh"]["cells"], plates=count, lat_top=w["band"][0], lat_bottom=w["band"][1], raster_px=w["raster"], max_places=-1),
                 sources=w["sources"], layers=dict(coast="the lands of today put together", heights="those of today", lakes="computed", rivers="computed",
                                                   names="ranges carried on, the rest computed", settlements="none yet", latitude="stated", climate="computed",
@@ -1097,7 +1173,7 @@ def gen_back(out, parent, seed=None, myr=None, speed=None, guess=1, version="0")
     told = tell(out)
     return dict(info, myr=total, speed=dj["speed"], pieces=count, called=[p["name"] for p in dj["pieces"]], seas=dj["seas"], coasts=dj["coasts"],
                 when=mpw_strip.when(w["before"] - total), km_across=round(w["mesh"]["frame"][0] * w["km"]), scale_given=w["scale"], drifted=w["drifted"],
-                guessed=w["guessed"], by_plates=bool(w["plate"]),
+                guessed=w["guessed"], by_plates=bool(w["plate"]), globe="globe" in s,
                 double=max(d / float(max(1, n)) for _, n, d in dj["ledger"]), beyond=dj["beyond"], story=told, times=dict(total=round(time.perf_counter() - t0, 2)))
 
 
@@ -1143,6 +1219,8 @@ def tell(d):
     lat = lambda v: "%d %s" % (abs(round(v)), "north" if round(v) > 0 else "south") if round(v) else "on the equator"       # noqa: E731
     part("Where the lands lay", [(p["name"], "%s, %s %s; moved %s km %s%s" % (lat(p["lat"][0]), now, lat(p["lat"][1]), num(p["moved_km"]), since, "" if abs(p["turned"]) < 1 else
                                  " and turned %d degrees %s" % (round(abs(p["turned"])), "clockwise" if p["turned"] > 0 else "anticlockwise"))) for p in dj["pieces"]])
+    if dj.get("beside"):
+        part("Side by side as you said", [("%s and %s" % tuple(e["names"]), "%s km apart then, %s km %s" % (num(e["then_km"]), num(e["now_km"]), now)) for e in dj["beside"]])
     if dj["young"]:
         out.append("Not there yet: %d island%s far from any land" % (dj["young"], "" if dj["young"] == 1 else "s"))
     with open(os.path.join(d, "history.txt"), "w", encoding="utf-8", newline="\n") as h:
@@ -1252,8 +1330,8 @@ def _within(a, b):
     return p, q, -q, p, c * x - v * y, v * x + c * y
 
 
-def strip(dj, stages, title):
-    """The page history.svg: the map at even steps from the break to today."""
+def strip(dj, stages, title, across=0):
+    """The page history.svg: the map at even steps from the break to today. across: cells across a stage that shows the whole globe."""
     import mpw_strip
     s = dj["start"]
     when = {}
@@ -1263,7 +1341,7 @@ def strip(dj, stages, title):
                 when[(min(i, j), max(i, j))] = e["age"]
     n = len(stages[0]["z"])
     k = 1 if n == s["nx"] * s["ny"] else int(round(math.sqrt(s["nx"] * s["ny"] / float(n))))
-    nx, ny = -(-s["nx"] // k), -(-s["ny"] // k)
+    nx, ny = (across, n // across) if across else (-(-s["nx"] // k), -(-s["ny"] // k))
     m = dict(nx=nx, ny=ny, sp=1.0, gx0=0, gy0=0, x=[c % nx + 0.5 for c in range(n)], y=[c // nx + 0.5 for c in range(n)])
 
     def lines(f):
@@ -1283,12 +1361,20 @@ def strip(dj, stages, title):
 
 def write(out, dj, stages, title):
     """history.svg and plates.svg of a run back."""
+    if "globe" in dj["start"]:
+        import mpw_pangaea
+        return mpw_pangaea.write(out, dj, stages, title)
     for name, page in (("history.svg", strip(dj, stages, "How %s came about" % title)), ("plates.svg", cutouts(dj, title))):
         with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(page)
 
 
 # ------------------------------------------------------------------ check
+def again_today(s, z):
+    """Whether the last stage is the map the run started from; where that map only guesses at depths, its sea need only be sea."""
+    return all(a == b or b < 0 > a and s.get("shallow", False) for a, b in zip(z, s["z"]))
+
+
 def bars(d, determinism=True):
     """Bars of a world put together from the lands of another: (name, ok, detail)."""
     import shutil
@@ -1296,6 +1382,9 @@ def bars(d, determinism=True):
     import mpw_strip
     from mpw_drift import FILES
     dj, m = G.load(d, "drift.json"), G.load(d, "mesh.json")
+    if "globe" in dj["start"]:
+        import mpw_pangaea
+        return mpw_pangaea.bars(d, determinism)
     s, nx, ny, sp, X, Y, lab, home = dj["start"], m["nx"], m["ny"], m["sp"], m["x"], m["y"], dj["lab"], dj["end"]["home"]
     ox, oy, grid = (m["gx0"] - 0.5) * sp, (m["gy0"] - 0.5) * sp, G.Grid(X, Y, sp)
     x0, x1, y0, y1, seen, dry, off, size = min(X), max(X), min(Y), max(Y), 0, 0, [], [0.0, 0.0]
@@ -1338,7 +1427,7 @@ def bars(d, determinism=True):
         G.dump(os.path.join(tmp, "drift.json"), again)
         write(tmp, again, stages, dj["from"]["title"])
         diff = [] if z == data["z"] else ["heights"]
-        if len(stages[-1]["z"]) == len(s["z"]) and stages[-1]["z"] != s["z"]:
+        if len(stages[-1]["z"]) == len(s["z"]) and not again_today(s, stages[-1]["z"]):
             diff.append("the last stage")
         for fn in FILES:
             with open(os.path.join(d, fn), "rb") as a, open(os.path.join(tmp, fn), "rb") as b:

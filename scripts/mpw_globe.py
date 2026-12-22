@@ -210,27 +210,39 @@ class Rings:
         for e in self.beside[c]:
             yield e[0], e[1] / self.km
 
-    def spread(self, start):
-        """(km to the nearest start cell, that cell)."""
-        dist, near, q = [1e9] * self.n, [-1] * self.n, [(0.0, c) for c in start]
+    def spread(self, start, most=1e8):
+        """(km to the nearest start cell, that cell). Cells much farther than `most` stay at 1e9 with no cell."""
+        dist, near, beside, most = [1e9] * self.n, [-1] * self.n, self.beside, 1.1 * most
         for c in start:
             dist[c], near[c] = 0.0, c
+        q = [(0.0, c) for c in start if any(dist[e[0]] for e in beside[c])]         # only the rim of the start can spread
         heapq.heapify(q)
-        beside = self.beside
         while q:
             d, c = heapq.heappop(q)
             if d > dist[c]:
                 continue
             for o, k, _, _ in beside[c]:
                 e = d + k
-                if e < dist[o] - 1e-9:
+                if e < dist[o] - 1e-9 and e <= most:
                     dist[o], near[o] = e, near[c]
                     heapq.heappush(q, (e, o))
         P = self.places
         for c, k in enumerate(near):                    # straight to that cell, not along the rings
-            if k >= 0:
+            if k >= 0 and k != c:
                 dist[c] = far(P[c], P[k])
         return dist, near
+
+    def value(self, d, p):
+        """The value of a field (one number for each cell) at a place, between the four cells around it."""
+        t = math.acos(max(-1.0, min(1.0, p[2]))) / self.high - 0.5
+        a = math.atan2(p[1], p[0]) / (2.0 * math.pi) % 1.0
+        j = max(0, min(self.rows - 2, int(t)))
+        f = max(0.0, min(1.0, t - j))
+        n, m, o, e = self.count[j], self.count[j + 1], self.first[j], self.first[j + 1]
+        u, v = a * n - 0.5, a * m - 0.5
+        i, k = math.floor(u), math.floor(v)
+        u, v = u - i, v - k
+        return (d[o + i % n] * (1 - u) + d[o + (i + 1) % n] * u) * (1 - f) + (d[e + k % m] * (1 - v) + d[e + (k + 1) % m] * v) * f
 
     def parts(self, on):
         """Connected parts of the cells that are set."""
@@ -250,17 +262,17 @@ class Rings:
 # ------------------------------------------------------------------ the shape of a land
 NEAR_KM = 900.0         # directions to a coast are known this near to it
 THICK_KM = 1000.0       # no land counts as thicker than this
-BAY_KM, HORN_KM = 150.0, 300.0      # the main line of a coast: bays and straits narrower than twice the first are filled, horns and
+BAY_KM, HORN_KM = 100.0, 200.0      # the main line of a coast: bays and straits narrower than twice the first are filled, horns and
 #                                     islands narrower than twice the second are left out
 
 
 def core(cells, S, bay=BAY_KM, horn=HORN_KM):
     """The cells of a land without its small bays, straits, horns and islands. A land that is narrow everywhere keeps its horns."""
     def wider(on, km):                          # what lies within so many km of the cells that are set
-        return [v <= km for v in S.spread([c for c in range(S.n) if on[c]])[0]]
+        return [v <= km for v in S.spread([c for c in range(S.n) if on[c]], km)[0]]
 
     def less(on, km):
-        return [v > km for v in S.spread([c for c in range(S.n) if not on[c]])[0]]
+        return [v > km for v in S.spread([c for c in range(S.n) if not on[c]], km)[0]]
     on = [False] * S.n
     for c in cells:
         on[c] = True
@@ -279,9 +291,9 @@ class Land:
         self.cells = [c for c, v in enumerate(lab) if v == k]
         inside = core(self.cells, S) if main else [v == k for v in lab]
         solid = [c for c in range(S.n) if inside[c]]
-        out, _ = S.spread(solid)
-        inn, _ = S.spread([c for c in range(S.n) if not inside[c]])
-        self.d = d = [a - 0.5 * S.km if a > 0 else 0.5 * S.km - b for a, b in zip(out, inn)]
+        out, _ = S.spread(solid, NEAR_KM + 4 * S.km)
+        inn, _ = S.spread([c for c in range(S.n) if not inside[c]], NEAR_KM)
+        self.d = d = [a - 0.5 * S.km if a > 0 else 0.5 * S.km - min(b, NEAR_KM) for a, b in zip(out, inn)]
         soft = d
         for _ in range(2):
             soft = [(v + sum(soft[e[0]] for e in S.beside[c])) / (1 + len(S.beside[c])) if abs(v) < NEAR_KM + 2 * S.km else v for c, v in enumerate(soft)]
@@ -330,23 +342,13 @@ class Land:
         weight = {}
         for c, p in zip(spot, self.coast):
             weight[c] = max(weight.get(c, 0.0), p[7])
-        _, near = S.spread(sorted(weight)) if weight else (None, [-1] * S.n)
+        _, near = S.spread(sorted(weight), NEAR_KM) if weight else (None, [-1] * S.n)
         self.w = [weight.get(c, 1.0) for c in near]
 
     def at(self, p):
-        """(km from the coast, less than 0 inside; the nearest cell) at a place."""
-        S, d = self.S, self.d
-        t = math.acos(max(-1.0, min(1.0, p[2]))) / S.high - 0.5
-        a = math.atan2(p[1], p[0]) / (2.0 * math.pi) % 1.0
-        j = max(0, min(S.rows - 2, int(t)))
-        f = max(0.0, min(1.0, t - j))
-        n, m = S.count[j], S.count[j + 1]
-        u, v = a * n - 0.5, a * m - 0.5
-        i, k = math.floor(u), math.floor(v)
-        u, v, o, e = u - i, v - k, S.first[j], S.first[j + 1]
-        A, B, C, D = o + i % n, o + (i + 1) % n, e + k % m, e + (k + 1) % m
-        return ((d[A] * (1 - u) + d[B] * u) * (1 - f) + (d[C] * (1 - v) + d[D] * v) * f,
-                (D if v > 0.5 else C) if f > 0.5 else (B if u > 0.5 else A))
+        """Km from the coast at a place, less than 0 inside. Far out it is only roughly right."""
+        v = self.S.value(self.d, p)
+        return v if v < 1e6 else max(NEAR_KM, far(p, self.mid) - self.radius)
 
 
 # ------------------------------------------------------------------ the fit of two lands
@@ -431,7 +433,8 @@ def thin(coast, km):
 MOST = 8                # ways to lay two lands together that are kept
 BEAM = 8                # arrangements kept at each step of the search
 UNITE = 5               # ways to lay two groups together that settle
-PIN, PIN_KM = 4000.0, 500.0     # what it is worth when two places that lay side by side come to lie so, in km of coast; how near
+PIN, PIN_KM = 15000.0, 400.0    # what it is worth when two places come to lie side by side as asked, in km of coast: more than any fit by
+#                                 chance; so many km apart still count in full, and twice as many half
 
 
 class Globe:
@@ -457,6 +460,10 @@ class Globe:
         way = 0.5 * (far(q, b) + far(put(undo(g), a), a))
         return v * self.likely.get((i, j), 1.0) / (1.0 + (math.degrees(t) / EASY) ** 2) / (1.0 + (way / WAY_KM) ** 2)
 
+    def asked(self, i, j, g):
+        """What it is worth how near the places that lay side by side come."""
+        return sum(PIN / (1.0 + (max(0.0, far(p, put(g, q)) - PIN_KM) / PIN_KM) ** 2) for p, q in self.pins.get((i, j), ()))
+
     def worth(self, i, j, g, fine=3):
         """How well land j lies beside land i (i < j) when moved by g. fine: 3 for all points of the coasts, 0 to 2 for few."""
         A, B, few, tol = self.shapes[i], self.shapes[j], self.few[fine], self.tol * WIDE[fine]
@@ -466,8 +473,7 @@ class Globe:
             for p in self.hold.get((i, j), ()):
                 v += self.S.km * math.exp(-(far(put(g, p), p) / self.tol) ** 2)
             v = self.liking(v, g, i, j)
-        for p, q in self.pins.get((i, j), ()):
-            v += PIN / (1.0 + (max(0.0, far(p, put(g, q)) - self.gap) / PIN_KM) ** 2)
+        v += self.asked(i, j, g)
         if self.barred and any(self.alike(i, j, h, g) for h in self.barred.get((i, j), ())):
             return -1e9
         return v
@@ -524,9 +530,7 @@ class Globe:
         for g in self.starts(i, j):
             if level(g) and not any(self.alike(i, j, h, g) for h in bar):
                 v = self.liking(contact(A, few, g, self.gap, WIDE[0] * tol), g, i, j)
-                for p, q in self.pins.get((i, j), ()):
-                    v += PIN / (1.0 + (far(p, put(g, q)) / PIN_KM) ** 2)
-                out.append((v, g))
+                out.append((v + self.asked(i, j, g), g))
         for fine, count, turn, move, end in ((0, FIRST, 0.1, 2.0 * sp, 0.8 * sp), (2, (3 if bar else 1) * MOST, 0.05, sp, 0.2 * sp)):
             out = [self.climb(lambda h: self.worth(i, j, h, fine) if level(h) else -1e9, mid, g, turn, move, end) for _, g in self.unlike(j, out, count)]      # noqa: B023
         return [e for e in self.unlike(j, out, MOST) if e[0] > -1e8]
@@ -596,7 +600,7 @@ class Globe:
         total, pole = far(p.mid, mid), unit(cross(p.mid, mid))
         while way < total:
             g = spin(pole, way / R)
-            d = min(q.at(put(h, put(g, c[:3])))[0] for c in p.coast[::3] for q, h in placed)
+            d = min(q.at(put(h, put(g, c[:3]))) for c in p.coast[::3] for q, h in placed)
             if d <= self.gap:
                 break
             way += max(0.25 * self.S.km, 0.5 * (d - self.gap))

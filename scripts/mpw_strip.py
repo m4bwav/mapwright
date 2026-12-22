@@ -31,8 +31,8 @@ def _table(stops, step):
     return out
 
 
-def picture(nx, ny, z, wide=250):
-    """RGB PNG of heights (km above the sea, one for each cell), lit from the north-west."""
+def picture(nx, ny, z, wide=250, plain=None):
+    """RGB PNG of heights (km above the sea, one for each cell), lit from the north-west. plain: one colour for all land."""
     k = max(1, int(math.ceil(wide / float(nx))))
 
     def spots(n):
@@ -43,7 +43,7 @@ def picture(nx, ny, z, wide=250):
             out.append((i, f - i))
         return out
     cols, step = spots(nx), 0.02
-    land, sea = _table(GROUND, step), _table(WATER, step)
+    land, sea = [plain] if plain else _table(GROUND, step), _table(WATER, step)
     top, low = len(land) - 1, len(sea) - 1
 
     def smooth(v):
@@ -106,26 +106,32 @@ def strip(dj, stages, m, title):
 
 def page(stages, m, title, lines, said, key, foot, more="", clear=False):
     """All stages on one page. lines(stage): [(kind, colour, width, dashes, edges)]. said(stage): its time in words. key: [(colour,
-    dashes, text)]. foot: a note at the right of the key. more: a line below it. clear: letters keep off the edge and the time."""
+    dashes, text)]. foot: a note at the right of the key. more: a line below it. clear: letters keep off the edge and the time. Stages that say
+    which cells lie `inside` show the whole globe as an oval, and how `deep` inland a cell lies says where a letter goes."""
+    oval = "inside" in stages[0]
     nx, ny, sp = m["nx"], m["ny"], m["sp"]
     s = WIDE / (nx * sp)
-    high, gap = ny * sp * s, 12.0
+    high, gap, over = ny * sp * s, 12.0, 24.0 if oval else 0.0
     rows = -(-len(stages) // COLUMNS)
-    W, H = COLUMNS * WIDE + (COLUMNS + 1) * gap, 54 + rows * (high + gap) + 40 + (20 if more else 0)
+    W, H = COLUMNS * WIDE + (COLUMNS + 1) * gap, 54 + rows * (high + gap + over) + 40 + (20 if more else 0)
     dash = lambda v: ' stroke-dasharray="%s"' % v if v else ""      # noqa: E731
     o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="%s">' % (
         W, H, W, H, html.escape("stages of " + title, quote=True)),
         '<rect width="100%" height="100%" fill="#fff"/>',
         '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="32" font-size="19">%s</text>' % (gap, html.escape(title))]
+    ring = '<ellipse cx="%.2f" cy="%.2f" rx="%.2f" ry="%.2f"' % (WIDE / 2, high / 2, WIDE / 2 - 0.5, high / 2 - 0.5)
+    o += ['<clipPath id="oval">%s/></clipPath>' % ring] * oval
     for k, f in enumerate(stages):
-        x, y = gap + (k % COLUMNS) * (WIDE + gap), 48 + k // COLUMNS * (high + gap)
+        x, y = gap + (k % COLUMNS) * (WIDE + gap), 48 + over + k // COLUMNS * (high + gap + over)
         png = base64.b64encode(picture(nx, ny, f["z"])).decode("ascii")
-        o.append('<svg class="stage" x="%.1f" y="%.1f" width="%.1f" height="%.1f" viewBox="0 0 %.2f %.2f"><image href="data:image/png;base64,%s" '
-                 'width="%.2f" height="%.2f" preserveAspectRatio="none"/>' % (x, y, WIDE, high, WIDE, high, png, WIDE, high))
+        o += ['<text class="when" x="%.1f" y="%.1f" font-size="14" text-anchor="middle">%s</text>' % (x + WIDE / 2, y - 7, said(f))] * oval
+        o.append('<svg class="stage" x="%.1f" y="%.1f" width="%.1f" height="%.1f" viewBox="0 0 %.2f %.2f">%s<image href="data:image/png;base64,%s" '
+                 'width="%.2f" height="%.2f" preserveAspectRatio="none"/>' % (x, y, WIDE, high, WIDE, high, '<g clip-path="url(#oval)">' * oval, png, WIDE, high))
         for kind, ink, thick, dashes, edges in lines(f):
             d = "".join("M" + "L".join("%.1f %.1f" % ((px - m["gx0"] * sp) * s, (py - m["gy0"] * sp) * s) for px, py in line)
                         for line in P.lines_of(edges, m))
             o.append('<path class="%s" d="%s" fill="none" stroke="%s" stroke-width="%s"%s stroke-opacity="0.85"/>' % (kind, d, ink, thick, dash(dashes)))
+        o += ["</g>"] * oval
         spots = {}
         for c, (h, v) in enumerate(zip(f["z"], f["root"])):
             if h >= 0 and v >= 0:
@@ -135,11 +141,13 @@ def page(stages, m, title, lines, said, key, foot, more="", clear=False):
                 continue
             a, b = sum(c % nx for c in cells) / len(cells), sum(c // nx for c in cells) / len(cells)
             free = lambda c: 10 < (c % nx + 0.5) * sp * s < WIDE - 10 and (34 if (c % nx + 0.5) * sp * s < 24 + 7 * len(said(f)) else 12) < (c // nx + 0.5) * sp * s < high - 10      # noqa: B023, E731, E501
+            if oval:                                # well inland, and not where the oval ends
+                free = lambda c: math.hypot((c % nx + 0.5) * 2 / nx - 1, (c // nx + 0.5) * 2 / ny - 1) < 0.92      # noqa: E731
             cells = [c for c in cells if free(c)] or cells if clear else cells
-            c = min(cells, key=lambda c: ((c % nx - a) ** 2 + (c // nx - b) ** 2, c))
+            c = min(cells, key=lambda c: (-min(400.0, f["deep"][c]) if oval else 0.0, (c % nx - a) ** 2 + (c // nx - b) ** 2, c))
             o.append('<text class="plate" x="%.1f" y="%.1f" font-size="15" font-weight="bold" text-anchor="middle" stroke="#fff" stroke-width="3" '
                      'paint-order="stroke">%s</text>' % ((c % nx + 0.5) * sp * s, (c // nx + 0.5) * sp * s + 5, P.letter(p)))
-        o.append('<text class="when" x="8" y="19" font-size="14" stroke="#fff" stroke-width="3.4" paint-order="stroke">%s</text>'
+        o.append(ring + ' fill="none" stroke="#555"/></svg>' if oval else '<text class="when" x="8" y="19" font-size="14" stroke="#fff" stroke-width="3.4" paint-order="stroke">%s</text>'
                  '<rect width="%.2f" height="%.2f" fill="none" stroke="#555"/></svg>' % (said(f), WIDE, high))
     x, y = gap, H - (38 if more else 18)
     for ink, dashes, text in key:

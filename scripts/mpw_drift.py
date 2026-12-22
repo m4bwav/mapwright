@@ -633,7 +633,7 @@ def from_map(folder, seed=None, back=False):
                 band=(q["lat_top"], q["lat_bottom"]), raster=q["raster_px"], places=q.get("max_places", TOWNS),
                 lakes=[c for c, o in enumerate(near) if m["lake"][o] >= 0], bounds=plates["boundaries"] if plates else [], plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
                 before=old["before"] + old["myr"] if "before" in old else 0.0,
-                sources=given["sources"] if given else [], names=_named(folder, m, near), marks=_marked(given, M), folder=folder)
+                shallow=bool(given and (given.get("layers") or {}).get("heights") == "estimated"), sources=given["sources"] if given else [], names=_named(folder, m, near), marks=_marked(given, M), folder=folder)
 
 
 def _marked(given, M):
