@@ -456,7 +456,8 @@ def invent(seed, M):
             p, q = (x - a) * math.cos(t) + (y - b) * math.sin(t), (y - b) * math.cos(t) - (x - a) * math.sin(t)
             w = 0.72 + 0.28 * u(20, k)
             f = max(f, 1.0 - math.hypot(p * math.sqrt(w), q / math.sqrt(w)) / r + (1.7 if k == 0 else 2.2) * G.fbm(seed + 510, x, y, 0.0042, 5))
-        form.append(f - 14.0 * max(0.0, 0.06 - min(x, y, W - x, W - y) / W))       # the land starts clear of the edge
+        free = max(0.025, 0.08 + 0.3 * G.fbm(seed + 515, x, y, 0.006, 4))           # the land starts clear of the edge, by more or less
+        form.append(f - 9.0 * max(0.0, free - min(x, y, W - x, W - y) / W))
     sea = sorted(form)[int(len(form) * (0.66 - 0.06 * u(21)))]       # 34 to 40 percent of the map is land
     for x, y, f in zip(X, Y, form):
         f -= sea
