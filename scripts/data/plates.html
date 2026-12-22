@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mapwright: draw the plates</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@@CSS@@
+#over text { font: 600 13px system-ui, sans-serif; paint-order: stroke; stroke: #fff; text-anchor: middle; }
+#list { list-style: none; padding: 0; margin: 4px 0; font-size: 13.5px; }
+#list li { padding: 7px 0; border-bottom: 1px solid var(--line); }
+#list div { display: flex; gap: 6px; align-items: center; }
+#list b { min-width: 20px; }
+#list select { flex: 1; min-width: 0; }
+#list button { min-height: 32px; padding: 2px 9px; }
+#list p { font-size: 13px; color: var(--soft); }
+#list p.off { color: #7c1f0e; }
+#command { width: 100%; height: 92px; }
+</style>
+</head>
+<body>
+<main id="view"><div id="sheet"><img id="map" alt="The world"><svg id="over" aria-hidden="true"></svg></div></main>
+<aside id="side">
+  <h1 id="title">Map</h1>
+  <p class="soft">Drag along the edges of the plates. The plates are saved in the folder <b id="folder"></b> after every change. The world itself stays as it is.</p>
+
+  <h2>The next line</h2>
+  <div class="tools" id="tools"></div>
+  <p id="how" class="soft"></p>
+
+  <div id="say" role="status" aria-live="polite" hidden></div>
+
+  <h2>Lines</h2>
+  <p id="none" class="soft">None yet. One line from edge to edge makes two plates, and a loose end is carried on for you.</p>
+  <ul id="list"></ul>
+  <div class="two" style="grid-template-columns:1fr 1fr"><button id="undo">Undo</button><button id="clear">Clear all</button></div>
+  <div class="row"><label for="many">Or start from plates that fit the land. How many</label><input id="many" type="number" min="2" max="14" placeholder="any" style="width:64px"><button id="fit-land">Fit</button></div>
+
+  <div id="after" hidden>
+    <h2><label for="command">The same as a command</label></h2>
+    <textarea id="command" readonly></textarea>
+  </div>
+
+  <h2>View</h2>
+  <div class="row"><label for="style">Map under the lines</label><select id="style"><option value="plates">plates</option></select></div>
+  <div class="row"><span style="flex:1">Zoom</span><button id="out" aria-label="Zoom out">&minus;</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
+</aside>
+<script>
+"use strict";
+const KEY = "@@KEY@@", $ = id => document.getElementById(id);
+const KINDS = {
+  closing: { name: "Closing", ink: "#a8201a", how: "The plates push together: a mountain range, or a trench with volcanoes." },
+  parting: { name: "Parting", ink: "#c65d00", how: "The plates move apart: a ridge in the sea or a rift on land." },
+  sliding: { name: "Sliding", ink: "#26386b", how: "The plates slide past each other." },
+  "": { name: "Let the land say", ink: "#555555", how: "Ranges nearby close, open sea parts." }
+};
+let S = null, kind = "closing", lines = [], line = null, zoom = 1, busy = false, past = [], got = null;
+
+function pick(k) {
+  kind = k;
+  for (const b of $("tools").children) b.setAttribute("aria-pressed", String(b.dataset.kind === k));
+  $("how").textContent = KINDS[k].how;
+}
+function draw() {
+  const o = $("over"), e = S && S.extent;
+  if (!e) return;
+  o.setAttribute("viewBox", e[0] + " " + e[1] + " " + (e[2] - e[0]) + " " + (e[3] - e[1])); o.replaceChildren();
+  const u = (e[2] - e[0]) / Math.max(1, $("sheet").clientWidth), under = $("style").value === "plates" && got;
+  const add = (n, a, t) => { const q = document.createElementNS("http://www.w3.org/2000/svg", n); for (const k in a) q.setAttribute(k, a[k]); if (t) q.textContent = t; o.append(q); };
+  const one = (p, ink) => {
+    const a = { points: p.map(q => q.join(",")).join(" "), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" };
+    add("polyline", { ...a, stroke: "#fff", "stroke-width": 6 * u }); add("polyline", { ...a, stroke: ink, "stroke-width": 3 * u });
+  };
+  if (!under) {
+    lines.forEach(m => one(m.points, KINDS[m.kind || ""].ink));
+    if (got) for (const q of got.ends) add("line", { x1: q.at[0], y1: q.at[1], x2: q.to[0], y2: q.to[1], stroke: "#222", "stroke-width": 2 * u, "stroke-dasharray": 6 * u + " " + 5 * u });
+  }
+  lines.forEach((m, i) => { const q = m.points[Math.floor(m.points.length / 2)], r = m.points.length > 2 ? q : [(m.points[0][0] + q[0]) / 2, (m.points[0][1] + q[1]) / 2];
+    add("circle", { cx: r[0], cy: r[1], r: 10 * u, fill: got && got.lines[i] && got.lines[i].why ? "#a3341f" : "#fff", stroke: "#222", "stroke-width": 1.5 * u });
+    add("text", { x: r[0], y: r[1] + 4.5 * u, fill: got && got.lines[i] && got.lines[i].why ? "#fff" : "#222", style: "font-size:" + 13 * u + "px;stroke-width:0" }, String(i + 1)); });
+  if (line) one(line, KINDS[kind].ink);
+}
+function list() {
+  $("list").replaceChildren(...lines.map((m, i) => {
+    const li = document.createElement("li"), d = document.createElement("div"), b = document.createElement("b"), s = document.createElement("select"), x = document.createElement("button");
+    b.textContent = i + 1;
+    for (const k in KINDS) s.add(new Option(KINDS[k].name, k));
+    s.value = m.kind || ""; s.disabled = busy; s.setAttribute("aria-label", "Kind of line " + (i + 1));
+    s.onchange = () => change(lines.map((q, j) => j === i ? { ...q, kind: s.value } : q));
+    x.textContent = "Remove"; x.disabled = busy; x.onclick = () => change(lines.filter((q, j) => j !== i));
+    d.append(b, s, x); li.append(d);
+    const r = got && got.lines[i];
+    if (r) {
+      const p = document.createElement("p"), n = Object.entries(r.became).filter(t => t[1]).sort((a, c) => c[1] - a[1]);
+      p.textContent = n.length ? "Plates " + r.plates + ": " + n.map(t => t[1] + "% " + t[0]).join(", ") : "Parts no plates yet: it encloses nothing.";
+      li.append(p);
+      if (r.why) { const w = document.createElement("p"); w.className = "off";
+        w.textContent = r.why === "turns" ? "Not " + m.kind + " all along: it turns too much, and a plate moves one way only."
+          : "Not " + m.kind + " all along: no motion was found that suits all the lines of these plates."; li.append(w); }
+    }
+    return li;
+  }));
+  $("none").hidden = lines.length > 0; $("undo").disabled = busy || !past.length; $("clear").disabled = busy || !lines.length; $("fit-land").disabled = busy;
+}
+function say(rows, bad) {
+  const s = $("say"); s.hidden = !rows.length; s.className = bad ? "bad" : "";
+  s.replaceChildren(...rows.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
+}
+function picture() {
+  return new Promise(done => {
+    let v = $("style").value;
+    if (v === "plates" && !got) v = S.style;
+    const m = $("map"); m.onload = m.onerror = () => { draw(); done(); }; m.src = "/map.svg?style=" + encodeURIComponent(v) + "&n=" + Date.now();
+  });
+}
+async function ask(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Mapwright": KEY }, body: JSON.stringify(body) }), s = await r.json();
+  if (!r.ok) throw new Error("said:" + s.error);
+  return s;
+}
+async function work(job, back) {
+  if (busy) return;
+  busy = true; $("sheet").classList.add("busy"); list();
+  try { await job(); } catch (e) {
+    say([e.message.startsWith("said:") ? e.message.slice(5) + "." : "No answer from mapwright. Is the command still running in its window?"], true);
+    if (back) back();
+  } finally { busy = false; $("sheet").classList.remove("busy"); list(); draw(); }
+}
+function change(next, keep) {
+  return work(async () => {
+    if (!keep) past.push(lines);
+    lines = next; got = null; draw();
+    if (!lines.length) { say([]); $("after").hidden = true; await picture(); return; }
+    try { got = await ask("/plates", { lines: lines.map(m => ({ kind: m.kind || null, points: m.points })) }); }
+    catch (e) { await picture(); throw e; }
+    $("command").value = got.command; $("after").hidden = false;
+    const n = got.lines.filter(r => r.why).length;
+    say([got.plates + " plates." + (n ? " " + n + (n === 1 ? " line is" : " lines are") + " not the kind you chose all along; see the list." : "")]);
+    await picture();
+  });
+}
+function thin(p, far) {
+  if (p.length < 3) return p;
+  const a = p[0], b = p[p.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+  let most = 0, at = 0;
+  for (let i = 1; i < p.length - 1; i++) {
+    const d = n < 1e-6 ? Math.hypot(p[i][0] - a[0], p[i][1] - a[1]) : Math.abs(dy * (p[i][0] - a[0]) - dx * (p[i][1] - a[1])) / n;
+    if (d > most) { most = d; at = i; }
+  }
+  return most <= far ? [a, b] : thin(p.slice(0, at + 1), far).slice(0, -1).concat(thin(p.slice(at), far));
+}
+function spot(ev) {
+  const r = $("sheet").getBoundingClientRect(), e = S.extent, f = v => Math.round(v * 10) / 10;
+  const x = e[0] + (ev.clientX - r.left) / r.width * (e[2] - e[0]), y = e[1] + (ev.clientY - r.top) / r.height * (e[3] - e[1]);
+  return [f(Math.min(e[2], Math.max(e[0], x))), f(Math.min(e[3], Math.max(e[1], y)))];
+}
+$("sheet").addEventListener("pointerdown", ev => { if (!S || busy || ev.button) return; ev.preventDefault(); $("sheet").setPointerCapture(ev.pointerId); line = [spot(ev)]; });
+$("sheet").addEventListener("pointermove", ev => {
+  if (!line) return;
+  const p = spot(ev), q = line[line.length - 1];
+  if (Math.hypot(p[0] - q[0], p[1] - q[1]) * zoom > 3) { line.push(p); draw(); }
+});
+$("sheet").addEventListener("pointercancel", () => { line = null; draw(); });
+$("sheet").addEventListener("pointerup", () => {
+  if (!line) return;
+  const all = line; line = null;
+  if (all.some(p => Math.hypot(p[0] - all[0][0], p[1] - all[0][1]) * zoom > 15)) change(lines.concat([{ kind, points: thin(all, 1.5 / zoom) }]));
+  else draw();
+});
+$("undo").onclick = () => { if (past.length && !busy) change(past.pop(), true); };
+$("clear").onclick = () => change([]);
+$("fit-land").onclick = async () => {
+  let s = null;
+  await work(async () => { say(["Looking for plates that fit the land."]); s = await ask("/fit", { plates: $("many").value === "" ? null : Number($("many").value) }); });
+  if (s) change(s.lines);
+};
+$("style").onchange = picture;
+function scale(z) { zoom = Math.min(8, Math.max(1, z)); $("sheet").style.width = 100 * zoom + "%"; draw(); }
+$("in").onclick = () => scale(zoom * 1.5); $("out").onclick = () => scale(zoom / 1.5); $("fit").onclick = () => scale(1);
+addEventListener("resize", draw);
+for (const k in KINDS) { const b = document.createElement("button"); b.textContent = KINDS[k].name; b.dataset.kind = k; b.onclick = () => pick(k); $("tools").append(b); }
+fetch("/state").then(r => r.json()).then(s => {
+  S = s; document.title = s.title + ": draw the plates"; $("title").textContent = s.title; $("folder").textContent = s.folder;
+  for (const n of s.styles) $("style").add(new Option(n, n));
+  pick("closing");
+  if (s.lines.length) change(s.lines, true); else { list(); picture(); }
+});
+</script>
+</body>
+</html>

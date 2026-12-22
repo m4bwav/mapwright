@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.39.0"
+VERSION = "1.40.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1719,6 +1719,11 @@ def _more_parsers(gs):
     x.add_argument("--parent", required=True, help="world recipe folder, generated or imported")
     x.add_argument("--fit", action=argparse.BooleanOptionalAction, default=None, help="fit plates to the land as drawn "
                    "(the default on an imported map); --no-fit draws plates from the world's seed")
+    x.add_argument("--boundary", action="append", default=[], metavar="LINE", help="draw the plates yourself: a boundary as "
+                   "'KIND:X,Y X,Y ...' in map units, repeatable; KIND is closing, parting or sliding (without one the land decides). "
+                   "Loose ends are carried on until they meet a line or the edge")
+    x.add_argument("--lines", metavar="FILE.geojson", help="the same from a GeoJSON of lines or rings, in the metres of "
+                   "features.geojson; the property kind as above")
     x.add_argument("--plates", type=int, help="with --fit: how many plates, 2 to 14 (default: as many as the land gives signs of)")
 
 
@@ -1748,11 +1753,22 @@ def cmd_gen_geo(a):
     kw = dict(w=a.w, h=a.h, cell=a.cell, units=a.units, fold=not a.no_fold, fault=not a.no_fault,
               pluton=not a.no_pluton, vex=a.vex) if a.what == "geology" else dict(parent=a.parent, fit=a.fit, plates=a.plates)
     try:
+        if a.what == "tectonic" and (a.boundary or a.lines):
+            import mpw_bounds
+            kw["lines"] = [mpw_bounds.parse(t) for t in a.boundary]
+            if a.lines:
+                with open(a.lines, encoding="utf-8") as f:
+                    kw["lines"] += mpw_bounds.from_geojson(json.load(f))
         r = mpw_geology.GEN[a.what](a.seed, a.out, version=VERSION, **kw)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:
         print(json.dumps(r, indent=1))
+    elif r.get("lines"):
+        print("wrote %s: %d plates from %d line%s, %d closing, %d parting and %d sliding boundaries, %d volcanoes in %.2f s" % (
+            r["out"], r["plates"], len(r["lines"]), "" if len(r["lines"]) == 1 else "s", r["closing"], r["parting"], r["sliding"],
+            r["volcanoes"], r["times"]["total"]))
+        print("\n".join(mpw_bounds.said(r)))
     elif r.get("fitted"):
         why = r["explained"]
         print("wrote %s: %d plates fitted to the land, %d closing, %d parting and %d sliding boundaries, %d volcanoes in %.2f s" % (
@@ -2805,18 +2821,20 @@ def cmd_serve(a):
         _need_recipe(a.dir)
     if a.edit and bool(a.out) == a.in_place:
         die("say where the edited world goes: --out FOLDER, or --in-place")
-    if not a.edit and not flat and (a.out or a.in_place):
-        die("--out and --in-place go with --edit")
+    if a.plates and (flat or a.edit or a.in_place or not a.out):
+        die("plates are drawn on a world: serve WORLD --plates --out FOLDER, without --edit or --in-place")
+    if not a.edit and not flat and not a.plates and (a.out or a.in_place):
+        die("--out and --in-place go with --edit or --plates")
     try:
-        if a.edit or flat:
+        if a.edit or flat or a.plates:
             import mpw_draw
-            srv = mpw_draw.make_server(a.dir, a.out or a.dir, a.style, a.port)
+            srv = mpw_draw.make_server(a.dir, a.out or a.dir, a.style, a.port, VERSION if a.plates else None)
         else:
             srv = r.make_server(r.render_svg(a.dir, a.style)[0], os.path.basename(os.path.abspath(a.dir)), a.port)
     except (ValueError, OSError) as e:
         die(str(e))
     url = "http://%s:%d/" % srv.server_address[:2]
-    print("%s %s (127.0.0.1 only; Ctrl+C stops)" % ("draw on the map at" if a.edit or flat else "serving", url), flush=True)
+    print("%s %s (127.0.0.1 only; Ctrl+C stops)" % ("draw on the map at" if a.edit or flat or a.plates else "serving", url), flush=True)
     if a.open:
         import webbrowser
         webbrowser.open(url)
@@ -3495,10 +3513,12 @@ def build_parser():
     s.set_defaults(fn=cmd_style)
 
     s = sub.add_parser("serve", help="pan/zoom page of the rendered map on 127.0.0.1 only, or a page to draw on: changes to a "
-                                     "world with --edit, or marks on a picture before its import")
+                                     "world with --edit, plate boundaries with --plates, or marks on a picture before its import")
     s.add_argument("dir", help="recipe folder, or a picture to mark and import into --out")
     s.add_argument("--edit", action="store_true", help="world: draw ranges, coasts and rivers on the map; each runs as an `edit`")
     s.add_argument("--out", help="folder for the edited or the imported world; the first one stays as it is")
+    s.add_argument("--plates", action="store_true", help="world: draw plate boundaries on the map; each change runs `gen tectonic` "
+                   "into --out")
     s.add_argument("--in-place", action="store_true", help="--edit: change the folder itself (undo still works)")
     s.add_argument("--open", action="store_true", help="open the page in your browser")
     s.add_argument("--style", default="topographic")

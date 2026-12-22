@@ -592,13 +592,18 @@ def _coast(parent):
             for f in _load(parent, "features.geojson")["features"] if f["properties"].get("kind") == "coast"]
 
 
-def _fitted(seed, out, parent, prc, plates, version, t0):
-    """Plates fitted to the land as drawn (mpw_plates), instead of drawn from the world's seed."""
+def _fitted(seed, out, parent, prc, plates, version, t0, lines=None):
+    """Plates fitted to the land as drawn (mpw_plates) or enclosed by drawn lines (mpw_bounds), not drawn from the seed."""
     import mpw_plates
     if plates is not None and not 2 <= plates <= mpw_plates.MOST:
         raise ValueError("--plates wants 2 to %d" % mpw_plates.MOST)
     m = _load(parent, "mesh.json")
-    f = mpw_plates.fit(m, seed, plates)
+    if lines:
+        import mpw_bounds
+        lines = [[k, [[round(x, 1), round(y, 1)] for x, y in line]] for k, line in lines]
+        f = mpw_bounds.plates(m, seed, lines)
+    else:
+        f = mpw_plates.fit(m, seed, plates)
     why = mpw_plates.explained(m, f)
     imp = prc.get("import") or {}
     layers = imp.get("layers") or {}
@@ -609,26 +614,34 @@ def _fitted(seed, out, parent, prc, plates, version, t0):
                         for k in range(len(f["continental"]))],
                 boundaries=[dict(b, edges=len(b["edges"])) for b in f["bounds"]], volcanoes=f["volcanoes"],
                 fit=dict(version=mpw_plates.VERSION, explained=why, heights=heights))
-    params = dict(parent=data["parent"], fit=True)
+    params, words = dict(parent=data["parent"], fit=True), ()
+    if lines:
+        data["fit"].update(version=mpw_bounds.VERSION, lines=f["lines"], ends=f["ends"], scraps=f["scraps"])
+        params = dict(parent=data["parent"], lines=lines)
+        words = ("Plates drawn on %s", "boundaries drawn by hand; the motions that suit them, one answer of several")
     if plates is not None:
         params["plates"] = plates
     rc = dict(kind="tectonic", seed=seed, params=params, tool="mapwright", tool_version=version,
-              generator="mpw_plates." + mpw_plates.VERSION)
-    w, h, body = mpw_plates.draw(m, f, _coast(parent), prc.get("title") or "this map")
+              generator="mpw_bounds." + mpw_bounds.VERSION if lines else "mpw_plates." + mpw_plates.VERSION)
+    w, h, body = mpw_plates.draw(m, f, _coast(parent), prc.get("title") or "this map", *words)
     _write(out, {"recipe.json": _js(rc), "tectonic.json": _js(data), "map.svg": _svg(w, h, body, "plate tectonic map")})
     count = lambda t: sum(b["type"] == t for b in f["bounds"])      # noqa: E731
     return _done(dict(out=out, plates=len(data["plates"]), boundaries=len(f["bounds"]), volcanoes=len(f["volcanoes"]), fitted=True,
                       closing=count("convergent"), parting=count("divergent"), sliding=count("transform"), explained=why,
-                      heights=heights), t0)
+                      heights=heights, **(dict(lines=f["lines"], ends=f["ends"], scraps=f["scraps"]) if lines else {})), t0)
 
 
-def gen_tectonic(seed, out, parent, version="0", fit=None, plates=None):
-    """fit: True fits plates to the land, False draws the plates the world grew from, None fits only on an imported map."""
+def gen_tectonic(seed, out, parent, version="0", fit=None, plates=None, lines=None):
+    """lines: boundaries drawn by hand, [(kind or None, points)]. fit: True fits plates to the land, False draws the plates the world grew from, None fits only on an imported map."""
     t0 = time.time()
     import mpw_gen
     prc = _load(parent, "recipe.json")
     if prc.get("kind") != "world":
         raise ValueError("tectonic needs a world folder (gen world), not a %s" % prc.get("kind"))
+    if lines:
+        if fit is not None or plates is not None:
+            raise ValueError("drawn boundaries go without --fit and --plates: the lines say which plates there are")
+        return _fitted(seed, out, parent, prc, None, version, t0, lines)
     if fit or fit is None and prc.get("import"):
         return _fitted(seed, out, parent, prc, plates, version, t0)
     if plates is not None:
@@ -767,6 +780,18 @@ def _tectonic_bars(d, folder):
         sub_ok = all(b["subducting"] is None or b["type"] == "convergent" and b["subducting"] in b["plates"]
                      and b["setting"].split("-")[b["plates"].index(b["subducting"])] == "ocean" for b in d["boundaries"])
         why = d["fit"]["explained"]
+    if "lines" in d.get("fit", {}):
+        import mpw_bounds
+        wall = mpw_bounds.walls([row["points"] for row in d["fit"]["lines"]], m)
+        nx, lab = m["nx"], d["plate"]
+        meet = [(c, o) for c in range(len(lab)) for o in ((c + 1) if c % nx < nx - 1 else None, c + nx if c + nx < len(lab) else None)
+                if o is not None and lab[o] != lab[c]]
+        rows.append(("every boundary lies on a drawn line", all(e in wall for e in meet), "%d places" % len(meet)))
+        odd = [str(k + 1) for k, row in enumerate(d["fit"]["lines"]) if "why" in row]
+        rows.append(("lines that are not the kind asked for are reported", all(
+            row["asked"] is None or not row["became"] or row["became"][row["asked"]] >= 100 * mpw_bounds.AGREE or "why" in row
+            for row in d["fit"]["lines"]), "line " + ", ".join(odd) if odd else "all as asked"))
+    elif "fit" in d:
         rows.append(("fit: ranges lie nearer to closing boundaries than land in general", why["mountains"] is None or
                      why["mountains"] >= why["land"], "no high ground on this map" if why["mountains"] is None else
                      "%.0f percent of the high ground within 100 units, %.0f percent of all land" % (
@@ -795,7 +820,8 @@ def regenerate(d, out):
     p = dict(rc["params"])
     if rc["kind"] == "tectonic":
         p["parent"] = os.path.normpath(os.path.join(d, p["parent"]))
-        p.setdefault("fit", False)              # folders from before the fit keep the plates of the seed
+        if "lines" not in p:
+            p.setdefault("fit", False)          # folders from before the fit keep the plates of the seed
     return GEN[rc["kind"]](rc["seed"], out, version=rc["tool_version"], **p)
 
 

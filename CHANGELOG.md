@@ -6,6 +6,14 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-28 · 2026-12-22 · 1.40.0: draw the plate boundaries yourself
+- because: `gen tectonic` could draw a world's own plates or fit some to the land, but nobody could say where a boundary runs, so a mapmaker with plates in mind had no way to put them on the map (wishlist W12).
+- files: scripts/mpw_bounds.py, scripts/mpw_sketch.py, scripts/data/plates.html, scripts/mpw_plates.py, scripts/mpw_geology.py, scripts/mpw_draw.py, scripts/mpw.py, tests/test_bounds.py, references/geologic-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `gen tectonic --boundary "closing:X,Y X,Y"` (repeatable) or `--lines FILE.geojson` draws plates from lines. Loose ends are joined or carried on until they meet something, and each one is reported.
+- `serve WORLD --plates --out NEW` is a page to draw them on. The plates change with every line. It can start from the plates that fit the land.
+- One motion is searched for each plate, and the kind of every boundary follows from it. A line that is not the kind asked for along 70 percent of its length is reported with the reason.
+- The fit is unchanged: folders of 1.39.0 have the same bytes.
+
 ### C-20261222-27 · 2026-12-22 · 1.39.0: finds the towns on a picture
 - because: a picture's towns came in only when somebody measured the pixel of each dot by hand, so on a map with dozens of towns most imports got made-up ones instead (a gap in wishlist W1).
 - files: scripts/mpw_towns.py, scripts/mpw.py, scripts/mpw_import.py, scripts/mpw_marks.py, scripts/data/marks.html, tests/test_towns.py, tests/test_marks.py, tests/test_realms.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
