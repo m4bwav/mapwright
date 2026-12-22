@@ -249,6 +249,31 @@ class FetchTests(unittest.TestCase):
             self.assertIn("Open Database License 1.0", cr)
             self.assertNotIn("CC BY 4.0", cr)
 
+    def test_on_a_shared_host_the_address_tells_the_source(self):
+        raw = "https://raw.githubusercontent.com/"
+        for url, want in ((raw + "nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson", "natural-earth"),
+                          (raw + "aourednik/historical-basemaps/master/geojson/world_1000.geojson", "historical-basemaps"),
+                          (raw + "astronexus/HYG-Database/main/hyg/v3/hyg_v38.csv.gz", "hyg"), (raw + "somebody/maps/main/a.geojson", None),
+                          ("https://github.com/wmgeolab/geoBoundaries/raw/main/a.geojson", "geoboundaries"),
+                          ("https://github.com/wmgeolab-copy/geoBoundaries/raw/main/a.geojson", None),
+                          ("https://pds-geosciences.wustl.edu/missions/mgs/mola.html", "mola"),
+                          ("https://pds-geosciences.wustl.edu/missions/lro/lola.htm", "lola")):
+            src = F.source_for(url)
+            self.assertEqual(src and src["id"], want, url)
+        seen = {}
+        for s in F.CATALOGUE:
+            for h in s["hosts"]:
+                seen.setdefault(h.partition("/")[0], {}).setdefault(s["id"], []).append(h)
+        for host, by in seen.items():                               # a host that several sources share says nothing by itself
+            if len(by) > 1:
+                self.assertTrue(all("/" in h for v in by.values() for h in v), host)
+        with tempfile.TemporaryDirectory() as tmp:
+            http, _ = make_http(tmp, FakeNet({raw: b"{}"}))
+            with self.assertRaisesRegex(F.Refused, "not in the catalogue"):
+                F.fetch(raw + "somebody/maps/main/a.geojson", tmp, http)
+            e = F.fetch(raw + "nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson", tmp, http)
+            self.assertEqual((e["licence"], e["credit"]), ("public domain", "Made with Natural Earth"))
+
     def test_unknown_host_needs_licence_and_credit(self):
         with tempfile.TemporaryDirectory() as tmp:
             http, _ = make_http(tmp, FakeNet())

@@ -6,6 +6,16 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-30 · 2026-12-22 · 1.42.0: the old continent a map came from
+- because: a finished map does not say where its continents came from, and a mapmaker who wants to know has to cut the lands out and push them together by hand (wishlist W14).
+- files: scripts/mpw_back.py, scripts/mpw_drift.py, scripts/mpw_strip.py, scripts/mpw_human.py, scripts/mpw_gen.py, scripts/mpw_geology.py, scripts/mpw_find.py, scripts/mpw.py, tests/test_back.py, tests/test_find.py, references/geologic-maps.md, references/cli-generate.md, references/cli-find.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json
+- `gen drift --back --parent MAP --out OLD` lays the lands of a map together by the coasts that face each other. OLD is a world folder with the old continent on it, a strip of six stages up to the map, a picture with the lands of today laid side by side, and the story in words. Nobody lives there, so it has no towns or roads.
+- The land breaks up again in order, the widest sea first. The time follows from the width of the seas at 4 cm a year (`--speed`), or `--myr` sets it. `--guess 2` to `--guess 5` give other arrangements.
+- It runs on generated, imported and drifted worlds. On a plate map the plates say what the pieces are, so a land can come apart along a line drawn by hand.
+- Four new bars check that every land keeps its shape and size, that hardly any land goes over other land on the way, that the lands form one piece, and that the run ends with the map of today.
+- It is a guess and says so. On open data of the real coasts South America comes to lie 236 km from its published place beside Africa, turned as published.
+- Fixed: `fetch` took the first source on a host for the owner of every file there. A file from GitHub could get the credit and the licence of another project, and heights of Mars those of the Moon. The address now decides, and an unknown repository needs `--licence` and `--credit`.
+
 ### C-20261222-29 · 2026-12-22 · 1.41.0: worlds with a past, and maps some million years on
 - because: the plates of a world were a still picture, so its ranges and seas had no past, and nobody could see what the plates of a map would do next (wishlist W13).
 - files: scripts/mpw_drift.py, scripts/mpw_strip.py, scripts/mpw_plates.py, scripts/mpw_geology.py, scripts/mpw_import.py, scripts/mpw_edit.py, scripts/mpw_gen.py, scripts/mpw.py, tests/test_drift.py, references/geologic-maps.md, references/realistic-land.md, references/cli-generate.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json

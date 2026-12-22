@@ -288,8 +288,8 @@ def rank_of(i, count):
 def human_world(m, thr, places=None, given=None, most=None, near=()):
     """places: imported settlements in order of size, dicts with cell and name; none picks sites by score.
     given: imported names of other features, dicts with kind, cell and name. most: the largest number of picked
-    sites, for a map whose real size would hold thousands. near: cells of new land; when the land has room for more
-    towns than there are places, new ones go there."""
+    sites, for a map whose real size would hold thousands; below 0 nobody lives there yet. near: cells of new land;
+    when the land has room for more towns than there are places, new ones go there."""
     n = len(m["x"])
     nb = neighbours(m)
     ok = passable(m)
@@ -301,7 +301,9 @@ def human_world(m, thr, places=None, given=None, most=None, near=()):
     land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp * kmu * kmu
     count = max(1, int(round(land_km2 / AREA_WORLD)))
     spacing = max(SPACING_WORLD / kmu, 3.0 * sp)
-    if most and count > most:       # spread the ones there is room for over the whole land
+    if most and most < 0:
+        count = 0
+    elif most and count > most:     # spread the ones there is room for over the whole land
         spacing = max(spacing, 0.7 * math.sqrt(land_km2 / most) / kmu)
         count = most
     cells = [p["cell"] for p in places] if places else pick_sites(m, sc, spacing, count)
@@ -351,8 +353,9 @@ def _snap(m, ok, grid, x, y, reach, taken=()):
         k *= 4
 
 
-def human_child(m, thr, parent, window):
-    """parent: dict(mesh, features, sp). Keeps parent settlements and roads, adds villages and tracks."""
+def human_child(m, thr, parent, window, most=None):
+    """parent: dict(mesh, features, sp). Keeps parent settlements and roads, adds villages and tracks. most: below 0 nobody lives
+    there yet."""
     import mpw_gen
     n = len(m["x"])
     X, Y = m["x"], m["y"]
@@ -433,7 +436,7 @@ def human_child(m, thr, parent, window):
     sc = site_scores(m, nb, thr, big)
     kmu = m.get("kmu") or 1.0
     land_km2 = sum(1 for c in range(n) if ok[c]) * sp * sp * kmu * kmu
-    count = max(0, int(round(land_km2 / (AREA_WORLD * sp / psp))))
+    count = 0 if most and most < 0 else max(0, int(round(land_km2 / (AREA_WORLD * sp / psp))))
     spacing = max(3.0 * sp, SPACING_WORLD / kmu * sp / psp)
     taken = [(X[s["cell"]], Y[s["cell"]]) for s in sets]
     for c in pick_sites(m, sc, spacing, count, taken):

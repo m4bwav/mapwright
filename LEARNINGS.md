@@ -6,6 +6,33 @@ Procedural lessons for [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md). C
 
 ## Active
 
+### L-084 · 2026-12-22 · `address-not-host`: on a shared host the address says whose file it is
+- Trigger: `fetch` credited coast data of Natural Earth to another project with another licence, because both keep files on the same host and the catalogue took the first match.
+- Hypothesis: a host was unique to a source when the catalogue was small; three sources later it was not, and nothing said so.
+- Rule: when a catalogue entry adds a host that another entry has, both name their part of the path. A test goes through the catalogue and fails otherwise.
+- Evidence: tests/test_find.py `test_on_a_shared_host_the_address_tells_the_source`. T-20261222-30
+- Scope: skill
+
+### L-083 · 2026-12-22 · `free-a-forbidden-answer`: another answer is only one when it holds with the ban lifted
+- Trigger: `--guess 2` first gave near copies of the best arrangement. With the best pair forbidden it gave arrangements pressed against the edge of the ban.
+- Hypothesis: a search under a ban finds the nearest place outside it, not another good one.
+- Rule: forbid, search, then lift the ban and let the answer settle. Keep it only if it stays clearly elsewhere, and say so when no more are left.
+- Evidence: `assemble` in scripts/mpw_back.py; tests/test_back.py `test_other_guesses_are_other_places`. T-20261222-30
+- Scope: skill
+
+### L-082 · 2026-12-22 · `averages-part-better`: for a shape, limit the average and not the worst cell
+- Trigger: a bar on the worst cell, set on maps of 16,000 cells, failed 5 right worlds of 24 at 2,500 cells and stood at 1.76 against a limit of 1.8 on a right one.
+- Hypothesis: the worst of thousands of cells grows with their number and with rounding at the coast; a bend moves all of them.
+- Rule: measure right and wrong maps at three sizes or more before a limit ships, and prefer the average when a fault touches the whole.
+- Evidence: right maps 0.387 to 0.468 cells, the mildest wrong one 0.492. T-20261222-30
+- Scope: skill
+
+### L-081 · 2026-12-22 · `try-the-real-world`: run a new method once on the Earth with the commands alone
+- Trigger: the fit had been measured on masks cut to South America and Africa. The first run on raw coast data, all lands in, closed the whole Atlantic, and showed a hidden letter, lands without their own names and a wrong credit within a minute.
+- Rule: before the pictures are made, take open data of a real place through the published commands from the first to the last. Everyone knows the answer, and each command on the way is tested too.
+- Evidence: T-20261222-30, the first picture of the wiki page.
+- Scope: skill
+
 ### L-080 · 2026-12-22 · `rounding-keeps-its-side`: round a value that has a side so that it stays on it
 - Trigger: a run of 0 years gave two sea cells back as land. They were 3 cm deep, and the file keeps heights to a decimal.
 - Hypothesis: `round` moves -0.03 to -0.0, and `h < 0` is the test for sea everywhere.

@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.41.0"
+VERSION = "1.42.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1728,13 +1728,16 @@ def _more_parsers(gs):
 
 
 def _drift_parser(gs):
-    x = gs.add_parser("drift", help="plates run forward in time: a new world made by its plates, or the map you have some million years "
-                      "on. Continents tear apart and collide, sea floor opens and goes under")
+    x = gs.add_parser("drift", help="plates run in time: a new world made by its plates, the map you have some million years on, or with --back "
+                      "its lands put together again as the one continent they may have come from")
     x.add_argument("--parent", help="a world, or a plate map of one from `gen tectonic`; without it a new world")
     x.add_argument("--out", required=True)
     x.add_argument("--seed", type=int, help="new world: its seed (default 1); a map: for the plates fitted to it and the finish (default: the map's)")
-    x.add_argument("--myr", type=float, default=50.0, help="million years to run (default 50)")
-    x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5)")
+    x.add_argument("--back", action="store_true", help="work back from --parent: close its seas so that coasts which face each other lie side by "
+                   "side. A guess, and only one of many")
+    x.add_argument("--guess", type=int, default=1, help="with --back: 2 for the next best way to put the lands together, with some land clearly elsewhere, and so on up to 5")
+    x.add_argument("--myr", type=float, help="million years to run (default 50); with --back how long ago the lands parted (default: as --speed says)")
+    x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5); with --back of two lands that part (default 4)")
     x.add_argument("--cells", type=int, help="new world: cells (default 16000)")
     x.add_argument("--lat-top", type=float, help="new world: latitude at the north edge (default 60)")
     x.add_argument("--lat-bottom", type=float, help="new world: latitude at the south edge (default 0); the two set how many km the map is across")
@@ -1749,8 +1752,12 @@ def cmd_gen_drift(a):
     kw = {k: getattr(a, k) for k in ("cells", "lat_top", "lat_bottom", "raster", "style", "pattern") if getattr(a, k) is not None}
     if a.parent and kw:
         die("--%s is for a new world; a run from a map keeps what the map has" % sorted(kw)[0].replace("_", "-"))
+    if a.back:
+        return cmd_gen_back(a)
+    if a.guess != 1:
+        die("--guess goes with --back")
     try:
-        r = mpw_drift.gen_drift(a.seed, a.out, a.parent, a.myr, a.speed, version=VERSION, **kw)
+        r = mpw_drift.gen_drift(a.seed, a.out, a.parent, 50.0 if a.myr is None else a.myr, a.speed, version=VERSION, **kw)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:
@@ -1767,6 +1774,32 @@ def cmd_gen_drift(a):
         print("note: the fastest plate crossed %.0f percent of the map, so much of what was there has left it; a smaller --myr keeps more" % (100 * r["far"]))
     if a.parent:
         print("note: this is another map than the one it came from, and one plausible future among many. A rule of thumb, not a simulation of the Earth")
+
+
+def cmd_gen_back(a):
+    import mpw_back
+    if not a.parent:
+        die("--back starts from a map: give it with --parent")
+    try:
+        r = mpw_back.gen_back(a.out, a.parent, a.seed, a.myr, a.speed, a.guess, version=VERSION)
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(r, indent=1))
+        return
+    print("wrote %s: %d lands put together as they may have lain %s, at %.1f cm a year; at most %.1f percent of the land over other "
+          "land on the way, in %.1f s" % (r["out"], r["pieces"], r["when"], r["speed"], 100 * r["double"], r["times"]["total"]))
+    print("\n".join(r["story"]))
+    print("pictures: plates.svg shows the lands of today laid together, history.svg how they came apart; the lines above are in history.txt")
+    if not r["scale_given"]:
+        print("note: the map counts as %s km across, from its latitudes" % format(r["km_across"], ","))
+    if r["beyond"] >= 1:
+        print("note: %.0f percent of the land lay beyond the edge of this map" % r["beyond"])
+    if r["drifted"]:
+        print("note: this world was made by a run of `gen drift`, so its real past is in its own history.svg; the guess here looks at its coasts only")
+    if r["guessed"]:
+        print("note: the map it starts from is itself such a guess, so this is a guess about a guess")
+    print("note: a guess, and one of many (--guess %d gives another). A made-up map has no past, and its coasts fit by chance" % (a.guess % mpw_back.GUESSES + 1))
 
 
 def cmd_gen_more(a):

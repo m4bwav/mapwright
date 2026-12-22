@@ -641,9 +641,9 @@ def _drifted(seed, out, parent, prc, version, t0):
                 plates=[dict(id=k, name=f["letters"][k], continental=f["continental"][k], velocity=[round(v, 6) for v in f["velocity"][k]],
                              cells=f["plate"].count(k)) for k in range(len(f["letters"]))],
                 boundaries=[dict(b, edges=len(b["edges"])) for b in f["bounds"]], volcanoes=f["volcanoes"],
-                run=dict(version=dj["version"], myr=dj["start"]["myr"]))
+                run=dict(version=dj["version"], myr=dj.get("myr", dj["start"]["myr"])))
     rc = dict(kind="tectonic", seed=seed, params=dict(parent=data["parent"]), tool="mapwright", tool_version=version,
-              generator="mpw_drift." + mpw_drift.VERSION)
+              generator="mpw_%s.%s" % ("back" if mpw_drift.backward(parent) else "drift", dj["version"]))
     w, h, body = mpw_strip.plate_map(dj, m, _coast(parent), prc.get("title") or "World seed %d" % prc["seed"], f)
     _write(out, {"recipe.json": _js(rc), "tectonic.json": _js(data), "map.svg": _svg(w, h, body, "plate tectonic map")})
     count = lambda t: sum(b["type"] == t for b in f["bounds"])      # noqa: E731
@@ -851,6 +851,11 @@ FILES = dict(geology=("recipe.json", "geology.json", "map.svg", "section.svg", "
              tectonic=("recipe.json", "tectonic.json", "map.svg"))
 
 
+def _same(a, b):
+    with open(a, "rb") as f, open(b, "rb") as g:
+        return f.read() == g.read()
+
+
 def check(d, determinism=True):
     rc = _load(d, "recipe.json")
     kind = rc["kind"]
@@ -863,8 +868,7 @@ def check(d, determinism=True):
             out = os.path.join(os.path.dirname(os.path.abspath(d)), ".regen-" + os.path.basename(os.path.normpath(d)))
         try:
             regenerate(d, out)
-            same = all(open(os.path.join(d, f), "rb").read() == open(os.path.join(out, f), "rb").read()
-                       for f in FILES[kind])
+            same = all(_same(os.path.join(d, f), os.path.join(out, f)) for f in FILES[kind])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
             if kind == "tectonic":

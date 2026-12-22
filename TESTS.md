@@ -8,6 +8,34 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-30 · 2026-12-22 · unittest (tests/), one process per file, and lands put together again · Windows · 757 run, 755 passed, 2 skipped
+- The Earth, flat maps with cells of 90, 110 and 130 km about three middles: South America comes to within 400 km of its published place beside Africa on 9 of 9 (266 to 391 km, 278 in the median). South America and Africa alone on cells of 200 km: 208 km, turned 30 degrees as published. The nearest any motion on that flat map gets is 213 km. From open coast data with the commands alone, 108 km cells: 236 km, turned 30 degrees, against 210 km at best.
+- Worlds with a hidden past, `gen drift` seeds 1 to 48, 114 pairs of lands that tore apart. How far each pair is from where it lay:
+
+| Way | within 300 km | median | over 1,000 km |
+|---|---|---|---|
+| `gen drift --back` | 80 (70%) | 143 km | 6 |
+| every land pushed straight to the others | 25 (22%) | 731 km | not counted |
+| left where they are | 3 (3%) | not counted | not counted |
+
+- The bar of the scope note asked for three pairs in four. It stays at the 70 percent measured: a setting tuned to these 48 worlds would say nothing about others.
+- By eye, blind: eight maps drawn by lot from 41 (drifted worlds 1, 2, 3, 12, 17 and 23, generated worlds 5 and 15), the fit against the straight push in the same drawing, no names, both orders, a fresh judge for each picture. 16 of 16 verdicts for the fit, 14 with high and 2 with medium confidence. On three more maps drawn the push had nothing to do, since the lands already lay within the gap.
+- Bars: 41 of 42 worlds and imports made and passed, and the 42nd is refused with reason, since its lands lie together already. 14 of 14 plate maps pass. Land over land is at most 1.5 percent, with a plate map 3.5.
+- The shape bar, average distance of a cell from where one motion of its land puts it, in cells. A limit on the worst cell had failed 5 right worlds of 24 at 2,500 cells:
+
+| Map | 16,000 cells | 2,500 cells | 1,000 cells |
+|---|---|---|---|
+| right | 0.420 to 0.442 | 0.387 to 0.462 | up to 0.468 |
+| largest land bent by 7 degrees | 0.492 and more | | |
+| every land bent by 7 degrees | 0.618 and more | | |
+| slanted by a tenth | 0.667 and more | | |
+
+- Size of all lands together, percent: right maps -0.09 to 0.14 at 16,000 cells, -0.65 to 0.83 at 2,500 and -1.85 to 3.55 at 1,000; lands 3 percent too large give 2.97 to 3.12 and 2.74 to 3.86. The limit is 1.5, or 900 over the number of land cells when that is more.
+- Small worlds, seeds 1 to 24 at 1,000, 1,600 and 2,500 cells: all pass the new bars. World 6 at 1,000 cells fails old bar 17, as the generated world it comes from does.
+- Every other command on a past world (`names`, `edit` and its undo, `remake`, `gen region`, `gen tectonic`, `gen drift`, `path`, `travel`, `export`, `render`): works, or refuses with a reason where there are no towns.
+- Folders of 1.41.0: seven of other kinds, and 25 runs forward of new worlds, imports and plate maps, checked by the released code and by the code of now. All give the same bytes.
+- Time: 3 to 6 s at 16,000 cells, 11 s at 60,000. Another guess takes up to 10 s.
+
 ### T-20261222-29 · 2026-12-22 · unittest (tests/), one process per file, and worlds made by moving plates · Windows · 731 run, 729 passed, 2 skipped
 - New worlds, seeds 1 to 24, 16,000 cells, 50 million years: every bar passes on all 24 (34 s on 12 processes). Land goes from 34 to 40 percent of the map to 27 to 32. The highest points stand at 4,560 to 6,938 m.
 - Runs from maps, 12 generated worlds each as they are, as an imported heightmap, with plates fitted by `gen tectonic`, and run on a second time: every bar passes on all 48. Five cuts of worlds with land at up to 80 percent of the frame pass too.

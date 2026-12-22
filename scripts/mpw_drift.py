@@ -587,8 +587,9 @@ def crust(M, z, plate, vel, km, speed, age=None):
     return thick, age, vel
 
 
-def from_map(folder, seed=None):
-    """The start of a run from a world, or from a plate map of one: what the map says about heights, plates and motions."""
+def from_map(folder, seed=None, back=False):
+    """The start of a run from a world, or from a plate map of one: what the map says about heights, plates and motions. back: for a
+    run back in time, which asks for no plates but those of a plate map."""
     import mpw_import
     rc, plates, how = G.load(folder, "recipe.json"), None, ""
     if rc.get("kind") == "tectonic":
@@ -601,11 +602,14 @@ def from_map(folder, seed=None):
     given = G.load(folder, "import.json") if rc.get("import") else None
     seed = rc["seed"] if seed is None else seed
     age = speed = None
-    end = G.load(folder, "drift.json")["end"] if rc.get("drift") else None
+    old = rc.get("drift") or {}
+    end = G.load(folder, "drift.json")["end"] if old else None
     if end:
         age = end["age"]
     if plates:
         plate, vel = plates["plate"], [q["velocity"] for q in plates["plates"]]
+    elif back:
+        plate, vel, how = None, None, "the lands of the map"
     elif end:
         plate, vel, how, speed = end["plate"], end["velocity"], "as the last run left them", 0.0
     elif given:
@@ -622,15 +626,23 @@ def from_map(folder, seed=None):
     else:                                           # a generated world has its points a little closer together
         grid = G.Grid(m["x"], m["y"], m["sp"])
         near = [grid.near(x, y, 1)[0][1] for x, y in zip(M["X"], M["Y"])]
-    pick = lambda v: [v[c] for c in near]           # noqa: E731
-    old = rc.get("drift") or {}
+    pick = lambda v: v and [v[c] for c in near]     # noqa: E731
     return dict(M=M, seed=seed, mesh=dict(seed=rc["seed"], frame=[w, h], cells=q["cells"]), plate=pick(plate), vel=vel,
-                z=[metres(v) for v in pick(m["h"])], age=age and pick(age), speed=speed, how=how,
+                z=[metres(v) for v in pick(m["h"])], age=pick(age), speed=speed, how=how, drifted=bool(end) and "back" not in old, guessed="back" in old,
                 km=G.climate_km_per_unit(p["lat_top"], p["lat_bottom"], m), scale=bool(m.get("kmu")) and not old.get("from_latitudes"),
                 band=(q["lat_top"], q["lat_bottom"]), raster=q["raster_px"], places=q.get("max_places", TOWNS),
-                plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
+                lakes=[c for c, o in enumerate(near) if m["lake"][o] >= 0], bounds=plates["boundaries"] if plates else [], plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
                 before=old["before"] + old["myr"] if "before" in old else 0.0,
-                sources=given["sources"] if given else [], names=_named(folder, m, near), folder=folder)
+                sources=given["sources"] if given else [], names=_named(folder, m, near), marks=_marked(given, M), folder=folder)
+
+
+def _marked(given, M):
+    """Where the source of an imported map wrote the names of lands: [(cell, name)]. Two of them may stand on one land."""
+    if not given:
+        return []
+    nx, ny, sp = M["nx"], M["ny"], M["sp"]
+    spot = lambda p: min(ny - 1, int(p["y"] / sp)) * nx + min(nx - 1, int(p["x"] / sp))        # noqa: E731
+    return [(c, v) for k, c, v in given["names"] if k == "land"] + [(spot(p), p["name"]) for p in given.get("pointed", []) if p["kind"] == "land"]
 
 
 def _named(folder, m, near):
@@ -772,7 +784,7 @@ def gen_drift(seed, out, parent=None, myr=50.0, speed=None, cells=16000, lat_top
         keep.update(title=w["title"], before=w["before"])
     lang = w["language"] or mpw_names.make_language(w["mesh"]["seed"], style, pattern)
     names = _carried(w["names"], dj["end"]["home"], z, s["nx"], s["ny"])
-    data = dict(version=VERSION, seed=w["mesh"]["seed"], title="%s in %g million years" % (w["title"], since) if parent else "",
+    data = dict(version=VERSION, seed=w["mesh"]["seed"], title=mpw_strip.dated(w["title"], since) if parent else "",
                 frame=w["mesh"]["frame"], params=dict(cells=w["mesh"]["cells"], plates=len(s["velocity"]), lat_top=w["band"][0],
                                                       lat_bottom=w["band"][1], raster_px=w["raster"], max_places=w["places"]),
                 sources=w["sources"], layers=dict(coast="made by the plates", heights="made by the plates", lakes="computed",
@@ -860,11 +872,20 @@ def facts(d):
                 lands=sorted(lands, key=lambda e: -e["cells"]), ranges=sorted(ranges, key=lambda e: -e["m"]))
 
 
+def backward(d):
+    """The module of a run back in time, if the folder comes from one."""
+    if G.load(d, "recipe.json")["drift"]["version"].startswith("back"):
+        import mpw_back
+        return mpw_back
+
+
 def tell(d):
     """The facts as lines of text. Kept in history.txt, which `names` and `edit` write again."""
+    if backward(d):
+        return backward(d).tell(d)
     dj, title, f = G.load(d, "drift.json"), G.load(d, "import.json")["title"], facts(d)
     myr, past = dj["start"]["myr"], not dj["from"]
-    before = 0.0 if past else dj["from"]["before"]
+    before = 0.0 if past else max(0.0, dj["from"]["before"])
     first = "the start" if not before else "the start of this run"
     early = lambda t: t <= max(1.5, 0.04 * myr)     # noqa: E731
     year = lambda t: "%d" % round(myr - t if past else before + t)          # noqa: E731
@@ -921,6 +942,8 @@ def bars(d, determinism=True):
     """Bars of a drifted world: (name, ok, detail)."""
     import shutil
     import tempfile
+    if backward(d):
+        return backward(d).bars(d, determinism)
     dj = G.load(d, "drift.json")
     s, end, nx, ny = dj["start"], dj["end"], dj["start"]["nx"], dj["start"]["ny"]
     n = nx * ny
