@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.18.0"
+VERSION = "1.19.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1820,7 +1820,8 @@ def cmd_import(a):
             sea_value=a.sea_value, high_m=a.high_m, sea_colour=a.sea_colour, land_colour=a.land_colour, tol=a.tol,
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
             polygons=a.polygons, ignore=boxes,
-            mountain_colour=a.mountain_colour, mountain_box=peaks)
+            mountain_colour=a.mountain_colour, mountain_box=peaks,
+            find_mountains=not a.no_find_mountains)
     except (ValueError, OSError) as e:
         die(str(e))
     if a.json:
@@ -1831,7 +1832,7 @@ def cmd_import(a):
              r["seconds"]))
     print("scale:     %s km across%s" % (format(r["km"], ",.0f"), "" if r["layers"]["scale"] != "filled in" else
                                           " (assumed; --km states the real width)"))
-    for how in ("imported", "stated", "computed", "estimated", "filled in", "none"):
+    for how in ("imported", "stated", "found by shape", "computed", "estimated", "filled in", "none"):
         ks = [k for k, v in r["layers"].items() if v == how]
         if ks:
             print("%-10s %s" % (how + ":", ", ".join(ks)))
@@ -2942,6 +2943,8 @@ def build_parser():
     s.add_argument("--river-px", type=float, default=3.0, help="picture: water up to twice this wide is a river")
     s.add_argument("--min-px", type=int, help="picture: drop islands and lakes under this many pixels")
     s.add_argument("--mountain-colour", help="picture: #rrggbb the mountains are drawn in, to estimate heights")
+    s.add_argument("--no-find-mountains", action="store_true",
+                   help="picture: do not look for mountain symbols by their shape")
     s.add_argument("--mountain-box", action="append", metavar="X0,Y0,X1,Y1",
                    help="picture: pixel box that holds mountains (repeatable)")
     s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1",

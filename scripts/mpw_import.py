@@ -33,6 +33,7 @@ SPARSE = 0.08           # marks on less of the land than this (a few labels) say
 CONCAVE = 0.45          # how fast a river flattens as the land it drains grows
 TOP_M = 6000.0          # estimated heights level off below this
 MARK_LINE, MARK_POINT, MARK_INK = 20.0, 30.0, 6.0      # reach of a mountain mark, map units
+MARK_FOUND = 12.0       # and of a symbol found by its shape, wider because about half of them are missed
 MOUNTAIN_WORDS = {"mountain", "mountains", "mountain_range", "range", "ridge", "peak", "volcano", "massif", "range/mtn"}
 KM_DEG = 111.2          # km per degree of latitude
 DISTANCE_UNITS = {"km": 1.0, "m": 0.001, "mi": 1.609344, "lg": 4.828032, "vr": 1.0668, "nmi": 1.852, "nlg": 5.556}
@@ -48,6 +49,7 @@ class Layers:
         self.lake = None               # rows, 1 = lake (split off water later when None)
         self.z = None                  # rows, metres
         self.mount = None              # rows, 1 = marked as mountains
+        self.found = 0                 # mountain symbols found by shape; 0 when the marks were given
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
         self.names = []                # (kind, x, y, name) of rivers, lakes, seas, land, ranges
@@ -312,7 +314,25 @@ def read_picture(path, opts):
     if dropped:
         L.notes.append("%d specks under %d pixels dropped (--min-px)" % (dropped, least))
     L.water = water
+    if L.mount is None and opts.get("find_mountains", True):
+        find_mountains(img, L, [[v / float(k) for v in box] for box in opts.get("ignore") or ()])
     return L, (w0, h0)
+
+
+def find_mountains(img, L, skip=()):
+    """Mark the mountain symbols that can be told by their shape and stand on land."""
+    import mpw_symbols as S
+    w, h = img.w, img.h
+    pts = [p for p in S.find(img, skip) if not L.water[min(h - 1, p[1] + p[4])][min(w - 1, max(0, int(p[0])))]]
+    if len(pts) < S.GROUP:
+        return
+    marks = [bytearray(w) for _ in range(h)]
+    for x, y, lf, rt, ht in pts:
+        for j in range(min(ht + 1, h - y)):
+            a, b = int(x + (lf - x) * j / ht), int(x + (rt - x) * j / ht)
+            for q in range(max(0, a), min(w, b + 1)):
+                marks[y + j][q] = 1
+    L.mount, L.found = spread(marks, w, h, MARK_FOUND * w / L.w), len(pts)
 
 
 def _vote_ink(water, ink, w, h):
@@ -1188,11 +1208,14 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         notes += L.notes
         if base is None:
             base = L
+            found = L.found
             where = {k: k for k in ("water", "z", "mount", "rivers", "places") if getattr(L, k) is not None}
             continue
         if abs(L.w / L.h - base.w / base.h) > 0.02 * base.w / base.h:
             raise ValueError("%s has another shape than %s; crop both to the same frame"
                              % (os.path.basename(path), os.path.basename(paths[0])))
+        if found and L.mount is not None and not L.found:       # marks that were given beat marks that were found
+            base.mount, found = None, 0
         for k in ("water", "z", "mount", "rivers", "places"):
             if getattr(base, k) is None and getattr(L, k) is not None:
                 if k in ("water", "z", "mount") and (L.pw, L.ph) != (base.pw, base.ph):
@@ -1252,7 +1275,10 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                         for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
     if s.get("mount"):
         data["mount"] = s["mount"]
-        layers["mountains"] = "imported"
+        layers["mountains"] = "found by shape" if found else "imported"
+        if found:
+            notes.append("%d mountain symbols found by their shape, used to estimate the heights "
+                         "(--no-find-mountains leaves them out)" % found)
     if kmu:
         data["kmu"] = round(kmu, 9)
     r = build(data, out, version)

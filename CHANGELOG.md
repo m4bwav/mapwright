@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-5 · 2026-12-22 · 1.19.0: drawn mountains found by their shape
+- because: a picture without heights gave good ground only when someone boxed its mountains by hand or named their colour; the peaks drawn on it were ignored (gap left in wishlist W6).
+- files: scripts/mpw_symbols.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_symbols.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`import PICTURE` looks for peaks (two steep sides that meet in a point, four or more in a group, not in a line of lettering) and marks the ground under them as mountains. Marks given by box, colour or GeoJSON replace the ones found. `--no-find-mountains` turns it off. Folders imported before keep their heights.
+
 ### C-20261222-4 · 2026-12-22 · 1.18.0: maps made from a world follow its edits
 - because: after `edit`, regions, realm maps and plate maps still showed the old world, and each had to be made again with its first options (gap left in wishlist W2).
 - files: scripts/mpw.py, tests/test_edit.py, references/editing-worlds.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

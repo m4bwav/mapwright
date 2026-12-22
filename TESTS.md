@@ -12,6 +12,14 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261222-5 · 2026-12-22 · unittest (tests/), one process per file, and a sweep of pictures · Windows · 637 passed, 2 skipped
+- Finder tuned on worlds 1, 4, 11 and 12 pictures in a second drawing style; the numbers below are from worlds and pictures it was not tuned on.
+- Fantasy style, worlds 5, 7, 12, 23, 31: 39 to 97 finds per 1000 px picture, 0 to 2 of them wrong, 32 to 39 percent of the peaks. At 2000 px 56 to 69 percent, 0 to 12 wrong, mostly hill arcs.
+- Second style (bare carets, wobbly pen, half black, filled; seven fonts; roads), 16 pictures: 24 to 78 percent of the peaks, 0 to 5 wrong.
+- False alarms on pictures without peaks: 3 of 78, four finds each, from zigzag roads, coasts and star-chart lettering.
+- Marked ground (reach 12 units): 72 to 82 percent of the real mountain ground, 84 to 89 percent of it right.
+- Heights of eight fantasy maps imported again (sea recoloured blue), without and with the finder: r 0.22 to 0.52 and 0.70 to 0.82; mean error 486 to 976 m and 323 to 759 m. Better on 8 of 8.
+
 ### T-20261222-4 · 2026-12-22 · unittest (tests/), one process per file · Windows · 634 passed, 2 skipped
 - A region, a realm map and a plate map of a world: `remake` changes nothing while the world is the same, and after an edit each passes `check`. The remade region is byte for byte the one a new `zoom` of the edited world gives.
 
