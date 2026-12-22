@@ -1,8 +1,8 @@
 # Geologic maps
 
-How mapwright draws geologic maps, and what a reader expects from one. Load this before `gen geology` or `gen tectonic`.
+How mapwright draws geologic maps, and what a reader expects from one. Load this before `gen geology`, `gen tectonic` or `gen drift`.
 
-## The four views
+## The views
 
 | View | Command | File | What it shows |
 |---|---|---|---|
@@ -13,6 +13,7 @@ How mapwright draws geologic maps, and what a reader expects from one. Load this
 | Plate tectonic map | `gen tectonic --parent WORLD` | `map.svg` | Plates, convergent, divergent and transform boundaries, subduction teeth, arc volcanoes, plate motion |
 | Plates drawn by hand | `gen tectonic --parent WORLD --boundary "KIND:X,Y X,Y"`, or `serve WORLD --plates` | `map.svg`, `tectonic.json` | The same, from lines you draw (1.40.0) |
 | Plates fitted to a map | `gen tectonic --parent IMPORTED [--plates N]`, or `--fit` on a generated world | `map.svg`, `tectonic.json` | The same, but worked out from the land as drawn (1.14.0) |
+| Plates run forward in time | `gen drift --seed N`, or `gen drift --parent WORLD` | a world folder, `history.svg`, `plates.svg`, `history.txt` | A world made by its plates moving, or a map some million years on (1.41.0) |
 
 ## How the geology is made
 
@@ -62,7 +63,7 @@ Plates drawn by hand are the third way (1.40.0), see Plates drawn by hand below.
 - Say to the reader that this is one plausible answer. Tested on 12 generated worlds whose plates were hidden from it, the closing boundaries agree with the true ones at F1 0.60 within 70 units of 1000, against 0.34 for plates of another seed (TESTS.md T-20261221-10).
 - A map without heights and without marked mountains gives little to go on: 0.37 to 0.50 against 0.30 to 0.35. Mark the mountains at import (`--mountain-colour`, `--mountain-box`) first: 0.66 to 0.69.
 - Peaks drawn on a picture are found by shape since 1.19.0, and that is enough: over 22 worlds the fit scores 0.31 to 0.32 within 40 units against 0.19 to 0.22 by chance, better than chance on 18. A bare coast stays near chance. Taking the middle of the land for high ground won on 12 worlds (0.29 against 0.19) and not on 10 others (0.21 against 0.22), so it was left out.
-- The map is taken as flat, plates shift but do not turn, and nothing is said about the past.
+- The map is taken as flat, plates shift but do not turn, and nothing is said about the past. What the plates would do next is `gen drift`, below.
 
 ## Plates drawn by hand
 
@@ -73,3 +74,70 @@ Plates drawn by hand are the third way (1.40.0), see Plates drawn by hand below.
 - Each plate gets one motion, searched for so that most of the lines are the kind asked for. The kinds on the map follow from the motions, never the other way round.
 - A line that is another kind along more than 30 percent of its length is reported. "It turns too much" is certain: a plate moves one way, so a ring cannot close on every side. "No motion was found" is the result of a search and not a proof. The usual cure is one more line, so that the plate on the far side is a plate of its own.
 - Plates shift and do not turn, the land does not change, and which side goes under follows from where land lies by the boundary.
+
+## Plates run forward in time
+
+`MPW gen drift --seed N --out DIR [--myr 50] [--speed 5] [--cells 16000] [--lat-top 60 --lat-bottom 0]` (1.41.0) makes a new world. It starts with one large continent about to break up and one or two small ones, and moves the plates.
+
+`MPW gen drift --parent MAP --out NEW [--myr 50] [--speed 5]` starts from a map:
+
+| MAP is | The plates come from |
+|---|---|
+| a world of `gen world` | the plates it grew from |
+| an imported map | plates fitted to its land; each covers at least 6 percent of the map |
+| a plate map of `gen tectonic` | that map, so plates can be fitted with `--plates N` or drawn by hand first |
+| a drifted world | where its last run stopped |
+
+NEW is an ordinary world folder, so `check`, `render`, `zoom`, `edit`, `gen realms`, `path` and `export` run on it. It also holds:
+
+| File | What it shows |
+|---|---|
+| `history.svg` | six stages from the start to the end, with the plates and their letters |
+| `plates.svg` | the plates at the end, sea floor coloured by age, motion arrows |
+| `history.txt` | the story the command prints: which lands tore apart, which met, what went under, why each range stands |
+| `drift.json` | the start, the end, every event and the balance of the crust at each step |
+
+Lands and ranges that can still be recognised keep their names. Towns, rivers, climate and roads are worked out again. `gen tectonic --parent NEW` draws the plates of the run in the style of a plate map, `edit` and `names` keep the run and tell the story again.
+
+### How it works
+
+1. The crust lies on the cells of the world. A plate moves as one rigid block by whole cells, so land keeps its shape and nothing blurs. Plates shift and do not turn.
+2. Height follows from the crust, which floats. Crust of 35 km stands at sea level. 6 km more of it stand 1 km higher, or 4.2 km under water (densities of 2,750 and 3,300 kg per m3) [D1]. Sea floor is 2.5 km deep when it is new. It sinks with the square root of its age, and more slowly after 40 million years [D2].
+3. Where plates part, land is stretched, sinks and breaks. New sea floor fills the gap, shared out so that both sides grow alike.
+4. Sea floor goes under land, and older sea floor goes under younger. Behind the trench volcanoes add 1 km3 of crust for each km2 that goes under. Measured arcs give about 0.5 to 1.5 [D3].
+5. Where continents meet, half of the crust that overlaps sinks for good, as between India and Asia [D4]. The other half is stacked beside the front. Crust thicker than 70 km spreads sideways: under Tibet it is 60 to 80 km thick [D5].
+6. Two continents slow each other down as they crumple, as India did [D6]. They become one plate when half of the smaller one is used up.
+7. High ground wears down.
+8. The last stage gets ridges along young belts, trenches, valleys, lakes, climate and towns from the code that builds every world.
+
+Three numbers are choices and not measurements: half of the smaller continent (step 6), 80 million years for high ground to lose 63 percent of its height above a plain of 300 m (step 7), and the default 5 cm a year for the fastest plate. They were set so that 20 worlds look right: on average 15 percent of the land above 1,000 m, 6 percent above 2,000 m and 2 percent above 3,000 m, with a mean of 665 m, against 797 m on the Earth with Antarctica and Tibet [D7]. Measured ranges take from 1 to 70 million years and more to wear down [D8]. The median plate of the Earth does about 4 cm a year, and more than 15 for long is suspect [D9].
+
+### Bars and measurements
+
+`check` adds four bars: the crust balances at every step to one part in a million, every plate moved as one block, sea floor is youngest where plates part, and the run made again gives the same files. Measured on many worlds (TESTS.md T-20261222-29):
+
+- Half the time step, or four times the cells, moves the share of land by about 0.2 points on average and 1.1 at most, and the mean height by 7 percent at most.
+- The high ground lies nearer to a closing boundary than land in general on 19 of 20 worlds: 690 km against 1,130 km.
+- A run of 0 million years gives the coast and the heights of the map back.
+
+### What to tell the reader
+
+- It is a rule of thumb and one plausible future or past among many, not a simulation of the Earth.
+- The land changes, so a finished map comes out as another map. The parent stays as it is.
+- The map is flat and has an edge. What drifts over it is gone. What comes in is sea, or the land at the edge running out. The command says how far the fastest plate went; a shorter `--myr` keeps more.
+- Plates keep their motion until continents collide. No plate breaks up by itself: draw the break with `serve WORLD --plates`, then run that folder on.
+- It is meant for maps of a continent or more. A small map is refused with the longest run it can take.
+
+### Sources for the run
+
+The way of working, plates as rigid pieces with crust that is made, lost and stacked in steps of about 2 million years, follows Viitanen 2012 (see [realistic-land.md](realistic-land.md)) and Cortial, Peytavie, Galin and Guérin 2019, Procedural Tectonic Planets, Computer Graphics Forum 38(2), https://doi.org/10.1111/cgf.13614. No code was taken from either.
+
+- D1: Airy's balance, https://en.wikipedia.org/wiki/Isostasy
+- D2: Parsons and Sclater 1977, as given in https://en.wikipedia.org/wiki/Seafloor_depth_versus_age
+- D3: 33 to 89 km3 for each km of arc in a million years for the Aleutians and 12 to 100 elsewhere, compiled in https://se.copernicus.org/preprints/se-2019-179/se-2019-179.pdf, divided by plates closing at about 6 cm a year
+- D4: Ingalls, Rowley, Currie and Colman 2016, Nature Geoscience 9, 848-853, https://doi.org/10.1038/ngeo2806
+- D5: https://www.frontiersin.org/articles/10.3389/feart.2022.821497 and https://link.springer.com/doi/10.1007/s11589-009-0021-6
+- D6: Copley, Avouac and Royer 2010, JGR 115, B03410: 15 cm a year fell to 4 between 50 and 35 million years ago, https://authors.library.caltech.edu/17952
+- D7: Eakins and Sharman 2012, as quoted in https://publications.pik-potsdam.de/pubman/item/item_30443_1/component/file_30444/1-s2.0-S0012821X2400503X-main.pdf
+- D8: 1 to 10 million years for the river alone and about six times longer with rebound (Baldwin, Whipple and Tucker 2003); 3 to 70 for flat-topped ranges, https://hal.science/hal-01172307
+- D9: Zahirovic and others 2015, https://www.earthbyte.org/Resources/Pdf/Zahirovic_2015_Tectonic_speed_limits_plate_reconstructions.pdf

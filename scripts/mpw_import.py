@@ -1560,6 +1560,8 @@ def build(data, out, version, language=None, keep=None):
         recipe["params"].update(km_per_unit=kmu, max_places=p["max_places"])
         recipe["projection"].update(units="1/1000 map unit", scale="one map unit is %.6g km" % kmu)
     recipe["import"] = dict(file="import.json", sources=data["sources"], layers=data["layers"], rivers=rep)
+    if data.get("drift"):
+        recipe["drift"] = data["drift"]
     fixed = None
     if data.get("biome"):
         recipe["params"]["biomes"] = "drawn"
@@ -1577,8 +1579,9 @@ def build(data, out, version, language=None, keep=None):
     info = G.write_folder(out, recipe, M, H, hyd, temp, prec, biome, (0.0, 0.0, w, h), p["raster_px"],
                           trange=ex.get("trange"), places=fixed,
                           given=[dict(kind=k, cell=c, name=v) for k, c, v in data["names"]] + data.get("pointed", []))
-    G.dump(os.path.join(out, "sources.json"), {"files": data["sources"], "note": "imported; the licence of the "
-                                               "source map applies"})
+    if data["sources"] or not data.get("drift"):
+        G.dump(os.path.join(out, "sources.json"), {"files": data["sources"], "note": "imported; the licence of the "
+                                                   "source map applies"})
     G.dump(os.path.join(out, "import.json"), data)
     return dict(out=out, cells=n, land_fraction=round(sum(1 for o in ocean if not o) / float(n), 3), fit=rep,
                 places_left_out=recipe["import"].get("places_left_out", 0), **info)

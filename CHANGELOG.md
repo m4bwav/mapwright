@@ -6,6 +6,17 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-29 · 2026-12-22 · 1.41.0: worlds with a past, and maps some million years on
+- because: the plates of a world were a still picture, so its ranges and seas had no past, and nobody could see what the plates of a map would do next (wishlist W13).
+- files: scripts/mpw_drift.py, scripts/mpw_strip.py, scripts/mpw_plates.py, scripts/mpw_geology.py, scripts/mpw_import.py, scripts/mpw_edit.py, scripts/mpw_gen.py, scripts/mpw.py, tests/test_drift.py, references/geologic-maps.md, references/realistic-land.md, references/cli-generate.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json
+- `gen drift --seed N` starts from one large continent, moves the plates for 50 million years (`--myr`) and builds the world they leave. Seas open between coasts that fit each other, ranges rise where plates close, and volcanoes stand behind the trenches.
+- `gen drift --parent MAP` runs a map on: a generated or imported world, plates fitted or drawn by hand, or a drifted world from where it stopped. Lands and ranges that can still be recognised keep their names. The parent is not changed.
+- The folder also holds a strip of six stages, the plates with the sea floor by age, and the story: what tore apart, what met, what went under, and why each range stands. Four new bars check the run.
+- `gen tectonic` on a drifted world shows the plates of its run. `edit` and `names` keep the run and tell the story again.
+- It is a rule of thumb with published numbers, not a simulation of the Earth. Plates shift and do not turn, and the map has an edge.
+- Fixed: the bars on rain shadow and yearly range took the wind from each cell's own latitude, while the climate has one wind for a row of cells, so a right world near the edge of a wind belt could fail. They now use the same wind. No map changes.
+- The skill text had the `render` and `relief` lines twice; each stands once now.
+
 ### C-20261222-28 · 2026-12-22 · 1.40.0: draw the plate boundaries yourself
 - because: `gen tectonic` could draw a world's own plates or fit some to the land, but nobody could say where a boundary runs, so a mapmaker with plates in mind had no way to put them on the map (wishlist W12).
 - files: scripts/mpw_bounds.py, scripts/mpw_sketch.py, scripts/data/plates.html, scripts/mpw_plates.py, scripts/mpw_geology.py, scripts/mpw_draw.py, scripts/mpw.py, tests/test_bounds.py, references/geologic-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

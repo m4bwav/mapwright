@@ -1,0 +1,208 @@
+"""mapwright strips: one map at several times, and its plates at the end with the sea floor by age. Standard library only.
+
+Used by `gen drift`. Every stage is a small shaded picture of the heights with the plate boundaries over it; the letters lie on
+the land each plate started with, so a piece of land can be followed from stage to stage."""
+import base64
+import html
+import math
+import os
+
+import mpw_gen as G
+import mpw_plates as P
+
+FRAMES = 6
+COLUMNS = 3
+WIDE = 330.0            # width of one stage on the page
+GROUND = ((0.0, (124, 160, 98)), (0.25, (156, 180, 112)), (0.8, (206, 196, 136)), (1.6, (186, 148, 102)), (3.0, (148, 116, 98)), (4.6, (240, 238, 234)))
+WATER = ((0.0, (196, 225, 234)), (0.9, (158, 204, 222)), (2.6, (112, 168, 203)), (4.4, (72, 130, 178)), (6.4, (44, 90, 142)))
+AGES = ((10, "#f6dba4"), (30, "#dfe3ae"), (60, "#a8d2bc"), (90, "#73b4c5"), (120, "#4c88b6"), (1e9, "#38619b"))
+SHELF = "#d3e8ef"
+
+
+def _table(stops, step):
+    """Colours for 0, step, 2 * step ... between the stops."""
+    out, v = [], 0.0
+    while v <= stops[-1][0]:
+        for (a, p), (b, q) in zip(stops, stops[1:]):
+            if v <= b:
+                out.append(tuple(x + (y - x) * (v - a) / (b - a) for x, y in zip(p, q)))
+                break
+        v += step
+    return out
+
+
+def picture(nx, ny, z, wide=250):
+    """RGB PNG of heights (km above the sea, one for each cell), lit from the north-west."""
+    k = max(1, int(math.ceil(wide / float(nx))))
+
+    def spots(n):
+        out = []
+        for p in range(n * k):
+            f = min(n - 1.0, max(0.0, (p + 0.5) / k - 0.5))
+            i = min(n - 2, int(f))
+            out.append((i, f - i))
+        return out
+    cols, step = spots(nx), 0.02
+    land, sea = _table(GROUND, step), _table(WATER, step)
+    top, low = len(land) - 1, len(sea) - 1
+
+    def smooth(v):
+        rows = []
+        for j, t in spots(ny):
+            mix = [a + (b - a) * t for a, b in zip(v[j * nx:(j + 1) * nx], v[(j + 1) * nx:(j + 2) * nx])]
+            rows.append([mix[i] + (mix[i + 1] - mix[i]) * s for i, s in cols])
+        return rows
+    H, side = smooth(z), smooth([max(-1.0, min(1.0, v / 0.25)) for v in z])     # the coast runs midway between land and sea cells
+    out, n = [], len(cols)
+    for y, (row, wet) in enumerate(zip(H, side)):
+        up, down = H[max(0, y - 1)], H[min(len(H) - 1, y + 1)]
+        line = []
+        for x in range(n):
+            v = row[x]
+            if wet[x] < 0:
+                line += [int(c) for c in sea[min(low, int(-min(0.0, v) / step))]]
+            else:
+                s = 1.0 + max(-0.3, min(0.25, 0.22 * k * (row[min(n - 1, x + 1)] - row[max(0, x - 1)] + down[x] - up[x])))
+                line += [min(255, int(c * s)) for c in land[min(top, int(max(0.0, v) / step))]]
+        out.append(line)
+    return G.png_bytes(n, len(H), out, 8, 2)
+
+
+def _grid(dj, z):
+    """The mesh as the plate drawing wants it, with the heights of the run."""
+    import mpw_import
+    q = dj["start"]["mesh"]
+    M = mpw_import.make_mesh(q["seed"], *q["frame"], q["cells"])
+    H = [v / G.ELEV_LAND if v >= 0 else v / G.ELEV_SEA for v in z]
+    return M, dict(nx=M["nx"], ny=M["ny"], sp=M["sp"], gx0=M["gx0"], gy0=M["gy0"], x=M["X"], y=M["Y"], ocean=[v < 0 for v in z], h=H)
+
+
+def label(dj, t):
+    """The time of a stage in words."""
+    if not dj["from"]:
+        left = dj["start"]["myr"] - t
+        return "today" if left < 0.05 else "%g million years ago" % round(left, 1 if left < 10 else 0)
+    t += dj["from"]["before"]
+    return "today" if t < 0.05 else "in %g million years" % round(t, 1 if t < 10 else 0)
+
+
+def strip(dj, stages, m, title):
+    """All stages on one page."""
+    nx, ny, sp = m["nx"], m["ny"], m["sp"]
+    s = WIDE / (nx * sp)
+    high, gap = ny * sp * s, 12.0
+    rows = -(-len(stages) // COLUMNS)
+    W, H = COLUMNS * WIDE + (COLUMNS + 1) * gap, 54 + rows * (high + gap) + 40
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="%s">' % (
+        W, H, W, H, html.escape("stages of " + title, quote=True)),
+        '<rect width="100%" height="100%" fill="#fff"/>',
+        '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="32" font-size="19">%s</text>' % (gap, html.escape(title))]
+    for k, f in enumerate(stages):
+        x, y = gap + (k % COLUMNS) * (WIDE + gap), 48 + k // COLUMNS * (high + gap)
+        png = base64.b64encode(picture(nx, ny, f["z"])).decode("ascii")
+        o.append('<svg class="stage" x="%.1f" y="%.1f" width="%.1f" height="%.1f" viewBox="0 0 %.2f %.2f"><image href="data:image/png;base64,%s" '
+                 'width="%.2f" height="%.2f" preserveAspectRatio="none"/>' % (x, y, WIDE, high, WIDE, high, png, WIDE, high))
+        edges = P.edges_of(f["who"], m)
+        groups = {}
+        for (a, b, _, _, _), kind in zip(edges, P.kinds_of(edges, f["vel"])[0]):
+            groups.setdefault(kind, []).append((a, b, 0))
+        for kind in sorted(groups):
+            d = "".join("M" + "L".join("%.1f %.1f" % ((px - m["gx0"] * sp) * s, (py - m["gy0"] * sp) * s) for px, py in line)
+                        for line in P.lines_of(groups[kind], m))
+            o.append('<path class="%s" d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-opacity="0.85"/>' % (
+                kind, d, P.INK[kind] if kind != "divergent" else "#fff", "1.5" if kind != "transform" else "1"))
+        spots = {}
+        for c, (h, v) in enumerate(zip(f["z"], f["root"])):
+            if h >= 0 and v >= 0:
+                spots.setdefault(v, []).append(c)
+        for p, cells in sorted(spots.items()):
+            if len(cells) < 0.004 * nx * ny:
+                continue
+            a, b = sum(c % nx for c in cells) / len(cells), sum(c // nx for c in cells) / len(cells)
+            c = min(cells, key=lambda c: ((c % nx - a) ** 2 + (c // nx - b) ** 2, c))
+            o.append('<text class="plate" x="%.1f" y="%.1f" font-size="15" font-weight="bold" text-anchor="middle" stroke="#fff" stroke-width="3" '
+                     'paint-order="stroke">%s</text>' % ((c % nx + 0.5) * sp * s, (c // nx + 0.5) * sp * s + 5, P.letter(p)))
+        o.append('<text class="when" x="8" y="19" font-size="14" stroke="#fff" stroke-width="3.4" paint-order="stroke">%s</text>'
+                 '<rect width="%.2f" height="%.2f" fill="none" stroke="#555"/></svg>' % (label(dj, f["t"]), WIDE, high))
+    x, y = gap, H - 18
+    for ink, text in ((P.INK["convergent"], "plates close"), ("#fff", "plates part"), (P.INK["transform"], "plates slide past")):
+        o.append('<path d="M%.1f %.1fh34" stroke="#7fa9c4" stroke-width="7"/><path d="M%.1f %.1fh34" stroke="%s" stroke-width="2"/>'
+                 '<text x="%.1f" y="%.1f" font-size="13">%s</text>' % (x, y - 4, x, y - 4, ink, x + 42, y, text))
+        x += 60 + 7.0 * len(text)
+    o.append('<text x="%.1f" y="%.1f" font-size="13" text-anchor="end" fill="#666">letters: the land each plate started with</text></g></svg>'
+             % (W - gap, y))
+    return "\n".join(o) + "\n"
+
+
+def plates(dj, m):
+    """The plates at the end of a run as mpw_plates draws them, each in one piece; joined plates carry all their letters."""
+    from mpw_drift import RISE, SEA_T
+    nx, ny, end = m["nx"], m["ny"], dj["end"]
+    lab = P.whole(end["plate"][:], nx, ny)
+    votes = {}
+    for new, old in zip(lab, end["plate"]):
+        votes.setdefault(new, {})[old] = votes.get(new, {}).get(old, 0) + 1
+    old = [max(votes[k], key=lambda t: (votes[k][t], -t)) for k in range(len(votes))]
+    boss = list(range(len(end["velocity"])))
+    for e in dj["events"]:
+        if e["kind"] == "join":
+            boss = [e["plates"][0] if b == e["plates"][1] else b for b in boss]
+    top = max([math.hypot(*end["velocity"][p]) for p in old] + [1e-9])
+    vel = [[end["velocity"][p][0] / top, end["velocity"][p][1] / top] for p in old]
+    belt = [min(1.0, min(f + a, max(0.0, t - SEA_T)) / RISE / 4.0) for f, a, t in zip(end["fold"], end["arc"], end["thick"])]
+    to_land, _ = P.spread([c for c, wet in enumerate(m["ocean"]) if not wet], nx, ny, m["sp"])
+    f = P.finish(m, dj["start"]["seed"], lab, P.edges_of(lab, m), vel, belt, to_land)
+    under = {}
+    for e in dj["events"]:                          # between two sea floors the run knows which went under
+        if e["kind"] == "under":
+            key = tuple(boss[v] for v in e["plates"])
+            under[key] = under.get(key, 0) + e["cells"]
+    for b in f["bounds"]:
+        p, q = (old[k] for k in b["plates"])
+        if b["type"] == "convergent" and b["setting"] == "ocean-ocean" and under.get((p, q), 0) != under.get((q, p), 0):
+            b["subducting"] = b["plates"][1 if under.get((p, q), 0) > under.get((q, p), 0) else 0]
+    over = {b["plates"][0 if b["subducting"] == b["plates"][1] else 1] for b in f["bounds"] if b["subducting"] is not None}
+    f["volcanoes"] = [c for c in volcanoes(dj, m) if lab[c] in over]
+    f["letters"] = ["".join(P.letter(k) for k, b in enumerate(boss) if b == p) for p in old]
+    return f
+
+
+def volcanoes(dj, m, gap=30.0):
+    """Where the arcs still grew in the last three million years, the strongest first and some way apart."""
+    end, out = dj["end"], []
+    live = [c for c, (v, t) in enumerate(zip(end["arc"], end["when"])) if v > 1.5 and t > dj["start"]["myr"] - 3.0 and v > end["fold"][c]]
+    for c in sorted(live, key=lambda c: (-end["arc"][c], c)):
+        if all(math.hypot(m["x"][c] - m["x"][o], m["y"][c] - m["y"][o]) >= gap for o in out):
+            out.append(c)
+    return sorted(out)
+
+
+def floor(dj):
+    """Colour of every cell under the sea: by age, or that of flooded land."""
+    from mpw_drift import LIGHT
+    end = dj["end"]
+    return [SHELF if t >= LIGHT else next(ink for top, ink in AGES if a < top) for t, a in zip(end["thick"], end["age"])]
+
+
+def age_key():
+    low, out = 0, [(SHELF, "flooded land")]
+    for top, ink in AGES:
+        out.append((ink, "%d to %d" % (low, top) if top < 1e9 else "older"))
+        low = top
+    return out
+
+
+def plate_map(dj, m, coast, title, f=None):
+    """(width, height, body) of the plate map with the sea floor by age."""
+    return P.draw(m, f or plates(dj, m), coast, title, "Plates of %s", "sea floor by age in million years; arrows show motion", floor(dj), age_key())
+
+
+def write(out, dj, stages, title, z):
+    """history.svg and plates.svg of a run."""
+    M, m = _grid(dj, z)
+    with open(os.path.join(out, "history.svg"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(strip(dj, stages, m, title))
+    w, h, body = plate_map(dj, m, G.coast_lines(M["X"], M["Y"], m["h"], M["tris"]), title)
+    with open(os.path.join(out, "plates.svg"), "w", encoding="utf-8", newline="\n") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="plate map">'
+                '<rect width="100%%" height="100%%" fill="#fff"/>\n%s\n</svg>\n' % (w, h, w, h, body))

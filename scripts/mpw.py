@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.40.0"
+VERSION = "1.41.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1718,13 +1718,55 @@ def _more_parsers(gs):
           "subduction teeth, arc volcanoes, plate motion")
     x.add_argument("--parent", required=True, help="world recipe folder, generated or imported")
     x.add_argument("--fit", action=argparse.BooleanOptionalAction, default=None, help="fit plates to the land as drawn "
-                   "(the default on an imported map); --no-fit draws plates from the world's seed")
+                   "(the default on an imported map); --no-fit draws plates from the world's seed; a world from `gen drift` shows the plates of its run")
     x.add_argument("--boundary", action="append", default=[], metavar="LINE", help="draw the plates yourself: a boundary as "
                    "'KIND:X,Y X,Y ...' in map units, repeatable; KIND is closing, parting or sliding (without one the land decides). "
                    "Loose ends are carried on until they meet a line or the edge")
     x.add_argument("--lines", metavar="FILE.geojson", help="the same from a GeoJSON of lines or rings, in the metres of "
                    "features.geojson; the property kind as above")
     x.add_argument("--plates", type=int, help="with --fit: how many plates, 2 to 14 (default: as many as the land gives signs of)")
+
+
+def _drift_parser(gs):
+    x = gs.add_parser("drift", help="plates run forward in time: a new world made by its plates, or the map you have some million years "
+                      "on. Continents tear apart and collide, sea floor opens and goes under")
+    x.add_argument("--parent", help="a world, or a plate map of one from `gen tectonic`; without it a new world")
+    x.add_argument("--out", required=True)
+    x.add_argument("--seed", type=int, help="new world: its seed (default 1); a map: for the plates fitted to it and the finish (default: the map's)")
+    x.add_argument("--myr", type=float, default=50.0, help="million years to run (default 50)")
+    x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5)")
+    x.add_argument("--cells", type=int, help="new world: cells (default 16000)")
+    x.add_argument("--lat-top", type=float, help="new world: latitude at the north edge (default 60)")
+    x.add_argument("--lat-bottom", type=float, help="new world: latitude at the south edge (default 0); the two set how many km the map is across")
+    x.add_argument("--raster", type=int, help="new world: heights.png width in pixels (default 512)")
+    x.add_argument("--style", help="new world: name sound pattern (`names --list`)")
+    x.add_argument("--pattern", help="new world: custom sound pattern 'C=..;V=..;F=..;S=CV CVF;N=2-3'")
+    x.add_argument("--json", action="store_true")
+
+
+def cmd_gen_drift(a):
+    import mpw_drift
+    kw = {k: getattr(a, k) for k in ("cells", "lat_top", "lat_bottom", "raster", "style", "pattern") if getattr(a, k) is not None}
+    if a.parent and kw:
+        die("--%s is for a new world; a run from a map keeps what the map has" % sorted(kw)[0].replace("_", "-"))
+    try:
+        r = mpw_drift.gen_drift(a.seed, a.out, a.parent, a.myr, a.speed, version=VERSION, **kw)
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    if a.json:
+        print(json.dumps(r, indent=1))
+        return
+    print("wrote %s: %g million years in %d steps, %d plates (%s), the fastest at %.1f cm a year; land %.0f percent of the map before and "
+          "%.0f after, %d towns, in %.1f s" % (r["out"], r["myr"], r["steps"], r["plates"], r["plates_from"], r["speed"],
+                                             100 * r["land_before"], 100 * r["land_fraction"], r["settlements"], r["times"]["total"]))
+    print("\n".join(r["story"]))
+    print("pictures: history.svg shows six stages, plates.svg the plates now and the sea floor by age; the lines above are in history.txt")
+    if not r["scale_given"]:
+        print("note: the map counts as %s km across, from its latitudes" % format(r["km_across"], ","))
+    if r["far"] > 0.6:
+        print("note: the fastest plate crossed %.0f percent of the map, so much of what was there has left it; a smaller --myr keeps more" % (100 * r["far"]))
+    if a.parent:
+        print("note: this is another map than the one it came from, and one plausible future among many. A rule of thumb, not a simulation of the Earth")
 
 
 def cmd_gen_more(a):
@@ -1769,6 +1811,9 @@ def cmd_gen_geo(a):
             r["out"], r["plates"], len(r["lines"]), "" if len(r["lines"]) == 1 else "s", r["closing"], r["parting"], r["sliding"],
             r["volcanoes"], r["times"]["total"]))
         print("\n".join(mpw_bounds.said(r)))
+    elif r.get("run"):
+        print("wrote %s: the %d plates its run ended with, %d closing, %d parting and %d sliding boundaries, %d volcanoes in %.2f s" % (
+            r["out"], r["plates"], r["closing"], r["parting"], r["sliding"], r["volcanoes"], r["times"]["total"]))
     elif r.get("fitted"):
         why = r["explained"]
         print("wrote %s: %d plates fitted to the land, %d closing, %d parting and %d sliding boundaries, %d volcanoes in %.2f s" % (
@@ -1899,6 +1944,8 @@ def cmd_import(a):
 def cmd_gen(a):
     if a.what in GEO:
         return cmd_gen_geo(a)
+    if a.what == "drift":
+        return cmd_gen_drift(a)
     if a.what in MORE:
         return cmd_gen_more(a)
     if a.what in ("city", "dungeon", "battle"):
@@ -2352,6 +2399,9 @@ def cmd_names(a):
                 elif rc.get("import"):
                     import mpw_import
                     mpw_import.rebuild(a.dir, a.dir, rc["language"])
+                    if rc.get("drift"):
+                        import mpw_drift
+                        mpw_drift.tell(a.dir)
                 else:
                     g.gen_world(rc["seed"], p["cells"], a.dir, p["plates"], p["erosion_steps"], p["lat_top"],
                             p["lat_bottom"], p["raster_px"], rc["tool_version"], language=rc["language"],
@@ -3228,6 +3278,7 @@ def build_parser():
         x.add_argument("--name-style", help="name sound pattern (`names --list`)")
         x.add_argument("--json", action="store_true")
     _more_parsers(gs)
+    _drift_parser(gs)
     s.set_defaults(fn=cmd_gen)
 
     s = sub.add_parser("export", help="recipe to game, tabletop, 3D and print files: engine heightmaps, Tiled maps, "

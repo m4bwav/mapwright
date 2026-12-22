@@ -8,6 +8,25 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-29 · 2026-12-22 · unittest (tests/), one process per file, and worlds made by moving plates · Windows · 731 run, 729 passed, 2 skipped
+- New worlds, seeds 1 to 24, 16,000 cells, 50 million years: every bar passes on all 24 (34 s on 12 processes). Land goes from 34 to 40 percent of the map to 27 to 32. The highest points stand at 4,560 to 6,938 m.
+- Runs from maps, 12 generated worlds each as they are, as an imported heightmap, with plates fitted by `gen tectonic`, and run on a second time: every bar passes on all 48. Five cuts of worlds with land at up to 80 percent of the frame pass too.
+- Does the answer hold? Share of land and mean height of the land:
+
+| Changed | Worlds | Land, points: mean, largest | Mean height: mean, largest |
+|---|---|---|---|
+| half the time step | 12 | -0.16, 1.10 | -1.5%, 6.6% |
+| four times the cells | 6 | -0.21, 0.55 | -0.4%, 6.7% |
+| plates taken in another order | 12 | -0.32, 1.47 | -1.2%, 10.2% |
+
+- High ground (1,500 m and up) lies nearer to a closing boundary than land in general on 19 of 20 worlds, 689 km against 1,134 km on average. World 9 is the exception: its ranges stand where plates have since become one.
+- Heights over 20 worlds: a mean of 665 m (533 to 949), with 14.9 percent of the land above 1,000 m, 5.9 above 2,000 m and 2.4 above 3,000 m. After 100 million years 568 m, 12.2, 4.4 and 1.3 percent.
+- Extremes on three worlds: 0.5, 5 and 80 million years, 300 at 1 cm a year, 15 cm a year for 20 million years, 400 cells, and the whole Earth from pole to pole. All finish, and the crust balances to 2 parts in 10 million or better.
+- A run of 0 million years gives the coast of the parent back on every cell and its heights within a metre. Two faults showed up here: a small inland sea was silted up, and sea a few centimetres deep became land by rounding.
+- The wind of the two climate bars, old against new, on 40 generated worlds: rain shadow 40 of 40 both ways, yearly range 37 against 38. No world went from pass to fail.
+- Folders of 1.40.0 (worlds, imports, plate maps and edits of seeds 2, 7, 14 and 25) pass this `check`, and this version makes the same bytes.
+- Time: 3.6 to 10 s for a run at 16,000 cells.
+
 ### T-20261222-28 · 2026-12-22 · unittest (tests/), one process per file, and drawn plate boundaries on twelve worlds · Windows · 708 run, 706 passed, 2 skipped
 - Worlds 1, 2, 3, 5, 7, 9, 12, 14, 16, 20, 21 and 23. The boundaries of seven fitted plates were taken as drawn lines, both ends of every line longer than 2.6 gaps plus 20 units cut off by half to a whole gap, and every point moved by 2 units at random. Share of the cells in the right plate:
 

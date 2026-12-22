@@ -631,8 +631,28 @@ def _fitted(seed, out, parent, prc, plates, version, t0, lines=None):
                       heights=heights, **(dict(lines=f["lines"], ends=f["ends"], scraps=f["scraps"]) if lines else {})), t0)
 
 
+def _drifted(seed, out, parent, prc, version, t0):
+    """The plates a run of `gen drift` ended with, over sea floor coloured by its age."""
+    import mpw_drift
+    import mpw_strip
+    m, dj = _load(parent, "mesh.json"), _load(parent, "drift.json")
+    f = mpw_strip.plates(dj, m)
+    data = dict(parent=os.path.relpath(parent, out).replace(os.sep, "/"), plate=f["plate"],
+                plates=[dict(id=k, name=f["letters"][k], continental=f["continental"][k], velocity=[round(v, 6) for v in f["velocity"][k]],
+                             cells=f["plate"].count(k)) for k in range(len(f["letters"]))],
+                boundaries=[dict(b, edges=len(b["edges"])) for b in f["bounds"]], volcanoes=f["volcanoes"],
+                run=dict(version=dj["version"], myr=dj["start"]["myr"]))
+    rc = dict(kind="tectonic", seed=seed, params=dict(parent=data["parent"]), tool="mapwright", tool_version=version,
+              generator="mpw_drift." + mpw_drift.VERSION)
+    w, h, body = mpw_strip.plate_map(dj, m, _coast(parent), prc.get("title") or "World seed %d" % prc["seed"], f)
+    _write(out, {"recipe.json": _js(rc), "tectonic.json": _js(data), "map.svg": _svg(w, h, body, "plate tectonic map")})
+    count = lambda t: sum(b["type"] == t for b in f["bounds"])      # noqa: E731
+    return _done(dict(out=out, plates=len(data["plates"]), boundaries=len(f["bounds"]), volcanoes=len(f["volcanoes"]), run=True,
+                      closing=count("convergent"), parting=count("divergent"), sliding=count("transform")), t0)
+
+
 def gen_tectonic(seed, out, parent, version="0", fit=None, plates=None, lines=None):
-    """lines: boundaries drawn by hand, [(kind or None, points)]. fit: True fits plates to the land, False draws the plates the world grew from, None fits only on an imported map."""
+    """lines: boundaries drawn by hand, [(kind or None, points)]. fit: True fits plates to the land, False draws the plates the world grew from, None fits only on an imported map. A drifted world shows the plates of its run."""
     t0 = time.time()
     import mpw_gen
     prc = _load(parent, "recipe.json")
@@ -642,6 +662,8 @@ def gen_tectonic(seed, out, parent, version="0", fit=None, plates=None, lines=No
         if fit is not None or plates is not None:
             raise ValueError("drawn boundaries go without --fit and --plates: the lines say which plates there are")
         return _fitted(seed, out, parent, prc, None, version, t0, lines)
+    if prc.get("drift") and not fit and plates is None:
+        return _drifted(seed, out, parent, prc, version, t0)
     if fit or fit is None and prc.get("import"):
         return _fitted(seed, out, parent, prc, plates, version, t0)
     if plates is not None:
@@ -775,11 +797,11 @@ def _tectonic_bars(d, folder):
     rows.append(("plate cell counts add up", sum(p["cells"] for p in d["plates"]) == len(d["plate"]),
                  "%d plates" % len(d["plates"])))
     ok = all(b["type"] in TECT for b in d["boundaries"]) and len(d["boundaries"]) >= 1
-    if "fit" in d:
+    if "fit" in d or "run" in d:
         # one plate can carry both land and sea floor, so the crust beside the boundary decides
         sub_ok = all(b["subducting"] is None or b["type"] == "convergent" and b["subducting"] in b["plates"]
                      and b["setting"].split("-")[b["plates"].index(b["subducting"])] == "ocean" for b in d["boundaries"])
-        why = d["fit"]["explained"]
+        why = d["fit"]["explained"] if "fit" in d else None
     if "lines" in d.get("fit", {}):
         import mpw_bounds
         wall = mpw_bounds.walls([row["points"] for row in d["fit"]["lines"]], m)
@@ -796,7 +818,7 @@ def _tectonic_bars(d, folder):
                      why["mountains"] >= why["land"], "no high ground on this map" if why["mountains"] is None else
                      "%.0f percent of the high ground within 100 units, %.0f percent of all land" % (
                          100 * why["mountains"], 100 * why["land"])))
-    else:
+    elif "run" not in d:
         sub_ok = all(b["subducting"] is None or (b["type"] == "convergent" and b["subducting"] in b["plates"]
                      and (not d["plates"][b["subducting"]]["continental"]
                           or all(d["plates"][p]["continental"] for p in b["plates"])))
