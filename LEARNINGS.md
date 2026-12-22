@@ -10,16 +10,19 @@ Procedural lessons for [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md). C
 - Trigger: the palisade of an imported village was missing, and the import said nothing.
 - Hypothesis: the reader took the parts it knew by name and passed over the rest, which was right for one version of one generator.
 - Rule: keep a list of the parts a reader knows, and print the names of all others.
+- Evidence: C-20261222-31
 
 ### L-086 · 2026-12-22 · `one-world-every-format`: export one map in every format and compare the imports
 - Trigger: the full JSON export lost its largest lake and the GeoJSON of the cells lost all of them, while each import alone looked right.
 - Hypothesis: a reader checked against its own file has nothing to disagree with.
 - Rule: when a program offers several formats, bring one world in through each and compare land, lakes, heights and borders cell by cell. The cell that differs names the fault.
+- Evidence: C-20261222-31
 
 ### L-085 · 2026-12-22 · `a-sample-knows-what-its-maker-knew`: finish a reader on real files
 - Trigger: the reader of Azgaar saves passed all its tests, and four real saves lost 19 of 24 lakes. The save written for the tests had no lake.
 - Hypothesis: a sample made by hand holds what its maker already knew about the format. Lakes stored at sea level were not known.
 - Rule: before a reader counts as done, run it on real files, best the ones among the program's own tests, and count each kind of thing in the file and in the folder. Then write the faults found into the small sample.
+- Evidence: C-20261222-31: 23 of 24 lakes stay now, where 5 stayed before
 
 ### L-084 · 2026-12-22 · `address-not-host`: on a shared host the address says whose file it is
 - Trigger: `fetch` credited coast data of Natural Earth to another project with another licence, because both keep files on the same host and the catalogue took the first match.
@@ -44,6 +47,7 @@ Procedural lessons for [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md). C
 
 ### L-081 · 2026-12-22 · `try-the-real-world`: run a new method once on the Earth with the commands alone
 - Trigger: the fit had been measured on masks cut to South America and Africa. The first run on raw coast data, all lands in, closed the whole Atlantic, and showed a hidden letter, lands without their own names and a wrong credit within a minute.
+- Hypothesis: a sample cut for the test leaves out what its author did not think of; a real place brings it along.
 - Rule: before the pictures are made, take open data of a real place through the published commands from the first to the last. Everyone knows the answer, and each command on the way is tested too.
 - Evidence: T-20261222-30, the first picture of the wiki page.
 - Scope: skill
