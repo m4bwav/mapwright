@@ -12,7 +12,18 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 55 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 63 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+
+**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator.
+
+<p>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/picture-before.jpg" width="24%" alt="a flat-coloured map picture"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/picture-symbols.jpg" width="24%" alt="the same picture with drawn mountains and trees"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-fantasy.jpg" width="24%" alt="an imported map redrawn in the fantasy style"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-city.jpg" width="24%" alt="a Watabou city export drawn by mapwright"></a>
+</p>
+
+**Made from scratch.**
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/real-alps.jpg" width="24%" alt="Western Alps relief"></a>
@@ -68,6 +79,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures |
 | More from a map you already have | `import` | Your picture, heightmap, GeoJSON or Azgaar save as a world folder: restyle it, zoom in, add climate, roads, realms and travel times. A Watabou dungeon or city export becomes a dungeon or city folder |
+| Hills, mountains and trees on your own map | `render map.png` with `--mountains`, `--hills`, `--forest` | Your picture with drawn symbols in the colours or outlines you name, or the symbols alone on a clear layer |
 | Open map data | `find`, `fetch` | Sources with their licence and a credit line |
 | The map in another tool | `export` | Unity, Unreal, Godot, Roblox, Tiled, Universal VTT, 3D print, print PDF |
 
@@ -101,12 +113,16 @@ python scripts/mpw.py site --geojson scripts/data/site-sample.geojson -o pack/lo
 
 The sample file holds invented lots, not real property lines. The same command also makes assemblage maps (a colour per lot) and neighbourhood maps (a wider frame with the neighbours in thin lines). [How to make site maps](references/site-maps.md) covers the GeoJSON, the options and what to check before you send one. Outlines and contours are approximate and never a survey.
 
-## What's new in 1.6.0
+## What's new: work on a map you already have
 
-- **Import a map made elsewhere.** `import` turns a map picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save into a world folder. Boxes such as a legend or title can be skipped with `--ignore` (1.6.1). The JSON export of One Page Dungeon or Medieval Fantasy City Generator becomes a dungeon or city folder (1.7.0), so a dungeon goes on to Universal VTT, Tiled or a player copy. `--km` states the map's real width, and travel times, town spacing and climate follow it (1.8.0). A flat drawing gets estimated heights from its coast, rivers and the mountains you point at (1.9.0). It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. Then every world command runs on your map. See [Importing maps](references/importing-maps.md).
-- **Cleaner river tracing.** `trace --mode lines` keeps a slanting line in one piece instead of breaking it at every pixel step.
+- **Draw mountains, hills and trees on your picture** (1.10.0). `render map.png` with `--mountains`, `--hills` or `--forest` puts drawn symbols in the colours, boxes or outlines you name. Lettering and rivers stay clear, and `--layer` gives you the symbols alone. See [Draw on your map](https://github.com/m4bwav/mapwright/wiki/Draw-On-Your-Map).
+- **Import a map made elsewhere** (1.6.0). A picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save becomes a world folder, and every world command runs on it. It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. `--ignore` skips a legend or title. See [Importing maps](references/importing-maps.md).
+- **Heights for a flat drawing** (1.9.0). They are estimated from the coast, the rivers and the mountains you point at, so relief and climate have something to stand on.
+- **Climate, currents, towns and realms at the map's real size** (1.8.0). `--km` states how wide it is. How well the results agree with a known original is measured in [TESTS.md](TESTS.md).
+- **Watabou dungeons and cities** (1.7.0). The JSON export of One Page Dungeon or Medieval Fantasy City Generator goes on to Universal VTT, Tiled or a player copy.
 
 ```
+python scripts/mpw.py render my-map.png --forest "#4f8a63" --mountains "#a89f98" -o with-symbols.png
 python scripts/mpw.py import my-world.map --out my-world
 python scripts/mpw.py render my-world -o my-world.png --style fantasy
 ```

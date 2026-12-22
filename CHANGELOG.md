@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261221-6 · 2026-12-21 · 1.10.0: mountains, hills and trees on your own map picture
+- because: the drawn symbols of the fantasy style could only be had by redrawing the whole map, so a finished flat-coloured map stayed flat (wishlist W8).
+- files: scripts/mpw_texture.py, scripts/mpw_render.py, scripts/mpw.py, tests/test_texture.py, references/cli-render.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+`render PICTURE` draws peaks, hills and trees over a map picture, in areas named by colour, by pixel box or by outlines from `trace`. Lettering, lines and water stay clear. `--layer` writes the symbols alone on a clear ground. World and region maps drawn from a recipe do not change.
+
 ### C-20261221-5 · 2026-12-21 · 1.9.0: heights from a flat drawing, estimated
 - because: a map imported without heights got flat, low land, so its climate came out 5 to 8 degrees too warm, and some drawn lakes were lost (wishlist W6).
 - files: scripts/mpw_import.py, scripts/mpw.py, tests/test_import_heights.py, tests/test_import.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json

@@ -1080,12 +1080,13 @@ def poplar_avenues(rc, m, frame, st, sets, road_px, fields=(), lines=()):
     return o, len(kept)
 
 
-def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
+def relief_symbols(rc, m, frame, st, avoid=(), river_lines=(), area=None):
     """Pictorial peaks, foothills, hill arcs and forest clumps for the fantasy style, drawn back to front.
 
     Returns (svg lines, counts). Peaks go on the highest land and grow with height and map scale; foothills
     ring the ranges; arcs mark the remaining hills; trees gather in clumps on forest biomes, dense at the core.
     avoid: (x, y, r) circles in px kept clear (settlements).
+    area: levels, size and placing rule for symbols over a picture (mpw_texture.Area) in place of the recipe's.
     """
     x0, y0, s, Hs = frame
     seed = rc["seed"]
@@ -1100,6 +1101,10 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
     t_m = max(land[int(len(land) * 0.90)], 900.0 / G.ELEV_LAND)
     t_h = max(land[int(len(land) * 0.72)], 350.0 / G.ELEV_LAND)
     t_top = land[int(len(land) * 0.985)]
+    if area:
+        k, t_m, t_h, t_top = area.k, area.t_m, area.t_h, area.t_top
+    fits = area.ok if area else lambda kind, x, y, r: True      # noqa: E731
+    ground = area.paper if area else lambda x, y: st["landc"]   # noqa: E731
     forest = {G.BIOME_ID[b] for b in FOREST_BIOMES if b in G.BIOME_ID}
     pk, hl, tr = [], [], []
     rgrid = {}  # points along the drawn rivers by coarse px grid, for willows on banks
@@ -1122,14 +1127,19 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
         if h >= t_m:
             t = min(1.0, (h - t_m) / max(1e-9, hmax - t_m))
             hw = k * (5.5 + 9.0 * t ** 0.8 + 2.5 * G.u01(seed, 935, i)) * (1.35 if h >= t_top else 1.0)
-            pk.append((x, y, hw, i, h))
+            if fits(1, x, y, hw):
+                pk.append((x, y, hw, i, h))
         elif h >= t_h:
-            hl.append((x, y, k * (3.5 + 2.5 * G.u01(seed, 934, i)), i, h))
+            hw = k * (3.5 + 2.5 * G.u01(seed, 934, i))
+            if fits(2, x, y, hw):
+                hl.append((x, y, hw, i, h))
         elif bi[i] in forest:
             for j in range(3):
                 tx = cx + (G.u01(seed, 940 + j, i) - 0.5) * sp * 1.2
                 ty = cy + (G.u01(seed, 950 + j, i) - 0.5) * sp * 1.2
-                tr.append((tx, ty, k * (1.6 + 1.3 * G.u01(seed, 960 + j, i) ** 2), i * 3 + j, h))
+                hw = k * (1.6 + 1.3 * G.u01(seed, 960 + j, i) ** 2)
+                if fits(3, tx, ty, hw):
+                    tr.append((tx, ty, hw, i * 3 + j, h))
     # peaks: tallest first, a little noise in the order so ranges are not a lattice
     span = max(1e-9, hmax - t_m)
     pk = _pick(sorted(pk, key=lambda c: (-(c[4] + 0.6 * span * G.u01(seed, 939, c[3])), c[3])),
@@ -1169,7 +1179,7 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
     n_before = len(trees)
     trees = [c for c in trees if not stray_tree(cell_at(c[0], c[1]), oc, lk, H, t_h)]
     strays = n_before - len(trees)
-    ink, paper = st["ink"], st["landc"]
+    ink = st["ink"]
     o = ['<g class="relief-symbols" fill="none" stroke="%s" stroke-linejoin="round" stroke-linecap="round">' % ink]
     for x, y, w, i, h in sorted(arcs, key=lambda c: (c[1], c[3])):
         o.append('<path stroke-width="%.2f" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>'
@@ -1177,6 +1187,7 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
         o.append('<path stroke-width="0.5" d="M%.1f %.1fQ%.1f %.1f %.1f %.1f"/>'
                  % (x + w * 0.2, y - w * 0.4, x + w * 0.6, y - w * 0.3, x + w * 0.8, y - 0.3))
     for x, y, hw, i, h, ft in sorted(peaks, key=lambda c: (c[1], c[3])):
+        paper = ground(x, y)
         ht = hw * ((0.75 if ft else 1.0) + 0.45 * G.u01(seed, 936, i))
         tx = x + (G.u01(seed, 937, i) - 0.5) * hw * 0.6
         top = y - ht
@@ -1207,6 +1218,7 @@ def relief_symbols(rc, m, frame, st, avoid=(), river_lines=()):
     counts_sp = dict(pine=0, willow=0, broadleaf=0)
     for x, y, r, i, h in sorted(trees, key=lambda c: (c[1], c[3])):
         cy = y - 0.9 * k - r
+        paper = ground(x, y)
         kind = tree_species(h, t_h, near_river(rgrid, x, y, sp, WILLOW_BANK * sp))
         counts_sp[kind] += 1
         if kind == "pine":  # narrow cone on a short trunk, toward the peaks
@@ -1634,7 +1646,7 @@ def find_browser():
     return mpw.find_browser()
 
 
-def svg_to(svg_path, out, browser=None, timeout=120):
+def svg_to(svg_path, out, browser=None, timeout=120, clear=False):
     """SVG to PNG or PDF with headless Chrome or Edge."""
     browser = browser or find_browser()
     if not browser:
@@ -1661,6 +1673,8 @@ def svg_to(svg_path, out, browser=None, timeout=120):
             scale = float(os.environ.get("MAPWRIGHT_PNG_SCALE", "1") or 1)
             if scale != 1:
                 args.append("--force-device-scale-factor=%g" % scale)
+            if clear:                    # keep the ground transparent
+                args.append("--default-background-color=00000000")
             args += ["--window-size=%d,%d" % (w, h), "--screenshot=" + out_abs, url]
         if os.path.exists(out_abs):
             os.remove(out_abs)
@@ -1672,7 +1686,7 @@ def svg_to(svg_path, out, browser=None, timeout=120):
     return out
 
 
-def write_out(svg, out):
+def write_out(svg, out, clear=False):
     ext = os.path.splitext(out)[1].lower()
     if ext not in (".svg", ".png", ".pdf"):
         raise ValueError("-o wants .svg, .png or .pdf")
@@ -1685,7 +1699,7 @@ def write_out(svg, out):
         p = os.path.join(tmp, "map.svg")
         with open(p, "w", encoding="utf-8", newline="\n") as f:
             f.write(svg)
-        return svg_to(p, out)
+        return svg_to(p, out, clear=True) if clear else svg_to(p, out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

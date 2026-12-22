@@ -40,7 +40,7 @@ Pick one before building. Option 2 is the closest to what `gen tectonic` already
 
 | # | Request | Today (1.5.0) | Gap |
 |---|---|---|---|
-| W8 | An accessible way to give a map texture: hills, mountains and trees. These take long practice to draw by hand, so many maps stay flat colour | Partly. `render --style fantasy` and `limned` draw peaks, hills, forests and shore ripples from a recipe, with no third-party art | The symbols cannot be laid over an imported map. That needs W1, or a lighter path: land, relief and forest outlines from `trace` as the only input |
+| W8 | An accessible way to give a map texture: hills, mountains and trees. These take long practice to draw by hand, so many maps stay flat colour | Shipped in 1.10.0: `render PICTURE --mountains --hills --forest` draws the fantasy style's symbols over any map picture, in areas named by colour, box or `trace` outline, or as a clear layer. `render --style fantasy` and `limned` work on an imported map since 1.6.0 | The user names the areas. Roads in colours other than ink or blue are not avoided |
 
 ## Projections
 

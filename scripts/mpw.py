@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2234,8 +2234,39 @@ def cmd_relief(a):
             print("warning: " + w)
 
 
+TEXTURE = ("mountains", "hills", "forest")
+
+
+def _render_picture(a, r):
+    """Symbols over a map picture."""
+    import mpw_texture
+    try:
+        boxes = [tuple(float(v) for v in b.split(",")) for b in a.ignore or ()]
+        if any(len(b) != 4 for b in boxes):
+            raise ValueError("--ignore wants x0,y0,x1,y1 in pixels")
+        if a.ink:
+            _read().parse_hex(a.ink)
+        svg, info = mpw_texture.draw(a.dir, {k: getattr(a, k) for k in TEXTURE}, seed=a.seed, size=a.symbol_size,
+                                     ink=a.ink, layer=a.layer, ignore=boxes, cover=a.cover, tol=a.tol)
+        r.write_out(svg, a.out, clear=a.layer)
+    except (ValueError, RuntimeError, OSError) as e:
+        die(str(e))
+    info["out"] = a.out
+    if a.json:
+        print(json.dumps(info, indent=1))
+        return
+    print("wrote %s: %d peaks, %d hills, %d trees%s" % (a.out, info["peaks"], info["hills"], info["trees"],
+                                                        " on a clear layer" if a.layer else " over the picture"))
+    if not info["peaks"] + info["hills"] + info["trees"]:
+        print("note: nothing fitted; --cover draws over ink and water, --symbol-size makes the symbols smaller")
+
+
 def cmd_render(a):
     r = _render()
+    if os.path.isfile(a.dir):
+        return _render_picture(a, r)
+    if any(getattr(a, k) for k in TEXTURE):
+        die("--mountains, --hills and --forest draw over a picture; a recipe folder places its own (--style fantasy)")
     _need_recipe(a.dir)
     if _kind(a.dir) in SPACE:
         try:
@@ -2952,8 +2983,20 @@ def build_parser():
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_sky)
 
-    s = sub.add_parser("render", help="recipe folder to a print map (.svg, or .png/.pdf via headless Chrome or Edge)")
-    s.add_argument("dir")
+    s = sub.add_parser("render", help="recipe folder to a print map (.svg, or .png/.pdf via headless Chrome or Edge), "
+                                      "or a map picture with drawn mountains, hills and trees")
+    s.add_argument("dir", help="recipe folder, or a map picture to draw symbols on")
+    for what in TEXTURE:
+        s.add_argument("--" + what, action="append", metavar="AREA",
+                       help="picture: where to draw %s: a colour #rrggbb, a box x0,y0,x1,y1 in pixels or a GeoJSON "
+                            "file of outlines from `trace` (repeatable)" % what)
+    s.add_argument("--layer", action="store_true", help="picture: only the symbols, on a clear ground")
+    s.add_argument("--symbol-size", type=float, default=1.0, help="picture: symbol size, 0.3 to 5 (default 1)")
+    s.add_argument("--ink", help="picture: #rrggbb of the pen (default dark brown)")
+    s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1", help="picture: pixel box to keep free of symbols")
+    s.add_argument("--cover", action="store_true", help="picture: draw over lettering, lines and water too")
+    s.add_argument("--tol", type=float, default=40.0, help="picture: RGB distance for a colour")
+    s.add_argument("--seed", type=int, default=1, help="picture: another arrangement of the symbols")
     s.add_argument("-o", "--out", required=True)
     s.add_argument("--title")
     s.add_argument("--view", choices=("schematic", "scale", "log", "texture", "globe"),
