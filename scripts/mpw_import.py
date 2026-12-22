@@ -971,7 +971,7 @@ def read_list(path, base):
             x, y, size = float(r["x"]), float(r["y"]), float(r.get("population") or LIST_SIZE.get(kind, 0))
         except (KeyError, ValueError):
             raise ValueError("%s line %d: x, y and population must be numbers" % (where, n))
-        if not name:
+        if not name and kind not in LIST_SIZE:
             raise ValueError("%s line %d: no name" % (where, n))
         if not (0 <= x <= base.px[0] and 0 <= y <= base.px[1]):
             raise ValueError("%s line %d: %g,%g lies outside the picture (%d x %d)" % ((where, n, x, y) + base.px))
@@ -1494,7 +1494,7 @@ def place_cells(M, places, ok, limit):
         if not hit or len(out) >= limit:
             continue
         name, k = p["name"], 2
-        while name.lower() in names:
+        while name and name.lower() in names:
             name = "%s %d" % (p["name"], k)
             k += 1
         names.add(name.lower())
@@ -1567,6 +1567,10 @@ def build(data, out, version, language=None, keep=None):
         ok = [not ocean[c] and hyd["lake"][c] < 0 for c in range(n)]
         fixed, left = place_cells(M, data["places"], ok, p["max_places"])
         recipe["import"]["places_left_out"] = left
+        if any(not q["name"] for q in fixed):           # a dot that nobody named
+            namer = mpw_names.Namer(lang, [q["name"] for q in fixed if q["name"]])
+            for q in fixed:
+                q["name"] = q["name"] or namer.name("settlement", (seed, q["cell"]))
     if keep is not None:
         keep.update(M=M, H=H, hyd=hyd, thr=thr, forced=down, outlets=outl, open_edge=True, drawn=bool(data["rivers"]),
                     window=(0.0, 0.0, w, h))
@@ -1695,6 +1699,9 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                 rivers=[rnd(ln) for ln in base.rivers or []], names=_name_cells(M, base),
                 places=[dict(x=round(p["x"], 2), y=round(p["y"], 2), name=p["name"], size=p["size"])
                         for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
+    bare = sum(1 for q in data["places"] if not q["name"])
+    if bare:
+        notes.append("%d towns on the map have no name in the list and got a new one" % bare)
     if base.pointed:
         data["pointed"] = base.pointed
     if base.seats and not base.realm:

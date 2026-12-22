@@ -197,7 +197,7 @@ class Realms(unittest.TestCase):
     def test_a_list_with_a_mistake_names_the_line(self):
         pic = self.drawn()
         for row, said in (("town,900,20,Far", "line 2: 900,20 lies outside"), ("inn,90,90,Boar", "line 2: kind 'inn'"),
-                          ("town,a,20,Far", "line 2: x, y"), ("town,90,90,", "line 2: no name")):
+                          ("town,a,20,Far", "line 2: x, y"), ("realm,90,90,", "line 2: no name")):
             with self.assertRaisesRegex(ValueError, said):
                 I.run_import([pic, self.places(row)], self.path("bad"), cells=2000)
         with self.assertRaisesRegex(ValueError, "goes after"):

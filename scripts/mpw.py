@@ -1426,7 +1426,16 @@ def cmd_read(a):
         die("no such image: " + a.image)
     g = _gcps(R, a)
     try:
-        if a.prompt:
+        if a.towns:
+            import mpw_towns
+            boxes = [tuple(float(v) for v in b.split(",")) for b in a.ignore or ()]
+            if any(len(b) != 4 for b in boxes):
+                raise ValueError("--ignore wants x0,y0,x1,y1 in pixels")
+            found, sheets = mpw_towns.write(a.image, a.towns, boxes)
+            out = dict(towns=len(found), list=a.towns, close_ups=sheets,
+                       next="read the names off the close-ups into the list, numbered in its order; delete rows that are no "
+                            "town, add what was missed; then `import PICTURE LIST`. A town left without a name gets a new one")
+        elif a.prompt:
             out = R.agent_prompt(a.image)
         elif a.answers:
             with open(a.answers, encoding="utf-8") as f:
@@ -1441,7 +1450,7 @@ def cmd_read(a):
                 if len(box) != 4:
                     raise ValueError("--legend wants x0,y0,x1,y1 in pixels")
             out = R.read_report(a.image, g, a.units, write_world=a.world, legend=box)
-    except ValueError as e:
+    except (ValueError, OSError) as e:
         die(str(e))
     print(R.dumps(out))
 
@@ -2938,6 +2947,9 @@ def build_parser():
     s.add_argument("--world", action="store_true", help="write a world file beside the image from the GCP fit")
     s.add_argument("--legend", metavar="X0,Y0,X1,Y1", help="pixels around the legend, when it is not found or the picture is a "
                                                              "poor JPEG; the colours of its swatches are listed")
+    s.add_argument("--towns", metavar="FILE.csv", help="find the dots of towns and list them for `import`, with a picture of numbered "
+                                                       "close-ups beside it to read the names from")
+    s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1", help="--towns: a box in pixels to skip, such as a legend (repeat for more)")
     s.add_argument("--prompt", action="store_true", help="print the checklist for an agent's own vision to fill in")
     s.add_argument("--answers", help="JSON answers from --prompt to check against the picture")
     s.set_defaults(fn=cmd_read)

@@ -31,7 +31,7 @@ class Marks:
         self.mime = next((m for t, m in TYPES if self.raw.startswith(t)), None)
         if self.mime is None:
             raise ValueError("%s: save the picture as PNG, JPEG or WebP first" % os.path.basename(src))
-        self.lock, self.pictures, self.done, self.posts = threading.Lock(), {}, False, {"/import": self.run}
+        self.lock, self.pictures, self.done, self.posts = threading.Lock(), {}, False, {"/import": self.run, "/towns": self.towns}
 
     def picture(self, style):
         with self.lock:
@@ -51,6 +51,15 @@ class Marks:
             raise ValueError("a mark lies outside the picture")
         return [round(x, 1), round(y, 1)]
 
+    def towns(self, q):
+        """The dots of towns outside the boxes, for the person to name."""
+        import mpw_towns
+        boxes = []
+        for x0, y0, x1, y1 in q.get("ignore") or ():
+            a, b = self._at(x0, y0), self._at(x1, y1)
+            boxes.append([min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])])
+        return dict(towns=[dict(kind=k, x=x, y=y) for k, x, y in mpw_towns.towns(R.load_image(self.src), boxes)])
+
     def command(self, q):
         """The marks as the arguments of `import`, and the files they need: {path: text}."""
         if not isinstance(q, dict):
@@ -60,7 +69,7 @@ class Marks:
             kind, name = str(p.get("kind")), " ".join(str(p.get("name") or "").split())
             if kind not in KINDS:
                 raise ValueError("%r is not a kind of place" % kind)
-            if not name:
+            if not name and kind not in I.LIST_SIZE:
                 raise ValueError("a %s has no name yet" % kind)
             places.append([kind] + self._at(p["x"], p["y"]) + [name[:80]])
         if places:
