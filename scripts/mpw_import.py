@@ -30,7 +30,8 @@ STEP = 2e-5             # least drop per cell along a drawn river, height units 
 LAKE_DEPTH = 0.01       # depth given to a drawn lake, height units (30 m)
 GAP = 3                 # a drawn river may be bridged over this many cells to the next water
 MAX_PLACES = 150
-IMPORT_VERSION = "import-2"     # import-1 had a placeholder where import-2 estimates heights
+IMPORT_VERSION = "import-3"     # import-1 had a placeholder where import-2 estimates heights; import-3 keeps lakes on low ground beside a river,
+#                                 and the names of lakes and rivers that a town has too
 STEEP = (300.0, 200.0, 1500.0)  # metres per km at 1 km2 drained: no marks on the map; off the marks; on them
 HILLY = (500.0, 150.0)  # the same on hill symbols, and off all symbols on a map that has them
 SPARSE = 0.08           # marks on less of the land than this (a few labels) say nothing about the rest
@@ -141,9 +142,8 @@ def blobs(mask, w, h, value=1, diagonal=True):
     return out
 
 
-def fill_rings(rings, w, h, sx, sy, mask=None):
-    """Even-odd scanline fill of rings (frame units; sx, sy pixels per unit) into a mask."""
-    mask = mask or [bytearray(w) for _ in range(h)]
+def spans(rings, w, h, sx, sy):
+    """Even-odd scanlines of rings (frame units; sx, sy pixels per unit): (row, first pixel, the one after the last)."""
     cross = {}
     for ring in rings:
         pts = [(p[0] * sx, p[1] * sy) for p in ring]
@@ -159,8 +159,17 @@ def fill_rings(rings, w, h, sx, sy, mask=None):
     for y, xs in cross.items():
         xs.sort()
         for a, b in zip(xs[::2], xs[1::2]):
-            for x in range(max(0, int(math.ceil(a - 0.5))), min(w, int(math.ceil(b - 0.5)))):
-                mask[y][x] = 1
+            a, b = max(0, int(math.ceil(a - 0.5))), min(w, int(math.ceil(b - 0.5)))
+            if a < b:
+                yield y, a, b
+
+
+def fill_rings(rings, w, h, sx, sy, mask=None):
+    """Even-odd fill of rings into a mask."""
+    mask = mask or [bytearray(w) for _ in range(h)]
+    for y, a, b in spans(rings, w, h, sx, sy):
+        for x in range(a, b):
+            mask[y][x] = 1
     return mask
 
 
@@ -596,7 +605,7 @@ def read_geojson(path, opts, base=None):
     if feats is None:
         raise ValueError("%s: not a GeoJSON Feature or FeatureCollection" % os.path.basename(path))
     land, lakes, coast, rivers, places, names = [], [], [], [], [], []
-    tiles = []                                  # rings of a cell export, filled in one go: its cells never overlap
+    tiles, cells = [], []                       # rings of a cell export, filled in one go: its cells never overlap
     realms, called, claimed = {}, {}, []        # polygons by realm number, its name, polygons that are land only as realms
     peaks = dict(Polygon=[], LineString=[], Point=[])
     for f in feats:
@@ -610,6 +619,9 @@ def read_geojson(path, opts, base=None):
                 continue
         who = pr.get("state")
         if isinstance(who, int) and not isinstance(who, bool) and _parts(g, "Polygon"):    # one cell of Azgaar's cell export
+            high = pr.get("height")
+            cells.append((_parts(g, "Polygon")[0][0], high if isinstance(high, (int, float)) else None, pr.get("biome"),
+                          bool(words & (LAKE_WORDS | {"ocean", "sea"}))))
             if who > 0 and not words & (LAKE_WORDS | {"ocean", "sea"}):
                 realms.setdefault(who, []).extend(_parts(g, "Polygon"))
             if not words & (LAKE_WORDS | {"ocean", "sea"}):
@@ -720,10 +732,13 @@ def read_geojson(path, opts, base=None):
             part = fill_rings([ring(r) for r in poly], L.pw, L.ph, sx, sy)
             for y in range(L.ph):
                 for x in range(L.pw):
-                    if part[y][x] and (L.water is None or m[y][x]):
+                    if part[y][x] and (L.water is None or m[y][x] or tiles):       # in a cell export a lake is a gap in the land
                         L.lake[y][x] = 1
                         if L.water is not None:
                             L.water[y][x] = 1
+    if tiles:
+        import mpw_azgaar
+        mpw_azgaar.cell_layers(L, [(ring(r), v, b, wet) for r, v, b, wet in cells])
     if realms:
         L.realm, L.realm_names = [[0] * L.pw for _ in range(L.ph)], called
         for who, polys in sorted(realms.items()):
@@ -904,7 +919,14 @@ def read_azgaar(path, opts):
         L.realm = [[0] * L.pw for _ in range(L.ph)]
         for i, rings in sorted(shapes.items()):
             _claim(L.realm, fill_rings([r for r in rings if len(r) > 2], L.pw, L.ph, L.pw / fw, L.ph / fh), i)
-    _packed_layers(L, k, rec, grid, hs, s, streams)
+    pts = _packed_layers(L, k, rec, grid, hs, s, streams)
+    if L.lake is not None and any(map(any, L.lake)):
+        import mpw_azgaar
+        try:
+            told = json.loads(rec[12])
+        except (IndexError, ValueError):
+            told = []
+        mpw_azgaar.lakes(L, k, pts, grid, hs, fid, told, exp, cell)
     if not L.rivers:
         L.notes.append("this save has no drawn river layer, so rivers are computed from the heights unless a later input "
                        "has them; to keep yours, export the rivers as GeoJSON and add that file")
@@ -916,7 +938,7 @@ def read_azgaar(path, opts):
 
 
 def _packed_layers(L, k, rec, grid, hs, settings, streams):
-    """Rivers, borders and biomes by packed cell, for the layers the save does not hold as drawings."""
+    """Rivers, borders and biomes by packed cell, for the layers the save does not hold as drawings. Gives the places of the cells."""
     import mpw_azgaar
     try:
         ints = lambda i: [int(float(v)) for v in rec[i].split(",")]     # noqa: E731
@@ -927,11 +949,12 @@ def _packed_layers(L, k, rec, grid, hs, settings, streams):
             listed = json.loads(rec[3])
         names = [b.get("name") for b in listed] if listed else rec[3].split("|")[2].split(",")
     except (IndexError, KeyError, ValueError, TypeError, AttributeError):
-        return
+        return None
     if len(pts) != len(state) or len(pts) != len(biome):        # another packing rule: leave it
         L.notes.append("the packed cells of this save could not be placed, so what it says about borders, biomes and rivers is left out")
-        return
+        return None
     mpw_azgaar.add(L, k, pts, [hs[p[2]] >= 20 for p in pts], streams, state=state, biome=biome, biome_names=names)
+    return pts
 
 
 def _centre(outline):
@@ -1144,16 +1167,74 @@ def sample(L, M):
     for comp in blobs(L.lake, pw, ph, diagonal=False):
         if grid is None:
             grid = G.Grid(M["X"], M["Y"], M["sp"])
-            hit = set()
+            hit = {}
             for c, v in enumerate(out["lake"]):
                 if v:
-                    hit.add((min(pw - 1, int(M["X"][c] * sx)), min(ph - 1, int(M["Y"][c] * sy))))
-        if hit.isdisjoint(comp):
+                    hit.setdefault((min(pw - 1, int(M["X"][c] * sx)), min(ph - 1, int(M["Y"][c] * sy))), []).append(c)
+        own = sorted(c for p in comp for c in hit.get(p, ()))
+        if not own:
             cx, cy = sum(p[0] for p in comp) / len(comp) + 0.5, sum(p[1] for p in comp) / len(comp) + 0.5
             c = grid.near(cx / sx, cy / sy, 1)[0][1]
             if out["sd"][c] > 0:
                 out["lake"][c] = 1
+        elif len(own) > 1:
+            _join(M, out, own, [((x + 0.5) / sx, (y + 0.5) / sy) for x, y in comp])
     return out
+
+
+def _join(M, out, own, drawn):
+    """A drawn lake whose neck is narrower than a cell stays one lake: its parts are joined over at most GAP cells, as near to the
+    drawn water as can be. own: its cells; drawn: its pixels."""
+    nb, X, Y = M["nb"], M["X"], M["Y"]
+    off = {}
+
+    def cost(c):
+        if c not in off:
+            off[c] = 1.0 + min((X[c] - x) ** 2 + (Y[c] - y) ** 2 for x, y in drawn) / M["sp"] ** 2
+        return off[c]
+    left = set(own)
+    first = [min(left)]
+    left.discard(first[0])
+    for a in first:
+        for q in nb[a]:
+            if q in left:
+                left.discard(q)
+                first.append(q)
+    body = set(first)
+    while left:
+        best = {c: 0.0 for c in body}
+        prev, pq, goal = {}, [(0.0, 0, c) for c in sorted(body)], None
+        while pq:
+            d, k, c = heapq.heappop(pq)
+            if d > best[c]:
+                continue
+            if c in left:
+                goal = c
+                break
+            for q in nb[c]:
+                step = 0 if q in left else 1
+                if q in body or out["sd"][q] <= 0 or k + step > GAP or out["lake"][q] and q not in left:
+                    continue
+                v = d + (cost(q) if step else 0.0)
+                if v < best.get(q, 1e9):
+                    best[q], prev[q] = v, c
+                    heapq.heappush(pq, (v, k + step, q))
+        if goal is None:                # too far apart: this part goes its own way
+            goal = min(left)
+        c = goal
+        while c in prev:
+            c = prev[c]
+            if c not in body:
+                out["lake"][c] = 1
+                body.add(c)
+        part = [goal]
+        left.discard(goal)
+        for a in part:
+            for q in nb[a]:
+                if q in left:
+                    left.discard(q)
+                    part.append(q)
+        body.update(part)
 
 
 def base_heights(seed, M, data):
@@ -1265,9 +1346,10 @@ def _line_cells(line, grid, X, Y, nb, sp):
     return out
 
 
-def fit_water(M, H, lines, lake_flag, hold=True):
+def fit_water(M, H, lines, lake_flag, hold=True, lift=False):
     """Fit drawn rivers and lakes to the heights. Changes H in place. hold: a lake floor lies under every rim cell,
-    also under a second river along the shore (import-1 folders were built without).
+    also under a second river along the shore (import-1 folders were built without). lift: rivers beside a lake on low ground
+    are lifted until it is deep enough to be one, and so is all that runs into it (since import-3).
 
     Returns (down: river cell -> next cell, river cells, outlets, report)."""
     X, Y, nb, sp, border = M["X"], M["Y"], M["nb"], M["sp"], M["border"]
@@ -1403,6 +1485,7 @@ def fit_water(M, H, lines, lake_flag, hold=True):
     # drawn lakes: a hollow whose lowest rim is the drawn outlet, or the lowest land around it
     seen = set()
     lakes = 0
+    shores = []                         # (cells, surface, land around it)
     for s in range(n):
         if not lake[s] or s in seen:
             continue
@@ -1420,6 +1503,8 @@ def fit_water(M, H, lines, lake_flag, hold=True):
         if wet and len(wet) <= max(2, 0.1 * len(rim)):
             # the strip of land between this lake and the sea is thinner than a cell: make it land again
             cells = set(comp)
+            if lift:                     # the river out of the lake may end in that very cell
+                cells.update(down[a] for a in comp if down.get(a) in rim)
             for q in wet:
                 feeds = [a for a, t in down.items() if t == q]
                 sea = [t for t in nb[q] if ocean[t] and t not in wet]
@@ -1437,6 +1522,10 @@ def fit_water(M, H, lines, lake_flag, hold=True):
         flow_in = {q for q in rim if down.get(q) in inside}
         lakes += 1
         dry = [q for q in rim if not ocean[q]]
+        if lift:
+            for q in dry:
+                if q in river:
+                    H[q] = max(H[q], G.LAKE_MIN * (1.5 if q in wet else 2))
         if outs:
             top = max(H[q] for q in outs)
             for q in dry:
@@ -1455,6 +1544,23 @@ def fit_water(M, H, lines, lake_flag, hold=True):
             for q in dry:
                 if q not in river:
                     H[q] = max(H[q], G.LAKE_MIN * 2)
+        shores.append((inside, top, dry))
+    if lift and shores:                 # rivers into a lake end above its water, and so does everything up them
+        of = {a: i for i, (cells, _, _) in enumerate(shores) for a in cells}
+        full = [top for _, top, _ in shores]
+        for c in order:
+            t = down[c]
+            if t < 0 or ocean[t]:
+                continue
+            if c in of:
+                if of.get(t) != of[c]:
+                    full[of[c]] = max(full[of[c]], H[t])
+            else:
+                H[c] = max(H[c], (full[of[t]] if t in of else H[t]) + STEP)
+        for (_, was, dry), top in zip(shores, full):
+            for q in dry if top > was else ():
+                if q not in river and q not in of:
+                    H[q] = max(H[q], top + 4 * STEP)
     return down, river, outlets, dict(cells=len(drawn), bridged=bridged, extended=extended, lowered=cut,
                                       deepest_cut_m=round(worst * G.ELEV_LAND, 1), lakes=lakes)
 
@@ -1521,7 +1627,8 @@ def build(data, out, version, language=None, keep=None):
     if data["z"] is None and data["version"] != "import-1":
         H = estimate_heights(seed, M, H, data)
     drawn_lakes = data["layers"]["lakes"] == "imported"
-    down, river, outl, rep = fit_water(M, H, data["rivers"], data["lake"], data["version"] != "import-1")
+    since3 = data["version"].startswith("import-") and data["version"] not in ("import-1", "import-2")
+    down, river, outl, rep = fit_water(M, H, data["rivers"], data["lake"], data["version"] != "import-1", since3)
     ocean = [v < 0 for v in H]
     outl = edge_outlets(M, H, ocean, outl)
     if drawn_lakes or data["z"] is None:     # the only hollows wanted are the drawn lakes
@@ -1578,7 +1685,7 @@ def build(data, out, version, language=None, keep=None):
                     window=(0.0, 0.0, w, h))
     info = G.write_folder(out, recipe, M, H, hyd, temp, prec, biome, (0.0, 0.0, w, h), p["raster_px"],
                           trange=ex.get("trange"), places=fixed,
-                          given=[dict(kind=k, cell=c, name=v) for k, c, v in data["names"]] + data.get("pointed", []))
+                          given=[dict(kind=k, cell=c, name=v, votes=since3) for k, c, v in data["names"]] + data.get("pointed", []))
     if data["sources"] or not data.get("drift"):
         G.dump(os.path.join(out, "sources.json"), {"files": data["sources"], "note": "imported; the licence of the "
                                                    "source map applies"})

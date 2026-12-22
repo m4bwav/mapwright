@@ -2,21 +2,23 @@
 
     python ai-docs/tools/gallery_run.py WIKI_CLONE Gallery-Your-Own-Maps-Colours WORK_FOLDER
 
+Two pages with a comma between them run one after the other in the same folder, for a page that goes on with a folder of the first.
+
 Prints the commands that fail and writes out.json, {picture on the page: picture drawn now}. `serve` and exports of other tools are skipped."""
 import re,sys,os,subprocess,shlex,shutil,json
-K,page,work=sys.argv[1:4]; ROOT=os.getcwd(); os.makedirs(work,exist_ok=True)
-t=open(K+"/"+page+".md",encoding="utf-8").read()
+K,page,work=sys.argv[1:4]; ROOT=os.getcwd(); work=os.path.abspath(work); os.makedirs(work,exist_ok=True)
+t="\n".join(open(K+"/"+q+".md",encoding="utf-8").read() for q in page.split(","))
 items=re.finditer(r"!\[[^\]]*\]\(gallery/([^)]+)\)|```(\w*)\n(.*?)```|`([\w-]+\.csv)`",t,re.S)
 for m in re.finditer(r"```json\n(.*?)```",t,re.S):      # a file the page shows, named in the text before it; commands above it may use it
     name=re.findall(r"`([\w-]+\.(?:geo)?json)`",t[:m.start()])
     if name: open(work+"/"+name[-1],"w",encoding="utf-8",newline="\n").write(m.group(1))
+for m in re.finditer(r"```\w*\n(kind,.*?)```",t,re.S):  # and a table of names: the name stands before it, or in the command after it
+    name=re.findall(r"([\w-]+\.csv)",t[:m.start()])[-1:] or re.findall(r"([\w-]+\.csv)",t[m.end():])[:1]
+    if name: open(work+"/"+name[0],"w",encoding="utf-8",newline="\n").write(m.group(1))
 img=None; seen=set(); out={}; names=re.findall(r"([\w-]+\.csv)",t)
 for m in items:
     g,lang,body,_=(v or '' for v in m.groups())
     if g: img=g; continue
-    if body.startswith("kind,"):
-        want=[n for n in re.findall(r"import [^\n]*?([\w-]+\.csv)",t[m.end():])]
-        open(work+"/"+want[0],"w",encoding="utf-8",newline="\n").write(body); continue
     if lang not in ("sh",): continue
     for l in body.strip().split("\n"):
         a=shlex.split(l)

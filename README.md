@@ -12,7 +12,7 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 128 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 130 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
 **From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Then a map that came in as a picture, with its climates and with plates fitted to its land. Then two maps before and after `edit`. Last row: a map today, what its plates do in fifty million years, the map they leave, and a world made by moving plates from the start.
 
@@ -104,7 +104,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures, or the whole map in another projection |
-| More from a map you already have | `import` | Your picture, heightmap, GeoJSON or Azgaar map as a world folder: restyle it, zoom in, add climate, roads, realms and travel times. A Watabou dungeon or city export becomes a dungeon or city folder |
+| More from a map you already have | `import` | Your picture, heightmap, GeoJSON or Azgaar map as a world folder: restyle it, zoom in, add climate, roads, realms and travel times. A Watabou dungeon, city or village export becomes a dungeon or city folder |
 | Hills, mountains, trees or hexes on your own map | `render map.png` with `--mountains`, `--hills`, `--forest`, `--hexes 10km` | Your picture with drawn symbols in the colours or outlines you name, or where `import` found high ground and woods, and a numbered hex grid at its real scale, or those alone on a clear layer |
 | Open map data | `find`, `fetch` | Sources with their licence and a credit line |
 | The map in another tool | `export` | Unity, Unreal, Godot, Roblox, Tiled, Universal VTT, 3D print, print PDF |
@@ -172,9 +172,10 @@ The sample file holds invented lots, not real property lines. The same command a
 - **A detailed map inside one hex** (1.12.0). `gen hexcrawl --parent DIR --hex 0807` opens one hex of a hexcrawl, a world or a region into small hexes. Child maps made apart agree on the sides they share.
 - **A numbered hex grid at a real scale** (1.11.0). `--hexes 10km` lays hexes over your picture or over a world, region or city, numbered like a hexcrawl, and `--hex-table` lists what each one holds.
 - **Import a map made elsewhere** (1.6.0). A picture, a greyscale heightmap, GeoJSON outlines or an Azgaar `.map` save becomes a world folder, and every world command runs on it. It keeps the coast, rivers, lakes, towns and names it finds, works out the rest, and tells you which is which. `--ignore` skips a legend or title. See [Importing maps](references/importing-maps.md).
+- **Lakes that stay lakes** (1.43.0). An Azgaar map keeps its lakes at their own height with their names, and its rivers keep theirs. The save, the full JSON and the cells as GeoJSON all give the same world.
 - **Heights for a flat drawing** (1.9.0). They are estimated from the coast, the rivers and the mountains you point at, so relief and climate have something to stand on.
 - **Climate, currents, towns and realms at the map's real size** (1.8.0). `--km` states how wide it is. How well the results agree with a known original is measured in [TESTS.md](TESTS.md).
-- **Watabou dungeons and cities** (1.7.0). The JSON export of One Page Dungeon or Medieval Fantasy City Generator goes on to Universal VTT, Tiled or a player copy.
+- **Watabou dungeons, cities and villages** (1.7.0, villages 1.43.0). The JSON export of One Page Dungeon goes on to Universal VTT, Tiled or a player copy. A city or village keeps its houses, walls or palisade, fields and woods, and gets its gates and bridges.
 
 ```
 python scripts/mpw.py render my-map.png --forest "#4f8a63" --mountains "#a89f98" -o with-symbols.png

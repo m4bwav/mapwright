@@ -561,14 +561,26 @@ def name_features(m, hum, lang, parent=None):
     namer.used.update(e["name"].lower() for es in given.values() for e in es)
     pointed = _pointed(m, nb, [e for e in hum.get("given") or () if "cell" not in e])
     namer.used.update(v.lower() for v in pointed.values())
-    spent = set()
+    spent = {}                          # a name in small letters: the kind of thing that has it
 
     def imported(kind_set, cells):
-        for c in sorted(given.keys() & set(cells)) if given else ():
-            for e in given[c]:
-                if e["kind"] in kind_set and e["name"].lower() not in spent:
-                    spent.add(e["name"].lower())
-                    return e["name"]
+        own = [e for c in sorted(given.keys() & set(cells)) for e in given[c] if e["kind"] in kind_set] if given else []
+        if own and own[0].get("votes"):     # the name most of its cells carry: a side river touches the main one with a cell or two
+            count = {}
+            for e in own:
+                count[e["name"]] = count.get(e["name"], 0) + 1
+            own = sorted({e["name"]: e for e in reversed(own)}.values(), key=lambda e: -count[e["name"]])
+        for e in own:
+            name = e["name"]
+            if name.lower() not in spent:
+                spent[name.lower()] = e["kind"]
+                return name
+            if e.get("votes") and spent[name.lower()] != e["kind"] and e["kind"] in ("lake", "river") and e["kind"] not in name.lower():
+                name = ("Lake %s" if e["kind"] == "lake" else "%s River") % name        # a town has it too: Lake Bren beside Bren
+                if name.lower() not in spent and name.lower() not in namer.used:
+                    spent[name.lower()] = e["kind"]
+                    namer.used.add(name.lower())
+                    return name
         return None
 
     def assign(kind_set, kind, fid, cells, anchor, layer):
@@ -591,7 +603,7 @@ def name_features(m, hum, lang, parent=None):
     for s in hum["sets"]:
         if s.get("name"):
             namer.used.add(s["name"].lower())
-            spent.add(s["name"].lower())
+            spent[s["name"].lower()] = "settlement"
             nm = s["name"]
             pe = pset.get(s.get("parent_id"), {})
             gen = s.pop("generic", None) or pe.get("generic")

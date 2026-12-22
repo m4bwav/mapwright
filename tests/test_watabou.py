@@ -60,6 +60,24 @@ CITY = dict(type="FeatureCollection", features=[
                      dict(type="Polygon", name="Westgate", coordinates=[[[-160, -40], [-100, -40], [-100, 40], [-160, 40]]])]),
     dict(type="MultiPolygon", id="water", coordinates=[[[[100, -500], [800, -500], [800, 500], [100, 500]]]])])
 
+# a village: its river is an area, its palisade a row of lines that meet at the gate, and it names no walls or districts
+VILLAGE = dict(type="FeatureCollection", features=[
+    dict(type="Feature", id="values", roadWidth=7, wallThickness=0.7, generator="vg", version="1.6.10"),
+    dict(type="Polygon", id="earth", coordinates=[sq(0, 0, 200)]),
+    dict(type="MultiPolygon", id="buildings", coordinates=[[sq(20, 30, 5)], [sq(-20, 30, 5)], [sq(0, 60, 4)]]),
+    dict(type="MultiPolygon", id="prisms", coordinates=[]),
+    dict(type="MultiPoint", id="trees", coordinates=[[-150, 70], [150, 90]]),
+    dict(type="GeometryCollection", id="roads",
+         geometries=[line(1.4, [0, 10], [0, 60], [0, 200]), line(1.4, [0, 10], [5, -40], [5, -200]),
+                     line(1.4, [0, 10], [-60, -20], [-60, -60])]),                    # the third ends in the river
+    dict(type="GeometryCollection", id="planks", geometries=[]),
+    dict(type="MultiPolygon", id="water", coordinates=[[[[-200, -70], [200, -70], [200, -50], [-200, -50]]]]),
+    dict(type="MultiPoint", id="extendable", coordinates=[[-200, -70]]),
+    dict(type="MultiPolygon", id="squares", coordinates=[[sq(0, 0, 10)]]),
+    dict(type="MultiLineString", id="palisade",
+         coordinates=[[[-50, 40], [-30, 60], [0, 60]], [[0, 60], [30, 60], [50, 40]]]),
+    dict(type="MultiPolygon", id="fields", coordinates=[[sq(-120, 120, 30)]])])
+
 
 class Watabou(unittest.TestCase):
     def setUp(self):
@@ -118,6 +136,9 @@ class Watabou(unittest.TestCase):
         for word in ("hoard", "draught", "secret door\"", "Nobody"):
             self.assertNotIn(word, text)
         self.assertEqual([n["ref"] for n in P.load(copy, "grid.json")["notes"]], ["1"])
+        said = self.cli("check", copy).stdout                      # a handout has no recipe to make it from
+        self.assertNotIn("FAIL", said)
+        self.assertIn("a player copy is a handout", said)
 
     def test_city(self):
         out, said = self.bring(CITY, "port_ash")
@@ -133,10 +154,79 @@ class Watabou(unittest.TestCase):
                          [[[100, 100], [-100, 100], [-100, -100], [100, -100]]])
         self.assertEqual(sorted(f["geometry"]["coordinates"] for f in by["gate"])[0], [-100, 10])
         self.assertEqual(len(by["gate"]), 2)
-        self.assertEqual((len(by["pier"]), len(by["bridge"])), (1, 1))
+        self.assertEqual(len(by["pier"]), 1)
+        # one bridge of the export, and one where a road crosses the river: 20 m of water and a metre more at each end
+        self.assertEqual([f["geometry"]["coordinates"] for f in by["bridge"]],
+                         [[[-65, -20], [-35, -20]], [[-39, 10], [-61, 10]]])
+        self.assertIn("1 bridge", said)
+        self.assertIn("1 bridge, where a road crosses the water", said)
         self.assertEqual({f["properties"]["name"]: f["properties"]["inside"] for f in by["district"]},
                          {"Old Town": True, "Westgate": False})
         self.cli("render", out, "--style", "fantasy", "-o", os.path.join(self.t, "c.svg"))
+
+    def test_village(self):
+        out, said = self.bring(VILLAGE, "hervey_s_crossing")
+        self.assertIn("village Hervey's Crossing", said)
+        self.assertIn("computed: 1 gate, where a road meets the wall; 1 bridge", said)
+        self.assertNotIn("left out", said)
+        got = self.cli("check", out).stdout
+        self.assertNotIn("FAIL", got)
+        self.assertIn("a road ends in the water", got)
+        rc, by = P.load(out, "recipe.json"), {}
+        self.assertEqual((rc["kind"], rc["import"]["kind"], rc["extent"]),
+                         ("city", "fantasy village", [-200, -200, 200, 200]))
+        for f in P.load(out, "features.geojson")["features"]:
+            by.setdefault(f["properties"]["kind"], []).append(f)
+        self.assertEqual([f["properties"]["part"] for f in by["wall"]], ["palisade", "palisade"])
+        self.assertEqual([f["geometry"]["coordinates"] for f in by["gate"]], [[0, 60]])
+        self.assertEqual([f["geometry"]["coordinates"] for f in by["bridge"]], [[[5, -49], [5, -71]]])
+        for style in ("ink-and-parchment", "blueprint", "fantasy"):
+            svg = os.path.join(self.t, style + ".svg")
+            self.cli("render", out, "--style", style, "-o", svg)
+            with open(svg, encoding="utf-8") as f:
+                s = f.read()
+            self.assertEqual((s.count('class="palisade"'), s.count('class="bridge"')), (2, 1), style)
+
+    def test_the_check_misses_a_bridge(self):
+        out, _ = self.bring(VILLAGE, "ford")
+        bar = lambda: [b for b in WB.city_bars(out) if "bridges" in b[0]][0]  # noqa: E731
+        self.assertTrue(bar()[1], bar())
+        fc = P.load(out, "features.geojson")
+        fc["features"] = [f for f in fc["features"] if f["properties"]["kind"] != "bridge"]
+        P.dump(os.path.join(out, "features.geojson"), fc)
+        self.assertFalse(bar()[1], bar())
+
+    def test_a_folder_of_the_first_reader(self):
+        # a folder written before villages were known holds no palisade and no computed bridge, and still checks
+        for doc, name in ((VILLAGE, "v"), (CITY, "c")):
+            out, _ = self.bring(doc, name)
+            data = P.load(out, "import.json")
+            data["version"] = "watabou-1"
+            for k in ("palisade", "earth", "unknown"):
+                del data["source"][k]
+            old = os.path.join(self.t, name + "-old")
+            WB.build(data, old, "1.42.0")
+            kinds = [(f["properties"]["kind"], f["properties"].get("part")) for f in P.load(old, "features.geojson")["features"]]
+            self.assertNotIn(("wall", "palisade"), kinds)
+            self.assertEqual(sum(k == "bridge" for k, _ in kinds), 1 if name == "c" else 0)
+            self.assertNotIn("FAIL", self.cli("check", old).stdout)
+
+    def test_unknown_parts_are_named(self):
+        doc = dict(VILLAGE, features=VILLAGE["features"] + [dict(type="MultiPoint", id="wells", coordinates=[[1, 1]])])
+        self.assertIn("does not know, left out: wells", self.bring(doc, "wells")[1])
+
+    def test_a_road_over_water_with_an_island(self):
+        lake = [[[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]], [[40, 40], [60, 40], [60, 60], [40, 60], [40, 40]]]
+        self.assertEqual(WB._over_water([[-10, 50], [110, 50]], [lake]), [[[0, 50], [40, 50]], [[60, 50], [100, 50]]])
+        self.assertEqual(WB._over_water([[-10, 50], [20, 50], [20, 110]], [lake]), [[[0, 50], [20, 50], [20, 100]]])
+        self.assertEqual(WB._over_water([[-10, 50], [30, 50]], [lake]), [])             # it ends in the water
+        self.assertEqual(WB._over_water([[30, 50], [-10, 50]], [lake]), [])             # and it begins there
+
+    def test_name_from_the_file(self):
+        for path, name in (("a/hervey_s_crossing.json", "Hervey's Crossing"), ("asa_s_sail.json", "Asa's Sail"),
+                           ("port_ash.json", "Port Ash"), ("trunwick.json", "Trunwick"), ("st_james_s.json", "St James's"),
+                           ("s_hertogen.json", "S Hertogen")):
+            self.assertEqual(WB.name_of(path), name)
 
     def test_check_sees_a_lost_building(self):
         out, _ = self.bring(CITY, "port")

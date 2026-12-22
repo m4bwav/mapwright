@@ -70,6 +70,42 @@ def packed(grid, h, t, f):
     return out
 
 
+def level(q, shore):
+    """Height of the water in a lake, in the generator's units. It lies just under the lowest cell of the shore; older
+    versions leave it out. shore: heights around the lake."""
+    v = q.get("height")
+    return float(v) if v is not None else min((h for h in shore if h >= SEA), default=SEA) - 0.1
+
+
+def lakes(L, k, pts, grid, hs, f, features, exp, at):
+    """Give the lakes of a save their water level and their names. The heights of a save put every lake at sea level.
+    pts: packed cells, or None; f: feature of each grid cell; at: rows of grid cells, one for each pixel of L."""
+    p, wide = grid["points"], int(grid.get("cellsX") or 0)
+    own = {q["i"]: [] for q in grid.get("features") or [] if isinstance(q, dict) and q.get("type") == "lake"}
+    for c, i in enumerate(f):
+        if i in own:
+            own[i].append(c)
+    said = {}                                   # the grid numbers its lakes anew, so the shore tells which is which
+    for q in features or [] if pts else []:
+        if isinstance(q, dict) and q.get("type") == "lake":
+            around = [pts[c] for c in [q.get("firstCell")] + (q.get("shoreline") or []) if isinstance(c, int) and 0 <= c < len(pts)]
+            far = {i: sum(min(math.hypot(p[c][0] - a[0], p[c][1] - a[1]) for c in cells) for a in around) for i, cells in own.items() if cells}
+            i = min(far, key=far.get, default=None)
+            if around and i is not None and far[i] < 2.5 * float(grid["spacing"]) * len(around):
+                said[i] = q
+    high = {}
+    for i, cells in own.items():
+        near = {c + a + b * wide for c in cells for a in (-1, 0, 1) for b in (-1, 0, 1)} if wide else ()
+        high[i] = level(said.get(i, {}), [hs[c] for c in near if 0 <= c < len(hs) and f[c] != i])
+    for y, row in enumerate(at):
+        for x, c in enumerate(row):
+            if L.lake[y][x] and f[c] in high:
+                L.z[y][x] = max(0.0, high[f[c]] - 18.0) ** exp
+                name = said.get(f[c], {}).get("name")
+                if name:
+                    L.names.append(("lake", (x + 0.5) * L.w / L.pw, (y + 0.5) * L.h / L.ph, name))
+
+
 def add(L, k, pts, land, rivers=(), state=None, biome=None, biome_names=()):
     """Fill the rivers, realms and biomes L lacks from packed cells. pts: places in the units of the source, k: frame units
     in one of them, land: is a cell land, rivers: lists of cells, state and biome: a number for each cell."""
@@ -153,7 +189,9 @@ def read_json(path, opts):
     pts = [(float(c["p"][0]), float(c["p"][1])) for c in cells]
     kind = {q["i"]: q.get("type") for q in pack.get("features") or [] if isinstance(q, dict)}
     grid = d.get("grid") or {}
-    more = [(p, c["h"]) for p, c in zip(grid.get("points") or (), grid.get("cells") or ()) if c["h"] < SEA]      # the deep sea
+    inland = {q["i"] for q in grid.get("features") or [] if isinstance(q, dict) and q.get("type") == "lake"}
+    more = [(p, c["h"]) for p, c in zip(grid.get("points") or (), grid.get("cells") or ())      # the deep sea; the middle of a lake
+            if c["h"] < SEA and c.get("f") not in inland]                                       # is no packed cell either
     px, hs = [p[0] * k for p in pts] + [p[0] * k for p, _ in more], [c["h"] for c in cells] + [v for _, v in more]
     py = [p[1] * k for p in pts] + [p[1] * k for p, _ in more]
     near = G.Grid(px, py, math.sqrt(fw * fh / len(px)) * 1.5)
@@ -173,10 +211,41 @@ def read_json(path, opts):
     names = bio.get("name") or [] if isinstance(bio, dict) else [b.get("name") for b in bio]
     add(L, k, pts, [c["h"] >= SEA for c in cells], pack.get("rivers") or (), [c.get("state") or 0 for c in cells],
         [c.get("biome") or 0 for c in cells], names)
-    for q in pack.get("features") or []:
-        if isinstance(q, dict) and q.get("type") == "lake" and q.get("name"):
-            own = [i for i, c in enumerate(cells) if c.get("f") == q["i"]]
-            if own:
-                c = own[len(own) // 2]
-                L.names.append(("lake", pts[c][0] * k, pts[c][1] * k, q["name"]))
+    high = {q["i"]: (level(q, [hs[c] for c in q.get("shoreline") or () if isinstance(c, int) and 0 <= c < len(cells)]), q.get("name"))
+            for q in pack.get("features") or [] if isinstance(q, dict) and q.get("type") == "lake"}
+    for y, r in enumerate(at):
+        for x, c in enumerate(r):
+            if L.lake[y][x]:                # its own height is that of the sea
+                v, called = high[cells[c]["f"]]
+                L.z[y][x] = max(0.0, v - 18.0) ** exp
+                if called:
+                    L.names.append(("lake", (x + 0.5) * fw / L.pw, (y + 0.5) * fh / L.ph, called))
     return L, (w, h)
+
+
+# the biomes a new map of the generator starts with; its cell export gives their numbers only
+STANDARD = ("Marine", "Hot desert", "Cold desert", "Savanna", "Grassland", "Tropical seasonal forest", "Temperate deciduous forest",
+            "Tropical rainforest", "Temperate rainforest", "Taiga", "Tundra", "Glacier", "Wetland")
+
+
+def cell_layers(L, cells):
+    """Heights and biomes of the GeoJSON cell export. cells: (ring in frame units, metres, biome number, is it water). It gives the
+    level of no lake, so each lies just under the lowest land beside it, as in the generator."""
+    if any(c[1] is None for c in cells):
+        return
+    L.z = [[0.0] * L.pw for _ in range(L.ph)]
+    for ring, v, _, wet in cells:
+        if not wet:
+            for y, a, b in I.spans([ring], L.pw, L.ph, L.pw / L.w, L.ph / L.h):
+                L.z[y][a:b] = [float(v)] * (b - a)
+    I._sea_floor(L, [bytearray(1 if a and not b else 0 for a, b in zip(r, q)) for r, q in zip(L.water, L.lake)])
+    for comp in I.blobs(L.lake, L.pw, L.ph, diagonal=False):
+        near = {(x + i, y + j) for x, y in comp for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+        rim = min((L.z[y][x] for x, y in near if 0 <= x < L.pw and 0 <= y < L.ph and not L.water[y][x]), default=1.0)
+        for x, y in comp:
+            L.z[y][x] = max(0.0, math.sqrt(rim) - 0.1) ** 2
+    L.notes.append("heights of the cells read as metres; the .map save or the full JSON export of the same map also has its names, "
+                   "towns and scale")
+    mid = [(sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)) for r, _, _, _ in cells]
+    if all(isinstance(c[2], int) and 0 <= c[2] < len(STANDARD) for c in cells):
+        add(L, 1.0, mid, [not c[3] for c in cells], biome=[c[2] for c in cells], biome_names=STANDARD)
