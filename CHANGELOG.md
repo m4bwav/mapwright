@@ -6,6 +6,13 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-27 · 2026-12-22 · 1.39.0: finds the towns on a picture
+- because: a picture's towns came in only when somebody measured the pixel of each dot by hand, so on a map with dozens of towns most imports got made-up ones instead (a gap in wishlist W1).
+- files: scripts/mpw_towns.py, scripts/mpw.py, scripts/mpw_import.py, scripts/mpw_marks.py, scripts/data/marks.html, tests/test_towns.py, tests/test_marks.py, tests/test_realms.py, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, plugin.json, .claude-plugin/plugin.json
+- `read PICTURE --towns FILE.csv` finds the round dots, writes the list `import` takes with the names left empty, and draws numbered close-ups to read the names from. The lettering itself is still read by a person or an agent.
+- The marking page has a "Find the towns" button. Each name field moves the map to its town, and Enter goes on to the next.
+- A town in the list may have no name: it gets a new one, and the import says how many did. Other kinds still need a name.
+
 ### C-20261222-26 · 2026-12-22 · 1.38.1: the description fits every agent
 - because: Copilot CLI drops a skill whose description is over 1,024 characters (the limit of the Agent Skills format) and Codex cuts it there, so the skill was missing in one agent and lost its last triggers in the other (https://docs.nvidia.com/skills/skillevaluator/harness-check)
 - files: skills/mapwright/SKILL.md (description), tests/test_skill_header.py, plugin.json, .claude-plugin/plugin.json
