@@ -12,6 +12,11 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-6 · 2026-12-21 · unittest (tests/), one process per file · Windows · 572 passed, 2 skipped
+- `render PICTURE` on an 800 x 600 test map with three coloured areas, a label and a river: every peak, hill and tree has its foot in its own area (2 px), none stands on the label or the river, the embedded picture equals the file byte for byte, and two runs give the same bytes. Areas given as a colour, a box and a `trace` file give peak counts within 15 percent of each other.
+- Seeds 7 and 11 in the fantasy, limned and topographic styles: the SVG equals the one from 1.9.0 byte for byte.
+- A 1200 px map takes about 2 s as a PNG.
+
 ### T-20261221-5 · 2026-12-21 · unittest (tests/), one process per file · Windows · 564 passed, 2 skipped
 - Heights estimated by `import` against the true ones: worlds of seeds 4, 7, 11, 23 at 16000 cells, exported without heights and imported again. The slope constants were chosen on seeds 4 and 7; 11 and 23 took no part. "Marked" is the colour picture with the land over 1,500 m painted in one colour and `--mountain-colour`, so the marks are as good as marks can be. A map drawn by hand will do worse.
 
