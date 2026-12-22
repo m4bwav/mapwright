@@ -12,6 +12,16 @@ Entry shape: `### T-20261116-14 · 2026-11-16 · pytest (tests/) + port-share sw
 
 ## Runs
 
+### T-20261221-10 · 2026-12-21 · unittest (tests/), one process per file · Windows · 619 passed, 2 skipped
+- Fitted plates against hidden ones. A generated world grows from 12 plates that the fit never reads. Score: F1 of the fitted closing boundaries against the true ones that left mountains on land. Chance: the plates of six other seeds.
+  - Settings chosen on seeds 1 to 6: 0.48 within 40 units of 1000 (chance 0.23), 0.65 within 70 (0.38).
+  - Seeds 11 to 22, measured once after the settings were frozen: 0.44 (0.19) and 0.60 (0.34).
+  - The same worlds imported from a picture without heights: seed 11 0.37 (0.21) and 0.50 (0.35), seed 23 0.18 (0.17) and 0.37 (0.30). That is near chance.
+  - With the mountains marked by colour: seed 11 0.54 and 0.69, seed 23 0.48 and 0.66.
+- Bar in `check`, high ground nearer to closing boundaries than all land: held in 160 of 160 runs (12 generated worlds, 8 imports, 2 seeds; 2, 3, 5 and a free number of plates). With a free number the high ground is within 100 units in 41 to 100 percent, all land in 22 to 89.
+- Land that runs off the frame is filled within 1.2 percent of the frame for a half, a band, two corners, an inner sea and an island.
+- Speed: 0.2 to 0.7 s for a map of 5,000 to 16,000 cells.
+
 ### T-20261221-9 · 2026-12-21 · unittest (tests/), one process per file · Windows · 611 passed, 2 skipped
 - Equidistant conic: x 0.2952057, y 0.2424021 on Snyder's worked example (1987 p.298). There and back under 1e-9 degrees for five pairs of parallels.
 - Pictures, `--sample nearest`, a noise picture where every pixel differs: 0 pixels changed there and back for equirectangular to conic, azimuthal equal-area, Web Mercator, Mollweide and Equal Earth over a region, for conic to equirectangular, and for a whole world to the conic. Same result with and without numpy.

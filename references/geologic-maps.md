@@ -11,6 +11,7 @@ How mapwright draws geologic maps, and what a reader expects from one. Load this
 | Stratigraphic column | `gen geology` | right of `map.svg` | Units oldest at the bottom, symbol, period, rock and thickness |
 | Block diagram | `gen geology` | `block.svg`, `block.obj` | The land surface coloured by unit with two cut faces showing the layers |
 | Plate tectonic map | `gen tectonic --parent WORLD` | `map.svg` | Plates, convergent, divergent and transform boundaries, subduction teeth, arc volcanoes, plate motion |
+| Plates fitted to a map | `gen tectonic --parent IMPORTED [--plates N]`, or `--fit` on a generated world | `map.svg`, `tectonic.json` | The same, but worked out from the land as drawn (1.14.0) |
 
 ## How the geology is made
 
@@ -45,3 +46,18 @@ Because of that, the map obeys the rules a geologist reads:
 - CGMW, International Chronostratigraphic Chart colours; ICS chart 2023/09 for period base ages.
 - Lisle, Geological Structures and Maps (rule of Vs, strike and dip, section drawing).
 - Plate boundary symbols: USGS "This Dynamic Planet" map.
+
+## Plates fitted to the land (1.14.0)
+
+An imported map has no plates of its own. `gen tectonic` then finds plates that would explain what is drawn:
+
+1. Mountain belts, coasts with mountains behind them, curved island chains and the middle of open seas count as signs of a boundary.
+2. Plates grow between those signs. Boundaries with few signs along them are dropped.
+3. Each plate gets one motion, chosen so that boundaries at mountains close and boundaries in mid-sea open.
+4. The kind of each boundary is read from the two motions. Teeth stand on the upper plate; teeth on both sides mean two continents collide.
+
+- `--plates N` (2 to 14) sets the number. `--seed` gives another answer. `--no-fit` draws the seed's plates instead.
+- `tectonic.json` holds the plates with their velocities, each boundary with its kind, crust and speed, and `fit.explained`: the share of the high ground, and of all land, within 100 units of a closing boundary.
+- Say to the reader that this is one plausible answer. Tested on 12 generated worlds whose plates were hidden from it, the closing boundaries agree with the true ones at F1 0.60 within 70 units of 1000, against 0.34 for plates of another seed (TESTS.md T-20261221-10).
+- A map without heights and without marked mountains gives little to go on: 0.37 to 0.50 against 0.30 to 0.35. Mark the mountains at import (`--mountain-colour`, `--mountain-box`) first: 0.66 to 0.69.
+- The map is taken as flat, plates shift but do not turn, and nothing is said about the past.

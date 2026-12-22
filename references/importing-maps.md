@@ -46,7 +46,7 @@ On a finished map with labels, legend and title, land and sea agree on 96 percen
 ## What it does not do
 
 - It does not recognise mountain or forest symbols by shape, borders, or names lettered on a picture.
-- `gen tectonic` on an import draws plates from the seed, not plates fitted to the land.
+- `gen tectonic` on an import fits plates to the land (1.14.0): one plausible answer, and little better than chance when the map has neither heights nor marked mountains. See [geologic-maps.md](geologic-maps.md).
 - Newer Azgaar saves may hold no drawn river layer. The file stores river courses only as ids of cells it does not include, so rivers are then computed from the heights. To keep the originals, export the rivers as GeoJSON from the generator and give both files: `import my.map rivers.geojson`.
 - A coast line that does not close is refused, because its land side is unknown. Give land polygons.
 - The licence of the source map still applies to what you make from it.

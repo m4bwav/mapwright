@@ -12,9 +12,9 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 71 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 73 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
-**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Last row: one world picture in three projections, and a finished map moved to a conic.
+**From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Last row: a map that came in as a picture, with its climates and with plates fitted to its land.
 
 <p>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/picture-before.jpg" width="24%" alt="a flat-coloured map picture"></a>
@@ -29,6 +29,10 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/project-conic.jpg" width="24%" alt="the same world on an equidistant conic"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/project-laea.jpg" width="24%" alt="the same world centred on another place"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/project-region.jpg" width="24%" alt="a finished map picture moved to a conic projection"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-fantasy.jpg" width="24%" alt="an imported map in the fantasy style"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-koppen.jpg" width="24%" alt="Koppen climates of the imported map"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-plates.jpg" width="24%" alt="plates fitted to the land of the imported map"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Imports"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/import-plates-few.jpg" width="24%" alt="the same land explained with five plates"></a>
 </p>
 
 **Made from scratch.**
@@ -82,7 +86,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | An invented world | `gen world`, then `zoom` into a region | Coasts, rivers, climate, towns, roads and names, drawn in atlas, fantasy, parchment, Koppen climate and other looks |
 | A game map | `gen metroidvania`, `gen nodemap`, `gen roomgrid`, `gen platformer`, `gen wfc`, `gen skirmish`, `gen metro`, `gen maze`, `gen realms` | Ability-gated world maps, run maps, floors, levels, tile maps, fair arenas, metro diagrams, mazes, kingdoms |
 | A tabletop map | `gen dungeon`, `gen city`, `gen battle`, `gen hexcrawl` | Gridded maps for Foundry and other virtual tabletops, or Tiled, plus a player copy |
-| A geologic map | `gen geology`, `gen tectonic` | Bedrock maps with strike and dip, cross-sections, stratigraphic columns, block diagrams (also as a 3D mesh), plate tectonic maps of a world |
+| A geologic map | `gen geology`, `gen tectonic` | Bedrock maps with strike and dip, cross-sections, stratigraphic columns, block diagrams (also as a 3D mesh), plate tectonic maps of a world, or plates fitted to the land of an imported map |
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures, or the whole map in another projection |
@@ -124,6 +128,7 @@ The sample file holds invented lots, not real property lines. The same command a
 ## What's new: work on a map you already have
 
 - **Draw mountains, hills and trees on your picture** (1.10.0). `render map.png` with `--mountains`, `--hills` or `--forest` puts drawn symbols in the colours, boxes or outlines you name. Lettering and rivers stay clear, and `--layer` gives you the symbols alone. See [Draw on your map](https://github.com/m4bwav/mapwright/wiki/Draw-On-Your-Map).
+- **Plates that would explain your map** (1.14.0). `gen tectonic --parent IMPORTED` fits plate boundaries to the mountains and coasts of an imported map: where plates close, part and slide, which side goes under, and where the volcanoes stand. It is one plausible answer among many.
 - **A whole map in another projection** (1.13.0). `project map.png --from equirectangular --to eqdc` moves a picture or a vector file, and back. The picture is sized so no source pixel is lost, and the error there and back is measured and printed; with `--sample nearest` it is zero.
 - **A detailed map inside one hex** (1.12.0). `gen hexcrawl --parent DIR --hex 0807` opens one hex of a hexcrawl, a world or a region into small hexes. Child maps made apart agree on the sides they share.
 - **A numbered hex grid at a real scale** (1.11.0). `--hexes 10km` lays hexes over your picture or over a world, region or city, numbered like a hexcrawl, and `--hex-table` lists what each one holds.
