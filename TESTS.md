@@ -31,6 +31,10 @@ Older runs: [TESTS-ARCHIVE.md](TESTS-ARCHIVE.md).
 | ten pairs, two cuts | 429 km | 450 km |
 
 - The run with eight pairs looked right and was not: Antarctica, Australia and India were turned by 36 to 41 degrees, because one pair says where a land lay and not how it was turned. Its worth was higher than that of the published arrangement (122,978 against 119,148), so no better search would have found the right one. A second pair for Antarctica and one for India settle it.
+- Blind pairs, 8 invented planets, the fit against a straight push in the same drawing, each in both orders by a fresh judge: the fit was chosen 16 of 16 times. Both judges said of all pictures that the coasts mostly meet at points and that the round ice caps, read as land, fit nothing. Lands made of noise have no common past.
+- Land over land counted twice as much: 94, 97 and 97 percent of the ground right and 34 globes whole, against 97, 98 and 97 and 37. Three times: 92, 91 and 97, and 31. It stays as it was.
+- Madagascar cut free with a line through its strait and two pairs lies 244 km from its published place beside Africa, but India lies over it. Without pairs it goes to East Asia: a small coast fits in many places.
+- The middle of the old view: the first search put one land inside out over the whole globe on planet 1. It now lies opposite the widest sea and is at most 100 km worse than the best of all middles on 12 random sets of lands.
 - Bars on ten folders of whole globes (the Earth with and without hints, a second guess, a fitted plate map as parent, invented planets, small torn globes): all pass. Shape, in cells: right maps 0.40 to 0.47; lands pushed over the flat map instead of round the ball 0.58 to 3.17. Size: right ones off by at most 900 over the number of land cells, pushed ones by 3.1 to 5.4 percent.
 - Too few cells hide a fault: lands drawn 3 percent too large fail from about 3,000 land cells on.
 - 52 folders of the first version (`back-1`) made again by the code of now: the same bytes, all of them.
