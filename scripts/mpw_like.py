@@ -11,8 +11,8 @@ grey they should have, and how well the slightly blurred greys go up and down to
 The symbol is what these places have in common: roads, names and coasts beside it differ from one place to the next. So its
 outline need not be given, and the search is done again with the whole symbol, clean of what stood around the example. Where the
 right symbol was learned, the scores leave a wide gap between the finds and all the rest, and the limit lies in that gap. Discs
-of several sizes are tried. The one kept tells most about the picture (the number of finds times what the symbol says beyond the
-place where it stands) for the width of its gap.
+of several sizes are tried. The one kept has many finds, a wide gap, and tells more about the picture than the places where it
+stands: so a part of a symbol does not win over the whole, nor a symbol with a road beside it over the symbol.
 """
 import itertools
 import math
@@ -420,7 +420,7 @@ def alike(page, x, y, r=None, sizes=ONE):
         found = [p for p in got if p[0] >= lim]
         n = len(found)
         if sizes == ONE:
-            v, enough = page.worth(t, n) * part, settled and any(part >= a and n >= b for a, b in CLEAR)
+            v, enough = (n - 1.5) * max(0.0, page.worth(t, 2)) ** (1 / 3.0) * part * part, settled and any(part >= a and n >= b for a, b in CLEAR)
         else:
             v, enough = n * part ** 3 * math.sqrt(max(1.0, page.worth(t, 2))), part >= SHARE_CLEAR[0] and n >= SHARE_CLEAR[1]
         if n >= (2 if sizes == ONE else THREE) and part >= (GAP_LEAST if sizes == ONE else SHARE_LEAST) and (best is None or v > best[0]):
