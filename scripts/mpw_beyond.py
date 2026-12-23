@@ -21,10 +21,12 @@ SLOPE = 0.12            # as far as this share beyond the rim a coast keeps its 
 LEAN = 4                # which is read off this many cells around the place where it meets the rim
 CLOSE = 0.14            # gulfs narrower than twice this share are closed: one outer coast around all lands, not a rounded end for each
 CLOSER = 0.3            # as far as this share from where the frame cuts it a land may fill such a gulf
-SWING = 0.05            # how far noise moves the made-up coast in long bends, as a share of the longer side,
-BENDS = 0.3             # and how long these are
-TEETH = 11.0            # how strong the noise is that gives it teeth, for each unit that the coasts of the map wander near the cut
-SHORTER = 0.06          # the longest of these teeth
+SWING = 0.05            # how far noise moves the made-up coast in its longest bends, as a share of the longer side,
+BENDS = 0.3             # how long these are,
+FINER = 0.6             # and how much less it moves it in bends half as long, and so on down to the finest,
+TYPICAL = 0.006         # beside a coast of the map that wanders by this share of the longer side: more beside a ragged one, less beside a calm one
+FOLLOW = 0.4            # how closely
+FINEST = 2.5            # the shortest of these bends, in cells
 SMOOTHED = 0.03         # a coast wanders as far as it lies from the same coast with everything smaller than this share taken out,
 NEARBY = 0.12           # looked at as far as this share from where it meets the rim,
 CALM = 0.0012, 0.009    # and no less or more than these shares count
@@ -39,6 +41,7 @@ CAP = 0.03              # or this share from where the frame cuts its land: a na
 CHAIN_KM = 450.0        # a range that the frame cuts goes on about so far
 HILLS_KM = 160.0        # hills of its own come up in the made-up land over this distance from the frame
 RISE_M = 300.0          # how high they rise far inland, more or less
+SHORE_M = 40.0          # how high the ground is one cell inside a made-up coast, and how deep the sea one cell outside
 EDGE = 0.05             # sea around the lands of the wider map, as a share of its longer side
 LITTLE = 0.005          # a wider map is made only when at least this share of the land is new
 PATH = 1.09             # a way along the grid is at most so much longer than the straight one
@@ -209,6 +212,16 @@ class Grown:
             low += w
         return min(CALM[1] * self.long, max(CALM[0] * self.long, top / low))
 
+    def wander(self, x, y):
+        """How far noise moves the coast at a place: bends of all lengths, each half as long as the one before and FINER times as strong."""
+        out, a, f, less = 0.0, 2 * SWING * self.long, 1.0 / (BENDS * self.long), FINER * (self.ragged(x, y) / (TYPICAL * self.long)) ** FOLLOW
+        for o in range(8):
+            if 1.0 / f < FINEST * self.sp:          # finer ones would cut notches of one cell, and the cells give the coast teeth of that size anyway
+                break
+            out += a * (G.vnoise(self.seed + 211 + o * 7919, x * f, y * f) - 0.5)
+            a, f = a * less, 2 * f
+        return out
+
     def half(self, x, y):
         """Half the width of the crack between two lands: here it is a narrow one and there a wide one."""
         wave = WAVE * self.long
@@ -314,14 +327,12 @@ class Grown:
             return -self.deep, -1
         from mpw_back import put
         pull = got[1]
-        long, wave, fine, bend = self.long, WAVE * self.long, SHORTER * self.long, BENDS * self.long
+        long, wave = self.long, WAVE * self.long
         i, j = (x - self.x0) / self.sp - 0.5, (y - self.y0) / self.sp - 0.5
         a, b = min(self.nx - 2, max(0, int(i // 1))), min(self.ny - 2, max(0, int(j // 1)))
         u, v, c, d = min(1.0, max(0.0, i - a)), min(1.0, max(0.0, j - b)), b * self.nx + a, self.depth
         f = (1 - v) * ((1 - u) * d[c] + u * d[c + 1]) + v * ((1 - u) * d[c + self.nx] + u * d[c + self.nx + 1])
-        here = max(0.3, 1.0 + 2.0 * G.fbm(self.seed + 263, x / wave, y / wave, 0.6, 2))        # some stretches are ragged and others even
-        f += min(1.0, off / (6 * self.sp)) * 2 * (SWING * long * G.fbm(self.seed + 211, x / bend, y / bend, 1.0, 2)
-                                                  + TEETH * self.ragged(x, y) * here * G.fbm(self.seed + 257, x / fine, y / fine, 1.0, 4))
+        f += min(1.0, off / (6 * self.sp)) * self.wander(x, y)
         if f <= 0:
             return f, -1
         way = []                                    # a crack goes on beyond the rim with bends of its own
@@ -397,22 +408,22 @@ class Grown:
         return out
 
     def grows(self, k, x, y):
-        """How far inside its made-up coast a place of today lies, for piece k: 0 or less where it has no ground there."""
+        """How far inside its made-up coast a place of today lies, for piece k: 0 or less beside its ground, None further off."""
         from mpw_back import put
         x, y = put(self.at[k], x, y)
         i, j = int((x - self.x0) // self.sp), int((y - self.y0) // self.sp)
         if not (0 < i < self.nx - 1 and 0 < j < self.ny - 1):
-            return 0.0
+            return None
         c, has = j * self.nx + i, 0
         for o in (c, c - 1, c + 1, c - self.nx, c + self.nx):       # near a place of the grid that is its ground
             has += self.who[o] == k or self.own[o] == k
         if not has:
-            return 0.0
+            return None
         f, on = self.land(x, y)
         if self.who[c] == k and f <= 0:                             # a pond that was filled
-            return 0.5 * self.sp if has == 5 else 0.0
-        if on != k and not (on >= 0 and self.bond[on] == self.bond[k] and self.who[c] == k):
-            return 0.0
+            return 0.5 * self.sp if has == 5 else f
+        if on >= 0 and on != k and not (self.bond[on] == self.bond[k] and self.who[c] == k):
+            return -self.half(x, y) - self.other.get(c, 0.0)        # over there lies another land
         return min(f, self.other[c] - self.half(x, y) + 0.25 * self.sp) if c in self.other else f
 
 
@@ -505,11 +516,12 @@ def around(s, M, lab, at, bond, gap, km):
             L.append(lab[-max(part)[1]] if dry else -1)
             continue
         px, py = x - ox, y - oy
-        best = max(((g.grows(k, px, py), -k) for k, r in reach.items() if r[0] <= px <= r[2] and r[1] <= py <= r[3]), default=(0.0, 0))
-        out.append((c, x, y, math.hypot(x - min(w, max(0.0, x)), y - min(h, max(0.0, y)))))
+        best = max(((f, -k) for f, k in ((g.grows(k, px, py), k) for k, r in reach.items() if r[0] <= px <= r[2] and r[1] <= py <= r[3]) if f is not None), default=(None, 0))
+        rest = alone.grows(0, px, py) if alone and not (best[0] or 0) > 0 else None
+        out.append((c, x, y, math.hypot(x - min(w, max(0.0, x)), y - min(h, max(0.0, y))), max((f for f in (best[0], rest) if f is not None), default=None)))
         near.append(-1)
         Z.append(0.0)
-        L.append(-best[1] if best[0] > 0 else -3 if alone and alone.grows(0, px, py) > 0 else -1)
+        L.append(-best[1] if (best[0] or 0) > 0 else -3 if (rest or 0) > 0 else -1)
     mx, my = m["nx"], m["ny"]
     if alone:
         off, _ = P.spread([c for c, v in enumerate(L) if v >= 0], mx, my, sq, PATH * gap * size)
@@ -522,7 +534,7 @@ def around(s, M, lab, at, bond, gap, km):
     km2 = km / size                                 # km of a unit of the wider map
     deep = sorted(v for v in z if v < 0)
     deep = min(deep[len(deep) // 3], -4000.0 if deep[0] < -2500.0 else -650.0) if deep else -4000.0
-    for c, x, y, off in out:
+    for c, x, y, off, f in out:
         v, off = mean(L[c], x, y, off), off * km
         if L[c] != -1:                              # the ground along the frame goes on and comes down to the coast; hills grow on it
             d, new = to_sea[c] * km2, 1.0 - math.exp(-off / HILLS_KM)
@@ -536,6 +548,8 @@ def around(s, M, lab, at, bond, gap, km):
             own = -150.0 - 500.0 * d / 100.0 if d < 100.0 else max(deep, -650.0 + (deep + 650.0) * (d - 100.0) / 150.0)
             near_by = math.exp(-off / HILLS_KM)
             Z[c] = min(-0.1, round(own if v is None else v * near_by + own * (1.0 - near_by), 1))
+        if f is not None and (f > 0) == (L[c] != -1) and any(near[o] < 0 and (L[o] == -1) != (L[c] == -1) for o, _ in P.around(c, mx, my)):
+            Z[c] = round(math.copysign(max(0.5, SHORE_M * abs(f) / sp), f), 1)      # the coast is drawn where the ground crosses the sea level: there, between two cells
     tx, ty = size * (ox + left) - (m["gx0"] - 0.5) * sq, size * (oy + up) - (m["gy0"] - 0.5) * sq
     lat = lambda y: round(min(90.0, max(-90.0, top + (low - top) * y / h)), 3)      # noqa: E731
     return dict(M=m, z=Z, lab=L, lakes=[c for c, o in enumerate(near) if o in lakes and Z[c] >= 0], near=near, inner=inner, size=size,
