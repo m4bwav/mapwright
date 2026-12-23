@@ -1,6 +1,7 @@
 """Find the dots of towns on a map picture, and write them down for somebody to name (`read PICTURE --towns FILE.csv`).
 
-A dot is a small round spot of the darkest ink with open ground around it. Roads may run into it: they are thinner than the
+Towns drawn as rings, squares, houses or castles are found by an example of each kind (`--like X,Y=KIND`, mpw_like.py). Without
+one, dots are looked for. A dot is a small round spot of the darkest ink with open ground around it. Roads may run into it: they are thinner than the
 dot, while the stroke of a letter leaves at full width. The smallest dots look like bits of lettering, so they also need a
 line of lettering beside them and may not belong to anything the size of a letter.
 """
@@ -24,6 +25,8 @@ APART = 4                   # px between two dots, at least
 LETTER = 25                 # px, the size of what a small dot may not belong to
 KINDS = ((0.8, "city"), (0.6, "town"), (0.0, "village"))       # by radius, against the largest dot
 TILE, ZOOM, COLUMNS, ROWS = (190, 44), 2, 4, 20                 # the sheet: px of the picture in a tile
+SEEN = 1600                 # px, about the longer side of the picture that shows where the finds are
+COLOURS = {"forest": (0, 140, 40), "hill": (150, 90, 0), "mountain": (110, 60, 160)}
 GLYPHS = ["111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001",
           "111100111001111", "111100111101111", "111001001010010", "111101111101111", "111101111001111"]
 _DISC = {r: [(i, j) for i in range(-9, 10) for j in range(-9, 10) if math.hypot(i, j) <= r - 0.5] for r in RADII}
@@ -152,17 +155,46 @@ def sheets(img, found):
     return out
 
 
-def write(picture, out, skip=()):
-    """Write the list and its sheets; (towns, sheet files)."""
-    img = R.load_image(picture)
-    found = towns(img, skip)
+def overview(img, found, named):
+    """The picture with a box around each find, and the number of each town: (w, h, rows)."""
+    k = max(1, int(round(max(img.w, img.h) / float(SEEN))))
+    w, h = img.w // k, img.h // k
+    rows = [bytearray(b"".join(bytes(img.rows[y * k][3 * x * k:3 * x * k + 3]) for x in range(w))) if k > 1 else bytearray(img.rows[y])
+            for y in range(h)]
+    for n, (kind, x, y, size) in enumerate(found):
+        r = max(5, int(size / 2.0 / k) + 3)
+        for a, c in ((r + 1, (255, 255, 255)), (r, COLOURS.get(kind, (200, 16, 16))), (r - 1, COLOURS.get(kind, (200, 16, 16)))):
+            for j in range(-a, a + 1):
+                for i in (range(-a, a + 1) if abs(j) == a else (-a, a)):
+                    u, v = x // k + i, y // k + j
+                    if 0 <= u < w and 0 <= v < h:
+                        rows[v][3 * u:3 * u + 3] = bytes(c)
+        if n < named:
+            _number(rows, n + 1, min(max(2, x // k + r + 5), w - 32), min(max(2, y // k - r - 8), h - 13))
+    return w, h, rows
+
+
+def write(picture, out, skip=(), like=()):
+    """Write the list, its close-ups and the picture with the finds boxed: (what the list holds, close-ups, that picture, what
+    became of the examples). like: examples of symbols (mpw_like); without them the dots are looked for."""
+    img, told = R.load_image(picture), None
+    if like:
+        import mpw_like
+        found, told = mpw_like.find(img, like, skip)
+        found.sort(key=lambda p: p[0] in mpw_like.GROWN)            # what wants a name comes first
+    else:
+        found = [(kind, x, y, 0) for kind, x, y in towns(img, skip)]
     if not found:
-        raise ValueError("%s: no dots of towns found; they must be round, dark and filled" % os.path.basename(picture))
+        raise ValueError("%s: %s" % (os.path.basename(picture), "nothing like the examples outside the boxes" if like else
+                                     "no dots of towns found; they must be round, dark and filled. Point at one town of each kind with --like X,Y=KIND"))
+    named = sum(1 for p in found if p[0] not in COLOURS)
     with open(out, "w", encoding="utf-8", newline="") as f:
-        csv.writer(f, lineterminator="\n").writerows([["kind", "x", "y", "name"]] + [[k, x, y, ""] for k, x, y in found])
-    files = []
-    for i, (w, h, rows) in enumerate(sheets(img, found)):
-        files.append("%s%s.png" % (os.path.splitext(out)[0], "-%d" % (i + 1) if i else ""))
+        csv.writer(f, lineterminator="\n").writerows([["kind", "x", "y", "name"]] + [[k, x, y, ""] for k, x, y, _ in found])
+    files, base = [], os.path.splitext(out)[0]
+    for i, (w, h, rows) in enumerate(sheets(img, [p[:3] for p in found[:named]])):
+        files.append("%s%s.png" % (base, "-%d" % (i + 1) if i else ""))
         with open(files[-1], "wb") as f:
             f.write(R.png_rgb_bytes(w, h, rows))
-    return found, files
+    with open(base + "-finds.png", "wb") as f:
+        f.write(R.png_rgb_bytes(*overview(img, found, named)))
+    return found, files, base + "-finds.png", told

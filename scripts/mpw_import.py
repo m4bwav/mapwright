@@ -42,6 +42,7 @@ TOP_M = 6000.0          # estimated heights level off below this
 MARK_LINE, MARK_POINT, MARK_INK = 20.0, 30.0, 6.0      # reach of a mountain mark, map units
 MARK_FOUND = 12.0       # and of a symbol found by its shape, wider because about half of them are missed
 MARK_HILL = 18.0        # and of a hill arc, beyond its own half width
+MARK_TREE = 20.0        # a drawn tree stands for the wood around it as far as the next tree, at most so far
 MOUNTAIN_WORDS = {"mountain", "mountains", "mountain_range", "range", "ridge", "peak", "volcano", "massif", "range/mtn"}
 KM_DEG = 111.2          # km per degree of latitude
 DISTANCE_UNITS = {"km": 1.0, "m": 0.001, "mi": 1.609344, "lg": 4.828032, "vr": 1.0668, "nmi": 1.852, "nlg": 5.556}
@@ -62,6 +63,9 @@ class Layers:
         self.biome = None              # rows, number of a biome of mpw_gen on land
         self.hills = None              # rows, 1 = hill symbols found by shape
         self.arcs = 0                  # how many
+        self.forest = None             # rows, 1 = outlined as forest
+        self.trees = []                # x, y of drawn trees
+        self.by_example = set()        # layers found by an example that somebody pointed at
         self.found = 0                 # mountain symbols found by shape; 0 when the marks were given
         self.rivers = None             # polylines
         self.places = None             # dicts x, y, name, size
@@ -256,7 +260,7 @@ def read_heightmap(path, opts):
 
 
 def read_picture(path, opts):
-    img = R.load_image(path)
+    img = whole = R.load_image(path)
     w0, h0 = img.w, img.h
     k = max(1, int(math.ceil(max(w0, h0) / float(MAX_PX))))
     outline = opts.get("outline")
@@ -346,6 +350,8 @@ def read_picture(path, opts):
                 marks[y][x] = 1
     if any(map(any, marks)):
         L.mount = marks
+    if opts.get("like"):
+        read_like(whole, L, opts["like"], opts.get("ignore") or (), water)
     # thin water on land is a river
     r = float(opts.get("river_px", 3))
     land = [bytearray(1 - v for v in row) for row in water]
@@ -448,10 +454,43 @@ def read_picture(path, opts):
         L.notes.append("biomes read from the colours of %.0f%% of the land; the rest takes the biome beside it" % (100 * share))
     if L.z is None and opts.get("find_mountains", True):
         boxes = [[v / float(k) for v in box] for box in opts.get("ignore") or ()]
-        find_hills(img, L, boxes)
+        if L.hills is None:
+            find_hills(img, L, boxes)
         if L.mount is None:
             find_mountains(img, L, boxes)
     return L, (w0, h0)
+
+
+def read_like(img, L, examples, skip, water):
+    """Trees, hills, mountains and towns found by an example of each, as layers of the map."""
+    import mpw_like
+    try:
+        found, told = mpw_like.find(img, examples, skip)
+    except ValueError as e:
+        raise ValueError("--like %s" % e)
+    fx, fy, w, h = L.w / img.w, L.h / img.h, L.pw, L.ph
+    marks = {k: [bytearray(w) for _ in range(h)] for k in ("hill", "mountain") if any(p[0] == k for p in found)}
+    for kind, x, y, size in found:
+        at = round(x * fx, 2), round(y * fy, 2)
+        if kind == "forest":
+            L.trees.append(at)
+        elif kind in marks:                         # the box of the symbol, on land
+            a, b = int(x * w / img.w), int(y * h / img.h)
+            r = max(1, int(size * w / img.w / 2.0))
+            for j in range(max(0, b - r), min(h, b + r + 1)):
+                for i in range(max(0, a - r), min(w, a + r + 1)):
+                    marks[kind][j][i] = 1
+        else:
+            L.places = (L.places or []) + [dict(x=at[0], y=at[1], name="", size=LIST_SIZE[kind] + (CAPITAL if kind == "capital" else 0))]
+            L.rough.add("places")
+    L.by_example = {{"forest": "forests", "hill": "hills", "mountain": "mountains"}.get(p[0], "settlements") for p in found}
+    if "mountain" in marks:
+        L.mount = [bytearray(a | b for a, b in zip(p, q)) for p, q in zip(L.mount or marks["mountain"], spread(marks["mountain"], w, h, MARK_FOUND * w / L.w))]
+    if "hill" in marks:
+        L.hills, L.arcs = spread(marks["hill"], w, h, MARK_HILL * w / L.w), sum(1 for p in found if p[0] == "hill")
+    for t in told:
+        L.notes.append("--like %g,%g: %s" % (t["x"], t["y"], "%s; point at another one of its kind" % t["problem"] if t.get("problem") else
+                                             "%d places with a %s of about %d pixels" % (t["found"], "tree" if t["kind"] == "forest" else t["kind"], t["size_px"])))
 
 
 def _sea_floor(L, water):
@@ -570,6 +609,7 @@ LAKE_WORDS = {"lake", "water", "reservoir", "lagoon", "pond"}
 PLACE_WORDS = {"settlement", "city", "town", "village", "hamlet", "burg", "capital", "place"}
 
 
+FOREST_WORDS = {"forest", "wood", "woods", "woodland", "tree", "trees"}
 REALM_WORDS = {"country", "admin-0 country", "state", "realm", "kingdom", "empire", "duchy", "nation", "principality",
                "republic"}
 CAPITAL = 1e9           # added to the size of a town marked as a capital, so it comes first
@@ -606,10 +646,10 @@ def read_geojson(path, opts, base=None):
     feats = d.get("features") if d.get("type") == "FeatureCollection" else [d] if d.get("type") == "Feature" else None
     if feats is None:
         raise ValueError("%s: not a GeoJSON Feature or FeatureCollection" % os.path.basename(path))
-    land, lakes, coast, rivers, places, names = [], [], [], [], [], []
+    land, lakes, coast, rivers, places, names, trees = [], [], [], [], [], [], []
     tiles, cells = [], []                       # rings of a cell export, filled in one go: its cells never overlap
     realms, called, claimed = {}, {}, []        # polygons by realm number, its name, polygons that are land only as realms
-    peaks = dict(Polygon=[], LineString=[], Point=[])
+    peaks, woods = dict(Polygon=[], LineString=[], Point=[]), []
     for f in feats:
         g, pr = f.get("geometry") or {}, f.get("properties") or {}
         words = _words(pr)
@@ -619,6 +659,10 @@ def read_geojson(path, opts, base=None):
                 peaks[what] += _parts(g, what)
             if not _parts(g, "Point"):
                 continue
+        if words & FOREST_WORDS and (_parts(g, "Polygon") or _parts(g, "Point")):
+            woods += _parts(g, "Polygon")
+            trees += _parts(g, "Point")
+            continue
         who = pr.get("state")
         if isinstance(who, int) and not isinstance(who, bool) and _parts(g, "Polygon"):    # one cell of Azgaar's cell export
             high = pr.get("height")
@@ -664,7 +708,7 @@ def read_geojson(path, opts, base=None):
     if tiles:
         land.append(tiles)
     if not land and not coast:
-        land = claimed
+        land = claimed or woods
     size = d.get("mapwright") or {}
     if base is not None and base.px and size.get("coordinates") == "pixel":        # drawn over the picture itself
         pw, ph = float(size.get("width") or base.px[0]), float(size.get("height") or base.px[1])
@@ -764,6 +808,12 @@ def read_geojson(path, opts, base=None):
             if any(map(any, dots)):
                 L.mount = [bytearray(a | b for a, b in zip(p, q))
                            for p, q in zip(L.mount, spread(dots, L.pw, L.ph, reach * sx))]
+    if woods:
+        L.forest = [bytearray(L.pw) for _ in range(L.ph)]
+        for poly in woods:
+            part = fill_rings([ring(r) for r in poly], L.pw, L.ph, sx, sy)
+            L.forest = [bytearray(a | b for a, b in zip(p, q)) for p, q in zip(L.forest, part)]
+    L.trees = [tuple(round(v, 2) for v in tf(p[0], p[1])) for p in trees]
     if rivers:
         L.rivers = [ring(r) for r in rivers]
     L.names = [(k,) + tuple(tf(p[0], p[1])) + (n,) for k, p, n in names]
@@ -975,6 +1025,7 @@ def _centre(outline):
 
 
 LIST_SIZE = {"capital": 5e5, "city": 3e5, "town": 3e4, "village": 1e3}
+DRAWN = FOREST_WORDS | {"hill", "mountain"}     # symbols on the map that have no names
 
 
 def read_list(path, base):
@@ -988,7 +1039,7 @@ def read_list(path, base):
     head = [c.strip().lower() for c in rows[0]] if rows else []
     if not {"kind", "x", "y", "name"} <= set(head):
         raise ValueError("%s: the first line must name the columns kind,x,y,name (and population, if wanted)" % where)
-    L, places, called = Layers(base.w, base.h, base.pw, base.ph), [], {}
+    L, places, called, drawn = Layers(base.w, base.h, base.pw, base.ph), [], {}, dict(hill=[], mountain=[])
     for n, row in enumerate(rows[1:], 2):
         if not any(c.strip() for c in row):
             continue
@@ -998,7 +1049,7 @@ def read_list(path, base):
             x, y, size = float(r["x"]), float(r["y"]), float(r.get("population") or LIST_SIZE.get(kind, 0))
         except (KeyError, ValueError):
             raise ValueError("%s line %d: x, y and population must be numbers" % (where, n))
-        if not name and kind not in LIST_SIZE:
+        if not name and kind not in LIST_SIZE and kind not in DRAWN:
             raise ValueError("%s line %d: no name" % (where, n))
         if not (0 <= x <= base.px[0] and 0 <= y <= base.px[1]):
             raise ValueError("%s line %d: %g,%g lies outside the picture (%d x %d)" % ((where, n, x, y) + base.px))
@@ -1013,19 +1064,25 @@ def read_list(path, base):
             if not i:
                 raise ValueError("%s line %d: %s stands in no realm; put the point inside its borders" % (where, n, name))
             called.setdefault(i, []).append(name)
+        elif kind in FOREST_WORDS:
+            L.trees.append((round(fx, 2), round(fy, 2)))
+        elif kind in DRAWN:
+            drawn[kind].append((fx, fy))
         elif kind in NAME_KINDS | {"river", "lake"}:
             L.pointed.append(dict(kind=kind, x=round(fx, 2), y=round(fy, 2), name=name))
         else:
             raise ValueError("%s line %d: kind %r is not one of capital, city, town, village, realm, river, lake, sea, "
-                             "ocean, land, range" % (where, n, kind))
+                             "ocean, land, range, forest, hill, mountain" % (where, n, kind))
     L.places = places or None
-    tops = [p for p in L.pointed if p["kind"] == "range"]
-    if tops and base.z is None:                 # a range is named where the map shows mountains
+    tops = [(p["x"], p["y"]) for p in L.pointed if p["kind"] == "range"]
+    for what, points, reach in (("mount", tops, MARK_POINT), ("mount", drawn["mountain"], MARK_LINE), ("hills", drawn["hill"], MARK_POINT)):
+        if not points or base.z is not None:
+            continue                            # a range is named where the map shows mountains
         dots = [bytearray(base.pw) for _ in range(base.ph)]
-        for p in tops:
-            dots[min(base.ph - 1, int(p["y"] * base.ph / base.h))][min(base.pw - 1, int(p["x"] * base.pw / base.w))] = 1
-        part = spread(dots, base.pw, base.ph, MARK_POINT * base.pw / base.w)
-        base.mount = part if base.mount is None else [bytearray(a | b for a, b in zip(p, q)) for p, q in zip(base.mount, part)]
+        for x, y in points:
+            dots[min(base.ph - 1, int(y * base.ph / base.h))][min(base.pw - 1, int(x * base.pw / base.w))] = 1
+        part, had = spread(dots, base.pw, base.ph, reach * base.pw / base.w), getattr(base, what)
+        setattr(base, what, part if had is None else [bytearray(a | b for a, b in zip(p, q)) for p, q in zip(had, part)])
     if called:
         first, same = {}, {}
         for i, v in called.items():
@@ -1129,6 +1186,21 @@ def split_lakes(L):
                 L.lake[y][x] = 1
 
 
+def _by_trees(trees, sp):
+    """A test whether a point stands in the wood of the drawn trees: as near to one as the trees usually are to each other."""
+    box = {}
+    for x, y in trees:
+        box.setdefault((int(x // MARK_TREE), int(y // MARK_TREE)), []).append((x, y))
+
+    def least(x, y):
+        a, b = int(x // MARK_TREE), int(y // MARK_TREE)
+        return min([(x - u) ** 2 + (y - v) ** 2 for i in (-1, 0, 1) for j in (-1, 0, 1) for u, v in box.get((a + i, b + j), ())
+                    if (u, v) != (x, y)] or [MARK_TREE ** 2])
+    usual = sorted(least(x, y) for x, y in trees)
+    reach = min(MARK_TREE ** 2, max(usual[len(usual) // 2], (0.75 * sp) ** 2)) if usual else -1.0
+    return lambda x, y: least(x, y) <= reach or (x, y) in box.get((int(x // MARK_TREE), int(y // MARK_TREE)), ())
+
+
 def sample(L, M):
     """Per cell: signed distance to the coast (frame units, land positive), lake flag and metres or None."""
     if L.lake is None:
@@ -1171,6 +1243,10 @@ def sample(L, M):
     if L.biome is not None:
         out["biome"] = [L.biome[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))] if out["sd"][c] > 0 else -1
                         for c, (x, y) in enumerate(zip(M["X"], M["Y"]))]
+    if L.forest is not None or L.trees:
+        near = _by_trees(L.trees, M["sp"])
+        out["forest"] = [c for c, (x, y) in enumerate(zip(M["X"], M["Y"])) if out["sd"][c] > 0 and (near(x, y) or L.forest is not None
+                         and L.forest[min(ph - 1, max(0, int(y * sy)))][min(pw - 1, max(0, int(x * sx)))])]
     # a lake smaller than a cell keeps the nearest land cell, so it is not lost
     grid = None
     for comp in blobs(L.lake, pw, ph, diagonal=False):
@@ -1673,7 +1749,7 @@ def build(data, out, version, language=None, keep=None):
     ex = {}
     climate = dict(G.CLIMATE_DEFAULT)
     temp, prec, biome = G.climate(seed, M, H, hyd, top, low, climate, extra=ex)
-    drawn_biomes(data, biome, ocean, hyd["lake"])
+    drawn_biomes(data, biome, ocean, hyd["lake"], temp, prec)
     lang = language or mpw_names.make_language(seed)
     recipe = dict(kind="world", seed=seed, generator=data["version"], tool="mapwright", tool_version=version,
                   title=data["title"],
@@ -1694,7 +1770,7 @@ def build(data, out, version, language=None, keep=None):
     if data.get("drift"):
         recipe["drift"] = data["drift"]
     fixed = None
-    if data.get("biome"):
+    if data.get("biome") or data.get("forest"):
         recipe["params"]["biomes"] = "drawn"
     if data["places"]:
         ok = [not ocean[c] and hyd["lake"][c] < 0 for c in range(n)]
@@ -1718,11 +1794,17 @@ def build(data, out, version, language=None, keep=None):
                 places_left_out=recipe["import"].get("places_left_out", 0), **info)
 
 
-def drawn_biomes(data, biome, ocean, lake):
-    """Put the biomes of the picture over the computed ones, on dry land."""
+def drawn_biomes(data, biome, ocean, lake, temp, prec):
+    """Put the biomes of the picture over the computed ones, on dry land. Where the picture draws trees there is forest, of the
+    kind that fits the climate, and where it draws none the land is open, unless its colours say otherwise."""
     for c, v in enumerate(data.get("biome") or ()):
         if v >= 0 and not ocean[c] and lake[c] < 0:
             biome[c] = v
+    if data.get("forest"):
+        wood = set(data["forest"])
+        for c in range(len(biome)):
+            if not ocean[c] and lake[c] < 0 and (c in wood) != (biome[c] in G.FORESTS) and (c in wood or not data.get("biome")):
+                biome[c] = G.BIOME_ID[G.wooded(temp[c], prec[c]) if c in wood else G.open_land(temp[c], prec[c])]
 
 
 def rebuild(d, tmp, language=None, keep=None):
@@ -1772,9 +1854,9 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
             else:
                 base.names = [q for q in base.names if q[0] != "river"]
         base.realm_names = {**L.realm_names, **base.realm_names} if base.realm is None else base.realm_names
-        for k in ("water", "z", "mount", "hills", "realm", "rivers", "places"):
+        for k in ("water", "z", "mount", "hills", "realm", "forest", "rivers", "places"):
             if getattr(base, k) is None and getattr(L, k) is not None:
-                if k in ("water", "z", "mount", "hills", "realm") and (L.pw, L.ph) != (base.pw, base.ph):
+                if k in ("water", "z", "mount", "hills", "realm", "forest") and (L.pw, L.ph) != (base.pw, base.ph):
                     rows = getattr(L, k)
                     setattr(base, k, [[rows[min(L.ph - 1, (2 * y + 1) * L.ph // (2 * base.ph))]
                                        [min(L.pw - 1, (2 * x + 1) * L.pw // (2 * base.pw))]
@@ -1783,6 +1865,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                     setattr(base, k, getattr(L, k))
                 where[k] = k
         base.arcs = base.arcs or L.arcs
+        base.trees += L.trees
+        base.by_example |= L.by_example if L.places is None else L.by_example - {"settlements"}
         base.names += L.names
         base.pointed += L.pointed
         base.seats += L.seats
@@ -1808,6 +1892,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         raise ValueError("--km wants the width of the map in km, 1 to 41000")
     kmu = km / base.w if km else base.kmu
     band = "stated"
+    if not base.places:
+        base.by_example.discard("settlements")
     if lat_top is None or lat_bottom is None:
         band = "imported" if base.band else "filled in"
         dt, db = base.band or _band(lat_top, lat_bottom, kmu and base.h * kmu / KM_DEG)
@@ -1822,7 +1908,7 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                   lakes="imported" if lakes else "computed" if s["z"] is not None else "none",
                   rivers="imported" if base.rivers else "computed",
                   names="imported" if base.names or base.pointed else "computed",
-                  settlements="imported" if base.places else "computed", latitude=band,
+                  settlements="found by example" if "settlements" in base.by_example else "imported" if base.places else "computed", latitude=band,
                   climate="computed", biomes="computed", roads="computed", plates="filled in",
                   scale="stated" if km else "imported" if kmu else "filled in")
     rnd = lambda ln: [[round(x, 2), round(y, 2)] for x, y in ln]   # noqa: E731
@@ -1836,7 +1922,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                         for p in base.places or [] if 0 <= p["x"] <= base.w and 0 <= p["y"] <= base.h])
     bare = sum(1 for q in data["places"] if not q["name"])
     if bare:
-        notes.append("%d towns on the map have no name in the list and got a new one" % bare)
+        notes.append("%d towns on the map have no name in the list and got a new one" % bare if "settlements" not in base.by_example else
+                     "%d towns got new names; `read PICTURE --towns LIST.csv --like ...` lists them with close-ups to read their names from" % bare)
     if base.pointed:
         data["pointed"] = base.pointed
     if base.seats and not base.realm:
@@ -1845,14 +1932,15 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
                      % (len({p["name"] for p in base.seats}), out))
     if s.get("mount"):
         data["mount"] = s["mount"]
-        layers["mountains"] = "found by shape" if found else "imported"
+        layers["mountains"] = "found by shape" if found else "found by example" if "mountains" in base.by_example else "imported"
         if found:
             notes.append("%d mountain symbols found by their shape, used to estimate the heights "
                          "(--no-find-mountains leaves them out)" % found)
     if s.get("hills"):
-        data["hills"], layers["hills"] = s["hills"], "found by shape"
-        notes.append("%d hill symbols found by their shape, used to estimate the heights (--no-find-mountains leaves them out)"
-                     % base.arcs)
+        data["hills"], layers["hills"] = s["hills"], "found by example" if "hills" in base.by_example else "found by shape" if base.arcs else "imported"
+        if layers["hills"] == "found by shape":
+            notes.append("%d hill symbols found by their shape, used to estimate the heights (--no-find-mountains leaves them out)"
+                         % base.arcs)
     if any(s.get("realm") or ()):
         ids = sorted(set(s["realm"]) - {0})
         data["realms"] = [base.realm_names.get(i) or "Realm %d" % i for i in ids]
@@ -1861,6 +1949,12 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
         notes.append("%d realms with their borders kept; `gen realms --parent %s` draws them" % (len(ids), out))
     if s.get("biome"):
         data["biome"], layers["biomes"] = s["biome"], "read from the picture" if opts.get("biome_colours") else "imported"
+    if s.get("forest"):
+        data["forest"] = s["forest"]
+        layers["forests"] = "found by example" if "forests" in base.by_example else "imported"
+        notes.append("%.0f%% of the land is forest, %s; its kind follows the climate" % (
+            100.0 * len(s["forest"]) / max(1, sum(1 for v, q in zip(s["sd"], s["lake"]) if v > 0 and not q)),
+            "where the map draws trees" if base.trees else "as outlined"))
     if kmu:
         data["kmu"] = round(kmu, 9)
     r = build(data, out, version)

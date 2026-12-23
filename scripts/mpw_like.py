@@ -516,44 +516,70 @@ def parse(text, kinds, usual=None):
     return kind, v[0], v[1], v[2] if len(v) == 3 else None
 
 
+class Search:
+    """A picture and what examples on it have shown so far, so that one more example costs only its own search."""
+
+    def __init__(self, img):
+        self.w, self.h, self.g = img.w, img.h, grey(img)
+        self.first = max(1, int(round(max(img.w, img.h) / float(LONGEST))))
+        self.pages, self.known = {}, {}
+
+    def reading(self, x, y, r, sizes):
+        """(thinning, place on the thinned page, what alike() found there) of one example, or None."""
+        key = x, y, r, sizes
+        if key not in self.known:
+            self.known[key] = None
+            f = self.first                          # then half as fine, for a large symbol; then finer, for a small one
+            for k in [max(f, int(math.ceil(r / float(FIRST[-1]))))] if r else [f, 2 * f] + ([f // 2] if f > 1 else []):
+                if min(self.w, self.h) // k < 4 * FIRST[-1]:
+                    continue
+                if k not in self.pages:
+                    self.pages[k] = Page(self.g if k == 1 else thinned(self.g, k))
+                p = self.pages[k]
+                at = min(p.w - 1, int(x) // k), min(p.h - 1, int(y) // k)
+                try:
+                    self.known[key] = k, at, alike(p, at[0], at[1], max(4, int(round(r / k))) if r else None, sizes)
+                    break
+                except Missing:
+                    continue
+        return self.known[key]
+
+    def find(self, examples, skip=()):
+        """Every place that looks like one of the examples, (kind, x, y, r or None) in pixels: ([(kind, x, y, size, number of the
+        example)] from top to bottom, what became of each example). skip: boxes to leave out; an example may lie in one, such as
+        the legend. Missing when no example has its like."""
+        got, told, groups = [], [], {}
+        for n, (kind, x, y, r) in enumerate(examples):
+            if not (0 <= x < self.w and 0 <= y < self.h):
+                raise ValueError("%g,%g lies outside the %d x %d picture" % (x, y, self.w, self.h))
+            sizes = SIZES if kind in GROWN else ONE
+            hit = self.reading(x, y, r, sizes)
+            if hit:
+                groups.setdefault((hit[0], sizes), []).append((n,) + hit[1:])
+            told.append(dict(kind=kind, x=x, y=y, found=0))
+            if not hit:
+                told[-1]["problem"] = "nothing else looks like it"
+        for (k, sizes), v in groups.items():
+            found = [f for _, _, (f, _) in v]
+            if sizes == ONE and len(v) > 1:
+                found = parted(self.pages[k], [at for _, at, _ in v], [f for _, _, f in v])
+            for (n, _, (_, t)), f in zip(v, found):
+                told[n]["size_px"] = int(round(t.size * k))
+                got += [(s, x * k + k // 2, y * k + k // 2, size * k, n) for s, x, y, size in f]
+        if not got:
+            raise Missing("%g,%g: %s; point at another one of its kind, or give the radius of the symbol too"
+                          % (examples[0][1], examples[0][2], told[0].get("problem")))
+        out = []
+        for s, x, y, size, n in sorted(got, key=lambda p: (-p[0], p[2], p[1])):
+            if any(a <= x <= c and b <= y <= d for a, b, c, d in skip):
+                continue
+            if all(max(abs(x - a), abs(y - b)) > APART * max(size, c) for _, a, b, c, _ in out):
+                out.append((examples[n][0], x, y, size, n))
+                told[n]["found"] += 1
+        return sorted(out, key=lambda p: (p[2], p[1])), told
+
+
 def find(img, examples, skip=()):
-    """Every place that looks like one of the examples, (kind, x, y, r or None) in pixels: ([(kind, x, y, size)] from top to bottom,
-    what became of each example). skip: boxes to leave out; an example may lie in one, such as the legend."""
-    g, first = grey(img), max(1, int(round(max(img.w, img.h) / float(LONGEST))))
-    pages, got, told, groups = {}, [], [], {}
-    for n, (kind, x, y, r) in enumerate(examples):
-        if not (0 <= x < img.w and 0 <= y < img.h):
-            raise ValueError("--like %g,%g lies outside the %d x %d picture" % (x, y, img.w, img.h))
-        sizes, why = SIZES if kind in GROWN else ONE, None
-        steps = [first, 2 * first] + ([first // 2] if first > 1 else [])          # then half as fine, for a large symbol; then finer, for a small one
-        for k in [max(first, int(math.ceil(r / float(FIRST[-1]))))] if r else steps:
-            if min(img.w, img.h) // k < 4 * FIRST[-1]:
-                continue
-            if k not in pages:
-                pages[k] = Page(g if k == 1 else thinned(g, k))
-            p = pages[k]
-            at = min(p.w - 1, int(x) // k), min(p.h - 1, int(y) // k)
-            try:
-                found = alike(p, at[0], at[1], max(4, int(round(r / k))) if r else None, sizes)
-            except Missing:
-                why = "nothing else looks like it"
-                continue
-            groups.setdefault((k, sizes), []).append((n, at, found))
-            break
-        told.append(dict(kind=kind, x=x, y=y, found=0, problem=why))
-    for (k, sizes), v in groups.items():
-        found = [f for _, _, (f, _) in v] if sizes != ONE or len(v) < 2 else parted(pages[k], [at for _, at, _ in v], [f for _, _, f in v])
-        for (n, _, (_, t)), f in zip(v, found):
-            told[n].update(problem=None, size_px=int(round(t.size * k)))
-            got += [(s, x * k + k // 2, y * k + k // 2, size * k, n) for s, x, y, size in f]
-    out = []
-    for s, x, y, size, n in sorted(got, key=lambda p: (-p[0], p[2], p[1])):
-        if any(a <= x <= c and b <= y <= d for a, b, c, d in skip):
-            continue
-        if all(max(abs(x - a), abs(y - b)) > APART * max(size, c) for _, a, b, c in out):
-            out.append((examples[n][0], x, y, size))
-            told[n]["found"] += 1
-    for t in told:
-        if not t["problem"]:
-            del t["problem"]
-    return sorted(out, key=lambda p: (p[2], p[1])), told
+    """The same for one time: ([(kind, x, y, size)], what became of each example)."""
+    found, told = Search(img).find(examples, skip)
+    return [p[:4] for p in found], told

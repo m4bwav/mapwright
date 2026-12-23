@@ -1427,15 +1427,23 @@ def cmd_read(a):
         die("no such image: " + a.image)
     g = _gcps(R, a)
     try:
+        if a.like and not a.towns:
+            raise ValueError("--like goes with --towns FILE.csv")
         if a.towns:
+            import mpw_import
             import mpw_towns
             boxes = [tuple(float(v) for v in b.split(",")) for b in a.ignore or ()]
             if any(len(b) != 4 for b in boxes):
                 raise ValueError("--ignore wants x0,y0,x1,y1 in pixels")
-            found, sheets = mpw_towns.write(a.image, a.towns, boxes)
-            out = dict(towns=len(found), list=a.towns, close_ups=sheets,
-                       next="read the names off the close-ups into the list, numbered in its order; delete rows that are no "
-                            "town, add what was missed; then `import PICTURE LIST`. A town left without a name gets a new one")
+            like = _likes(a.like, tuple(mpw_import.LIST_SIZE) + ("forest", "hill", "mountain"), "town")
+            found, sheets, seen, told = mpw_towns.write(a.image, a.towns, boxes, like)
+            towns = sum(1 for p in found if p[0] in mpw_import.LIST_SIZE)
+            out = dict(towns=towns, list=a.towns, close_ups=sheets, finds=seen,
+                       next="look at the picture with the finds boxed; read the names off the close-ups into the list, numbered in its "
+                            "order; delete rows that are wrong, add what was missed; then `import PICTURE LIST`. A town left "
+                            "without a name gets a new one")
+            if like:
+                out.update(symbols=len(found) - towns, examples=told)
         elif a.prompt:
             out = R.agent_prompt(a.image)
         elif a.answers:
@@ -1924,6 +1932,11 @@ def cmd_edit(a):
         print(line)
 
 
+def _likes(given, kinds, usual=None):
+    import mpw_like
+    return [mpw_like.parse(v, kinds, usual) for v in given or ()]
+
+
 def cmd_import(a):
     _gen()
     import mpw_import
@@ -1939,6 +1952,7 @@ def cmd_import(a):
         peaks = [tuple(float(v) for v in b.split(",")) for b in a.mountain_box or ()]
         if any(len(b) != 4 for b in peaks):
             raise ValueError("--mountain-box wants x0,y0,x1,y1 in pixels")
+        like = _likes(a.like, ("forest", "hill", "mountain") + tuple(mpw_import.LIST_SIZE))
         seas = [tuple(float(v) for v in b.split(",")) for b in a.sea_at or ()]
         if any(len(b) != 2 for b in seas):
             raise ValueError("--sea-at wants x,y in pixels")
@@ -1956,7 +1970,7 @@ def cmd_import(a):
             river_px=a.river_px, min_px=a.min_px, gcps=_gcps(_read(), a), units=a.units, bbox=box,
             polygons=a.polygons, ignore=boxes, outline=a.outline, sea_at=seas, gap=a.gap,
             mountain_colour=a.mountain_colour, mountain_box=peaks,
-            find_mountains=not a.no_find_mountains, border_colour=a.border_colour, river_colour=a.river_colour,
+            find_mountains=not a.no_find_mountains, like=like, border_colour=a.border_colour, river_colour=a.river_colour,
             height_colours=a.height_colours, height_bands=a.height_bands, shaded_relief=a.shaded_relief, biome_colours=a.biome_colours)
     except (ValueError, OSError) as e:
         die(str(e))
@@ -1968,7 +1982,7 @@ def cmd_import(a):
              r["seconds"]))
     print("scale:     %s km across%s" % (format(r["km"], ",.0f"), "" if r["layers"]["scale"] != "filled in" else
                                           " (assumed; --km states the real width)"))
-    for how in ("imported", "read from the picture", "stated", "found by shape", "computed", "estimated", "estimated from the shading", "filled in", "none"):
+    for how in ("imported", "read from the picture", "stated", "found by example", "found by shape", "computed", "estimated", "estimated from the shading", "filled in", "none"):
         ks = [k for k, v in r["layers"].items() if v == how]
         if ks:
             print("%-10s %s" % (how + ":", ", ".join(ks)))
@@ -3070,6 +3084,10 @@ def build_parser():
                                                              "poor JPEG; the colours of its swatches are listed")
     s.add_argument("--towns", metavar="FILE.csv", help="find the dots of towns and list them for `import`, with a picture of numbered "
                                                        "close-ups beside it to read the names from")
+    s.add_argument("--like", action="append", metavar="X,Y[,R]=KIND",
+                   help="--towns: find every symbol that looks like the one at this pixel, for towns drawn as rings, squares, houses or "
+                        "castles; KIND is capital, city, town, village, forest, hill or mountain; one example for each kind "
+                        "(repeat for more); R is its radius, when it is not found without")
     s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1", help="--towns: a box in pixels to skip, such as a legend (repeat for more)")
     s.add_argument("--prompt", action="store_true", help="print the checklist for an agent's own vision to fill in")
     s.add_argument("--answers", help="JSON answers from --prompt to check against the picture")
@@ -3135,6 +3153,9 @@ def build_parser():
                    help="picture: do not look for mountain symbols by their shape")
     s.add_argument("--mountain-box", action="append", metavar="X0,Y0,X1,Y1",
                    help="picture: pixel box that holds mountains (repeatable)")
+    s.add_argument("--like", action="append", metavar="X,Y[,R]=KIND",
+                   help="picture: point at one drawn tree, and every one like it is found and becomes forest; KIND is forest, hill, "
+                        "mountain, or capital, city, town, village (repeat for each symbol); R is its radius, when it is not found without")
     s.add_argument("--ignore", action="append", metavar="X0,Y0,X1,Y1",
                    help="picture: a box in pixels to skip, such as a legend or title (repeat for more)")
     s.add_argument("--pps", type=int, help="Watabou dungeon: pixels per square of map.png (default 70)")

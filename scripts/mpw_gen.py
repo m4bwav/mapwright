@@ -448,6 +448,20 @@ def whittaker(t, p):
     return "tropical rainforest"
 
 
+FORESTS = {BIOME_ID[b] for b in ("boreal forest", "temperate seasonal forest", "temperate rainforest", "tropical seasonal forest",
+                                 "tropical rainforest")}
+
+
+def wooded(t, p):
+    """The forest where a map draws trees: that of the climate, or of one just wet and warm enough for a forest."""
+    return whittaker(max(t, -3.0), max(p, 40.0 if t < 5 else 60.0 if t < 18 else 110.0))
+
+
+def open_land(t, p):
+    """The land in a climate of forests where a map draws no trees."""
+    return "tundra" if t < 0 else "temperate grassland" if t < 18 else "savanna"
+
+
 def lat_of(y, lat_top, lat_bottom):
     return lat_top + (lat_bottom - lat_top) * y / WORLD
 
