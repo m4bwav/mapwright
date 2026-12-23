@@ -62,3 +62,13 @@ What I'd most like criticism on:
 ## First comment
 
 I made it. It's free and open source (MIT), written in Python with no dependencies. Gallery with the exact command for every image: https://github.com/m4bwav/mapwright/wiki/Gallery. Code: https://github.com/m4bwav/mapwright
+
+## Revision 2026-12-14
+
+- Title: "Shaded relief, an antique atlas look and invented worlds from code and open data: what would a cartographer fix first?"
+- Cut the gallery to 12: Alps, South Island, Aegean, Grand Canyon, Scotland, Everest, Crater Lake, Elder Coasts (re-render with inked lettering), Elder region, Koppen climate map (1.4.0), fantasy city, ocean globe. Dropped dungeons, battle maps, star charts, Hawai'i, Broken Marches as off-topic for the sub.
+- The Imhof claim on label placement is unsupported (references/relief-and-labels.md cites Imhof for light direction and aerial perspective, not labels). Use: "Lit from the north-west with a multidirectional blend, and with aerial perspective (high peaks crisper, lowlands paler), after Imhof and Patterson."
+
+## Final picks 2026-12-14 (10 images)
+
+real-everest, real-hawaii, real-crater, real-aegean, fic-topo, site-aerial-contours, fic-city, fic-elder-coasts, game-metro, geo-block. Body rewritten to match in that day's chat reply.

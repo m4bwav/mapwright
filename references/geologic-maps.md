@@ -202,7 +202,7 @@ On the whole globe (TESTS.md T-20261222-32):
 
 - **Globes with a known past.** Lands were torn along wavy lines and moved round the globe. Of 326 pairs that had touched, 285 (87 percent) come back to within 300 km of where they lay, 169 km in the median. Pushing every land straight to the others does that for 1 pair. All lands together, 97 percent of the ground lies right; on 37 of 48 globes every land does.
 - **The Earth, coasts alone.** South America goes beside Africa, 520 km from its published place. The other lands do not find theirs: too many coasts of the Earth have changed since. This is what to expect of any map without hints.
-- **The Earth with ten pairs of places and two cuts.** The old continent of every atlas. Over all lands the ground lies 500 km from its published place 200 million years ago [B5], and 2,980 km if the lands had never moved.
+- **The Earth with ten pairs of places and two cuts.** The old continent of every atlas. Over all lands the ground lies 430 km from its published place 200 million years ago [B5], and 2,980 km if the lands had never moved.
 - About 10 to 20 seconds at 16,000 cells, 20 to 45 at 40,000.
 
 ### What to tell the reader

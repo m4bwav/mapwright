@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 *.map/out/
 ai-docs/books/local-paths.md
+# question pages hold local paths and one person's answers
+/ask/

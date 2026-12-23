@@ -51,7 +51,7 @@ Problem: the first version laid together what lies inside the frame of the map. 
 
 - `check`, the same four bars measured on the ball: a cell lies at most 0.48 cells from where the recorded turn of its land puts it, all lands together keep their size within 1.5 percent or 1,200 over the number of land cells; land over land at most 5 percent; at least 90 percent of the land in one piece, the edge of the map aside; the last stage is the map of today and the run gives the same bytes.
 - Globes with a known past, 16 of them never looked at while the method was made: at least nine tenths of the ground lies right. Measured 97 percent on those 16 and 97 on all 48.
-- The Earth with what people know (pairs of places): on average the ground lies within 1,000 km of its published place 200 million years ago. Measured 504 km, against 2,976 if nothing had moved.
+- The Earth with what people know (pairs of places): on average the ground lies within 1,000 km of its published place 200 million years ago. Measured 429 km, against 2,976 if nothing had moved.
 - Pictures: blind pairs, then the owner's page again.
 
 ### What it will not do
