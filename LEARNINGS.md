@@ -6,6 +6,13 @@ Procedural lessons for [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md). C
 
 ## Active
 
+### L-092 · 2026-12-22 · `twelve-side-by-side`: look at a sheet of a dozen seeds before a drawing counts as done
+- Trigger: the old view of a globe passed all bars and 797 tests, while on one planet a single land covered the whole globe. The first repair then pushed the lands of three other planets to the rim, and its own test passed too.
+- Hypothesis: bars and tests used one or two maps, chosen because they looked good.
+- Rule: after a change to a drawing, put a dozen seeds on one sheet and look at it, also after the repair. Then write the fault found as a property test on random input.
+- Evidence: `cap` in scripts/mpw_pangaea.py; `test_a_circle_round_places`. T-20261222-32
+- Scope: skill
+
 ### L-091 · 2026-12-22 · `whole-things-in-the-frame`: a picture about continents must hold whole continents
 - Trigger: the owner turned the first old continents down. The method had been judged on its fit, 16 of 16 in blind pairs, and the pictures showed corners of continents, because the map of today ended there.
 - Hypothesis: the judges compared two ways to lay the same cut-out pieces, so what was wrong with both never came up.
