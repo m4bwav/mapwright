@@ -40,6 +40,7 @@ KM_MY = 10.0            # 1 cm a year is 10 km in a million years
 TOP_SPEED = 15.0        # cm a year
 TOWNS = 80              # most towns on a new world or on one from a generated map
 LEAST = 0.06            # share of the map a plate fitted to a drawn map needs; smaller ones would tear holes in the land
+FLAT = -1000.0          # metres: a map whose sea is no deeper than this in the middle of all its depths does not know its sea floor
 
 
 def depth(age):
@@ -627,13 +628,14 @@ def from_map(folder, seed=None, back=False):
         grid = G.Grid(m["x"], m["y"], m["sp"])
         near = [grid.near(x, y, 1)[0][1] for x, y in zip(M["X"], M["Y"])]
     pick = lambda v: v and [v[c] for c in near]     # noqa: E731
+    sea = sorted(metres(v) for v in m["h"] if v < 0)
     return dict(M=M, seed=seed, mesh=dict(seed=rc["seed"], frame=[w, h], cells=q["cells"]), plate=pick(plate), vel=vel,
                 z=[metres(v) for v in pick(m["h"])], age=pick(age), speed=speed, how=how, drifted=bool(end) and "back" not in old, guessed="back" in old,
                 km=G.climate_km_per_unit(p["lat_top"], p["lat_bottom"], m), scale=bool(m.get("kmu")) and not old.get("from_latitudes"),
                 band=(q["lat_top"], q["lat_bottom"]), raster=q["raster_px"], places=q.get("max_places", TOWNS),
                 lakes=[c for c, o in enumerate(near) if m["lake"][o] >= 0], bounds=plates["boundaries"] if plates else [], plates=q["plates"], language=rc.get("language"), title=old.get("title") or rc.get("title") or "World seed %d" % rc["seed"],
                 before=old["before"] + old["myr"] if "before" in old else 0.0,
-                shallow=bool(given and (given.get("layers") or {}).get("heights") == "estimated"), sources=given["sources"] if given else [], names=_named(folder, m, near), marks=_marked(given, M), folder=folder)
+                shallow=bool(sea) and sea[len(sea) // 2] >= FLAT, sources=given["sources"] if given else [], names=_named(folder, m, near), marks=_marked(given, M), folder=folder)
 
 
 def _marked(given, M):

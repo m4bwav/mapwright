@@ -92,10 +92,11 @@ class Cells:
         return P.pieces(on, self.nx, self.ny)
 
 
-def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=(), ride=None):
+def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=(), ride=None, scraps=False):
     """(piece of every land cell, how many): -1 is sea, -3 an island too far out to ride along. z: heights in metres. km: of one
     map unit. plate: the plate of every cell, when plates say what the pieces are. The largest piece is 0. on: other cells than those
-    of a flat map. cut: cells along which a land comes apart. ride: how many km out an island of so many cells may lie to ride along."""
+    of a flat map. cut: cells along which a land comes apart. ride: how many km out an island of so many cells may lie to ride along.
+    scraps: a border of a plate that runs through a land may leave a small strip of it on the other plate; it stays with its land."""
     n, on = len(z), on or Cells(nx, ny, sp)
     land = [v >= 0 for v in z]
     least = max(12, LEAST * sum(land))
@@ -104,6 +105,11 @@ def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=(), ride=None)
     if cut:                                         # the ground under the line goes to the land on its side
         _, near = on.spread([c for c in range(n) if lab[c] >= 0])
         lab = [lab[near[c]] if land[c] and k < 0 <= near[c] else k for c, k in enumerate(lab)]
+    for k in sorted(set(lab)) if scraps else ():
+        for part in on.parts([v == k for v in lab]) if k >= 0 else ():
+            by = [lab[o] for c in part for o, _ in on.around(c) if lab[o] not in (-1, k)] if len(part) < least else ()
+            for c in part if by else ():
+                lab[c] = max(sorted(set(by)), key=by.count)
     size = {}
     for k in lab:
         if k >= 0:
@@ -758,7 +764,7 @@ class Past:
     """The map of today, its pieces and their ways: gives the ground of any time in between."""
 
     def __init__(self, M, z, lab, shapes, ways, nodes, ages, km, gap, seed, shallow=False):
-        """shallow: the map only guesses at the depth of its sea, so the floor of the run stays to the end."""
+        """shallow: the map does not know the depths of its sea, so the floor of the run stays to the end."""
         self.shallow = shallow
         self.M, self.z, self.lab, self.shapes, self.ways, self.nodes = M, z, lab, shapes, ways, nodes
         self.km, self.gap, self.seed, self.total = km, gap, seed, ages[-1]
@@ -985,11 +991,14 @@ def said(folder, beside, cut):
         a, plus, b = (t.strip() for t in text.partition("+"))
         if not (a and plus and b):
             raise ValueError("--beside wants two places, by name or as x,y in map units: 'Recife+Douala', got %r" % text)
-        pairs.append([[round(v, 3) for v in mpw_edit.place(folder, t)] for t in (a, b)] + [a, b])
+        pairs.append([[round(v, 3) for v in mpw_edit.place(folder, t, ("land", "sea", "ocean"))] for t in (a, b)] + [a, b])
     for text in cut:
-        kind, line = mpw_bounds.parse(text)
+        try:
+            kind, line = mpw_bounds.parse(text)
+        except ValueError:
+            kind = True
         if kind:
-            raise ValueError("--cut wants points only, x,y in map units: '620,110 640,190', got %r" % text)
+            raise ValueError("--cut wants two points or more, x,y in map units: '620,110 640,190', got %r" % text)
         lines.append([[round(v, 3) for v in p] for p in line])
     return pairs, lines
 
@@ -1011,13 +1020,18 @@ def start(parent, seed=None, myr=None, speed=None, guess=1, beside=(), cut=()):
     beside, cut = said(w["folder"], beside, cut)
     if cut and w["plate"]:
         raise ValueError("--cut goes with a map; of a plate map the plates say what the pieces are")
-    more = dict([("beside", beside)] * bool(beside) + [("cut", cut)] * bool(cut) + [("shallow", True)] * w["shallow"])
+    more = dict([("beside", beside)] * bool(beside) + [("cut", cut)] * bool(cut) + [("shallow", True)] * w["shallow"] + [("scraps", True)] * bool(w["plate"]))
     globe = mpw_pangaea.whole(w["mesh"]["frame"], w["band"])
     if globe:                                       # the whole globe: its lands move on the ball
-        got = mpw_pangaea.lands(dict(mesh=w["mesh"], band=w["band"], z=z, plate=w["plate"], **more))
-        lab, count, boss = got["mesh"], got["count"], w["plate"] and mpw_pangaea.welded(w["plate"], M["nx"], M["ny"])
+        got = mpw_pangaea.lands(dict(mesh=w["mesh"], band=w["band"], z=z, plate=w["plate"], globe=mpw_pangaea.DEGREES, **more))
+        lab, count, split, boss = got["mesh"], got["count"], got["split"], w["plate"] and mpw_pangaea.welded(w["plate"], M["nx"], M["ny"])
     else:
-        lab, count = pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"], cut=along(cut, M))
+        split = lambda lines: pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"], cut=along(lines, M), scraps=bool(w["plate"]))        # noqa: E731
+        lab, count = split(cut)
+    for i, line in enumerate(cut):
+        less = split(cut[:i] + cut[i + 1:])
+        if less[1] >= count and (count < MOST or less == split(cut)):
+            raise ValueError("the line of --cut from %g,%g to %g,%g parts no land: it has to run through a land from sea to sea" % (*line[0], *line[-1]))
     if count < 2:
         raise ValueError("this map has %s, so there is nothing to put together%s" % (("one land in one piece", ". If parts of it moved on their own, a plate map "
                          "says so: draw the borders with `gen tectonic --boundary` and give that folder as --parent") if count else ("no land", "")))
@@ -1070,7 +1084,7 @@ def result(s, frames=0):
     M = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"])
     nx, ny, sp, z = M["nx"], M["ny"], M["sp"], s["z"]
     km, wide = s["km"] / sp, nx * sp
-    lab, count = pieces(z, nx, ny, sp, km, s["plate"], cut=along(s.get("cut", ()), M))
+    lab, count = pieces(z, nx, ny, sp, km, s["plate"], cut=along(s.get("cut", ()), M), scraps=s.get("scraps", False))
     k = int(math.ceil(math.sqrt(nx * ny / float(FIT_CELLS))))
     Z, L, mx, my = coarser(z, lab, nx, ny, k)
     shapes = [Shape(i, L, Z, mx, my, sp * k, km, bool(s["plate"])) for i in range(count)]

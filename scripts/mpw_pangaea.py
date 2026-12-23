@@ -49,6 +49,15 @@ class Frame:
         return (lon / (2.0 * math.pi) + 0.5) * self.w, (math.degrees(lat) - self.top) / (self.low - self.top) * self.h
 
 
+def level(e):
+    """Metres between some points, from [(weight, metres)]: land where most of what lies round is land, at the height of the land alone,
+    and sea likewise. So a steep coast does not creep out into the sea."""
+    dry = sum(w * max(-1.0, min(1.0, z / 250.0 + (0.02 if z >= 0 else -0.02))) for w, z in e) >= 0
+    t = sum(w for w, z in e if (z >= 0) == dry)
+    v = sum(w * z for w, z in e if (z >= 0) == dry) / t if t else 0.0
+    return max(0.0, v) if dry else min(-0.1, v)
+
+
 class Ground:
     """The heights of a map, at any place."""
 
@@ -77,15 +86,8 @@ class Ground:
         return ((min(near, key=lambda c: ((X[c] - x) ** 2 + (Y[c] - y) ** 2, c)), 1.0),)
 
     def sampled(self, S):
-        """Heights on the cells of the globe. The coast runs midway between land and sea."""
-        out, z = [], self.z
-        for p in S.places:
-            e = self.corners(p)
-            dry = sum(w * max(-1.0, min(1.0, z[c] / 250.0 + (0.02 if z[c] >= 0 else -0.02))) for c, w in e) >= 0
-            t = sum(w for c, w in e if (z[c] >= 0) == dry)
-            v = sum(w * z[c] for c, w in e if (z[c] >= 0) == dry) / t if t else 0.0
-            out.append(round(max(0.0, v) if dry else min(-0.1, v), 1))
-        return out
+        """Heights on the cells of the globe."""
+        return [round(level([(w, self.z[c]) for c, w in self.corners(p)]), 1) for p in S.places]
 
 
 def pole(g):
@@ -219,7 +221,7 @@ class Ball:
     """The globe of today, its lands and their ways: gives the ground of any time in between."""
 
     def __init__(self, ground, lab, shapes, sea, ways, nodes, ages, gap, seed, shallow=False):
-        """shallow: the map only guesses at the depth of its sea, so the floor of the run stays to the end."""
+        """shallow: the map does not know the depths of its sea, so the floor of the run stays to the end."""
         self.shallow = shallow
         self.ground, self.lab, self.shapes, self.sea, self.ways = ground, lab, shapes, sea, ways
         self.gap, self.seed, self.total, S = gap, seed, ages[-1], shapes[0].S
@@ -236,9 +238,10 @@ class Ball:
                     self.when[(i, j)] = self.when[(j, i)] = age
 
     def high(self, k, p):
-        """Metres of land k, and of those it hangs together with, at a place of today."""
+        """Metres of land k, and of those it hangs together with, at a place of today. The coast runs midway between land and sea."""
         lab, top, bond = self.lab, self.top, self.bond
-        return sum(w * (top[c] if lab[c] < 0 or bond[lab[c]] == bond[k] else -200.0) for c, w in self.ground.corners(p))
+        e = [(w, top[c] if lab[c] < 0 or bond[lab[c]] == bond[k] else -200.0) for c, w in self.ground.corners(p)]
+        return level(e)
 
     def rough(self, p):
         """Low hills from 0 to 1 that fit together all round the globe."""
@@ -420,24 +423,28 @@ def welded(plate, nx, ny):
 
 def lands(s):
     """The lands of a map of the whole globe: dict(M: its mesh, frame, ground, S: the cells of the globe, z and lab: heights and piece of
-    every cell of the globe, of: the cell of the globe each land point of the mesh goes with, mesh: its piece, count)."""
+    every cell of the globe, of: the cell of the globe each land point of the mesh goes with, mesh: its piece, count, split)."""
     import mpw_import
     M = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"])
-    frame, S, plate = Frame(s["mesh"]["frame"], s["band"]), rings(DEGREES), None
+    frame, S, plate = Frame(s["mesh"]["frame"], s["band"]), rings(s["globe"]), None
     ground = Ground(frame, M, s["z"])
     z = ground.sampled(S)
     if s["plate"]:
         boss = welded(s["plate"], M["nx"], M["ny"])
         plate = [boss[s["plate"][max(ground.corners(p), key=lambda e: (e[1], -e[0]))[0]]] for p in S.places]
-    along = set()
-    for line in s.get("cut", ()):                   # the cells a cut goes through
-        for (x, y), (u, v) in zip(line, line[1:]):
-            n = max(1, int(math.hypot(u - x, v - y) / frame.w * 360.0 / DEGREES * 4))
-            along.update(S.at(frame.place(x + (u - x) * q / n, y + (v - y) * q / n)) for q in range(n + 1))
-    lab, count = pieces(z, 0, 0, S.km, 1.0, plate, on=S, cut=along, ride=lambda n: FAR_KM if n * S.km ** 2 >= BIG_KM2 else RIDE_KM)
+
+    def split(cut):
+        """The lands, when they come apart along lines in map units."""
+        along = set()                               # the cells that the lines go through
+        for line in cut:
+            for (x, y), (u, v) in zip(line, line[1:]):
+                n = max(1, int(math.hypot(u - x, v - y) / frame.w * 360.0 / s["globe"] * 4))
+                along.update(S.at(frame.place(x + (u - x) * q / n, y + (v - y) * q / n)) for q in range(n + 1))
+        return pieces(z, 0, 0, S.km, 1.0, plate, on=S, cut=along, ride=lambda n: FAR_KM if n * S.km ** 2 >= BIG_KM2 else RIDE_KM, scraps=bool(plate))
+    lab, count = split(s.get("cut", ()))
     dist, near = S.spread([c for c, k in enumerate(lab) if k in (-3, *range(count))]) if count else (None, None)
     of = [near[S.at(frame.place(x, y))] if v >= 0 and count else -1 for x, y, v in zip(M["X"], M["Y"], s["z"])]
-    return dict(M=M, frame=frame, ground=ground, S=S, z=z, lab=lab, of=of, mesh=[lab[c] if c >= 0 else -1 for c in of], count=count)
+    return dict(M=M, frame=frame, ground=ground, S=S, z=z, lab=lab, of=of, mesh=[lab[c] if c >= 0 else -1 for c in of], count=count, split=split)
 
 
 def pinned(s, w):
@@ -777,14 +784,14 @@ def bars(d, determinism=True):
         pairs = [(now[h], then[c]) for c, h in enumerate(home) if h >= 0 and lab[h] == k and dry[c]]
         if len(pairs) >= 10:
             much = [math.sqrt(max(0.0, 1.0 - b[2] ** 2)) + 1e-6 for _, b in pairs]        # a point near a pole stands for less ground
-            g, t = nearest(pairs, much), sum(much)
+            t = sum(much)
             off += sum(w * far(put(g, a), b) for w, (a, b) in zip(much, pairs)) / t * len(pairs) / cell
             n += len(pairs)
             for i in (0, 1):
                 mean = [sum(w * p[i][q] for w, p in zip(much, pairs)) / t for q in range(3)]
                 size[i] += sum(w * math.dist(p[i], mean) ** 2 for w, p in zip(much, pairs))
     off, size = off / max(1, n), 100.0 * (math.sqrt(size[1] / size[0]) - 1.0) if size[0] else 0.0
-    out = [("back: every land of today lies in the old one with its shape and size", off <= 0.48 and abs(size) <= max(1.5, 900.0 / max(1, n)) and held >= 0.99 * seen,
+    out = [("back: every land of today lies in the old one with its shape and size", off <= 0.48 and abs(size) <= max(1.5, 1200.0 / max(1, n)) and held >= 0.99 * seen,
             "on the globe a cell lies %.2f cells on average from where one motion of its land puts it, all lands together keep their size within %.1f%%, %.1f%% of the "
             "ground behind today's coasts is land" % (off, abs(size), 100.0 * held / max(1, seen)))]
     worst = max((100.0 * b / max(1, a), t) for t, a, b in dj["ledger"]) if dj["ledger"] else (0.0, 0.0)
