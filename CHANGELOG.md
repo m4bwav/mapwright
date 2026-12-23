@@ -6,6 +6,20 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261223-1 · 2026-12-23 · 1.45.0: old continents in full, on maps of a region
+- because: a map of a region shows only parts of its continents, so the old continent made from it was a patchwork of sections with ruler-straight edges, where a map of the past shows whole lands merged (wishlist W14).
+- files: scripts/mpw_beyond.py, scripts/mpw_back.py, scripts/mpw_strip.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_beyond.py, tests/test_back.py, tests/test_import.py, references/geologic-maps.md, references/cli-generate.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json
+- `gen drift --back` completes every land that runs off a map of a region. The fit still goes by the real coasts alone. Then the old continent is completed as one, cut where its lands tore apart, and each part goes with its land to where that lies today. So the made-up parts fit each other too, ranges go on past the edge, and OLD covers more than the map did.
+- The made-up coast leaves the map in the direction the real one had and is as calm or as ragged as the coasts beside it. Long bends set in slowly.
+- What is made up is drawn paler, with a dashed line where your map ends, and the story says how much of the land it is. Another `--seed` completes the lands another way, `--no-beyond` ends them at the edge as before.
+- On 48 maps cut out of worlds that are known in full, the made-up land is as large as the real one all together, and 62 percent of it stands where there is land. It is one way the lands may go on, not what is there.
+- A strip of sea along the edge, which a picture with a border has and the `heights.png` of a region too, is no longer taken for a coast.
+- Islands that ride with no land are drawn grey on the picture of today, as they are on a globe.
+- `check` has a fifth bar for such a folder: inside the edge of your map the wider map is your map.
+- The help of `--window` gives its unit: map units of the parent, 0 to 1000.
+- Fixed: `import` of a picture whose rows come out even between two counts, such as 900 by 790 pixels at 16,000 cells, no longer fails.
+- Folders written by earlier versions keep their bytes.
+
 ### C-20261222-33 · 2026-12-22 · 1.44.1: an option value may start with a minus on every Python
 - because: Python before 3.14 refused `--center -98,39` and `--bounds -125,24,-66,50` with "expected one argument": argparse took anything after a minus for an option unless it was a plain number. On 3.14 the same command ran.
 - files: scripts/mpw.py (`_Parser`), tests/test_mpw.py, version fields

@@ -221,10 +221,10 @@ On the whole globe (TESTS.md T-20261222-32):
 
 On maps of a region (TESTS.md T-20261223-1):
 
-- **Maps cut out of worlds that are known in full.** All 48 together, the made-up land is 1.03 times as large as the real one, and 61 percent of it stands where there is land. On half of the maps it is between 0.56 and 1.5 times as large. So the picture shows how whole continents may have lain together, not what is there.
+- **Maps cut out of worlds that are known in full.** All 48 together, the made-up land is as large as the real one (0.99 times), and 62 percent of it stands where there is land. On half of the maps it is between 0.58 and 1.4 times as large. So the picture shows how whole continents may have lain together, not what is there.
 - **By eye.** Thirteen maps were shown with their lands completed and with the lands cut at the frame, to a judge who did not know which was which. All 13 verdicts went to the completed ones.
-- **How much is made up.** On these maps 13 to 66 percent of all land, 41 percent on the map of the Atlantic. The more of its continents a map shows, the less.
-- About 15 seconds at 16,000 cells, 7 with `--no-beyond`.
+- **How much is made up.** On these maps 10 to 65 percent of all land, 41 percent on the map of the Atlantic. The more of its continents a map shows, the less.
+- About 13 seconds at 16,000 cells, 5 with `--no-beyond`.
 
 ### What to tell the reader
 

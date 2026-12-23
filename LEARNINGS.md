@@ -6,6 +6,34 @@ Procedural lessons for [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md). C
 
 ## Active
 
+### L-096 · 2026-12-23 · `the-line-runs-between-the-cells`: where a drawn line is a level of the heights, the heights beside it decide how it looks
+- Trigger: made-up coasts looked frayed beside real ones, though the noise in them was weaker.
+- Hypothesis: the picture draws the line where the ground crosses the sea level between two cells. Beside the made-up coast the ground jumped from 100 m to -150 m, so the line ran round every cell in steps.
+- Rule: near a coast that is computed, give the cells on both sides heights in proportion to their signed distance from it. Then the line lies where the coast is, between the cells, and only waves of a few cells and more show.
+- Evidence: distance of the drawn coast from its own average line over 3 cells 0.10 against 0.17 before; test `test_the_coast_runs_between_the_cells_and_not_along_them`. T-20261223-1
+- Scope: skill
+
+### L-095 · 2026-12-23 · `measure-what-is-drawn`: match the finished line at several lengths, not the average of a number from the cells
+- Trigger: two blind judges in a row called made-up coasts too ragged, although their roughness had been set to that of real coasts by a number.
+- Hypothesis: the number was counted on the cells and averaged. A few deep bays and capes make up most of the average of a real coast, whose length is calm. Matching the average made every stretch ragged. And noise in a band of its own beside the long bends made knobs all of one size.
+- Rule: compare the line that the picture draws, made up against real, at three lengths and as quartiles. Use noise of one spectrum from the longest bends to the finest, and take its falloff from the coast next to it.
+- Evidence: medians 0.10, 0.23 and 0.50 cells against 0.13, 0.24 and 0.47 for real coasts; 0.17, 0.34 and 0.61 for the version that lost. T-20261223-1
+- Scope: skill
+
+### L-094 · 2026-12-23 · `the-rim-of-a-raster-is-sea`: look at the outermost pixels before trusting a coast near the frame
+- Trigger: lands of a region made by `gen region` and read back from its `heights.png` ended a hair inside the frame, along a straight line, and the way back took that for a coast.
+- Hypothesis: the mesh of a generated map ends a little inside its frame, and the raster fills the rest with sea. Pictures with a border do the same.
+- Rule: a coast that runs along the frame one or two cells from it is the edge of the picture. `mpw_beyond.bared` finds such a strip; use it when a new feature reads coasts near the frame.
+- Evidence: land share of the outermost rows of such a raster 0, 0, 0.01, 0.15, 0.25. T-20261223-1
+- Scope: skill
+
+### L-093 · 2026-12-23 · `sea-of-today-is-no-evidence`: know what a blank says before using it
+- Trigger: gulfs opened between the made-up parts of two lands that fit each other everywhere else.
+- Hypothesis: the sea of today beside a land had been taken for sea in the old continent as well. It only says that this one land ends there; another land that runs off the map may have gone on along it.
+- Rule: when data is carried on into the unknown, ask of every known value which question it answers, and leave open what it does not.
+- Evidence: `loose` in `Grown`, scripts/mpw_beyond.py; `test_a_land_goes_on_along_the_coast_of_another`. T-20261223-1
+- Scope: skill
+
 ### L-092 · 2026-12-22 · `twelve-side-by-side`: look at a sheet of a dozen seeds before a drawing counts as done
 - Trigger: the old view of a globe passed all bars and 797 tests, while on one planet a single land covered the whole globe. The first repair then pushed the lands of three other planets to the rim, and its own test passed too.
 - Hypothesis: bars and tests used one or two maps, chosen because they looked good.
