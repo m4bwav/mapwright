@@ -91,11 +91,17 @@ class Cells:
     def parts(self, on):
         return P.pieces(on, self.nx, self.ny)
 
+    def way(self, a, b):
+        """The cells that the straight way between two cells goes over."""
+        x, y, u, v = a % self.nx, a // self.nx, b % self.nx, b // self.nx
+        n = max(1, int(8 * math.hypot(u - x, v - y)))
+        return [int(y + (v - y) * q / n + 0.5) * self.nx + int(x + (u - x) * q / n + 0.5) for q in range(n + 1)]
+
 
 def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=(), ride=None, scraps=False):
     """(piece of every land cell, how many): -1 is sea, -3 an island too far out to ride along. z: heights in metres. km: of one
     map unit. plate: the plate of every cell, when plates say what the pieces are. The largest piece is 0. on: other cells than those
-    of a flat map. cut: cells along which a land comes apart. ride: how many km out an island of so many cells may lie to ride along.
+    of a flat map. cut: the set of cells along which a land comes apart. ride: how many km out an island of so many cells may lie to ride along.
     scraps: a border of a plate that runs through a land may leave a small strip of it on the other plate; it stays with its land."""
     n, on = len(z), on or Cells(nx, ny, sp)
     land = [v >= 0 for v in z]
@@ -114,6 +120,18 @@ def pieces(z, nx, ny, sp, km, plate=None, neck=NECK, on=None, cut=(), ride=None,
     for k in lab:
         if k >= 0:
             size[k] = size.get(k, 0) + 1
+    main = {k for k, v in size.items() if v >= least or k in free and v >= 12}
+    if cut and main:                                # so does an island, when the line runs between it and the nearest land
+        far, near = on.spread([c for c in range(n) if lab[c] in main])
+        for part in on.parts([k >= 0 and k not in main for k in lab]):
+            c = min(part, key=lambda c: (far[c], c))
+            if len(part) >= 12 and near[c] >= 0 and not cut.isdisjoint(on.way(c, near[c])[1:-1]):
+                k = max(lab) + 1
+                free.add(k)
+                for o in part:
+                    size[lab[o]] -= 1
+                    lab[o] = k
+                size[k] = len(part)
     big = sorted((k for k, v in size.items() if v >= least or k in free and v >= 12), key=lambda k: (k not in free, -size[k], k))[:MOST]
     big.sort(key=lambda k: (-size[k], k))
     new = {k: i for i, k in enumerate(big)}
@@ -1280,7 +1298,8 @@ def tell(d):
     if dj.get("beside"):
         part("Side by side as you said", [("%s and %s" % tuple(e["names"]), ("%s km apart then, %s km %s" if e["met"] else "not to be had with the rest: %s km apart then, %s km %s") % (num(e["then_km"]), num(e["now_km"]), now)) for e in dj["beside"]])
     if dj["young"]:
-        out.append("Not there yet: %d island%s far from any land%s" % (dj["young"], "" if dj["young"] == 1 else "s", " or in the way of another" if "globe" in dj["start"] else ""))
+        out.append(("Left out of it: %d island%s far from any land or in the way of another" if "globe" in dj["start"] else "Not there yet: %d island%s far from any land") % (
+            dj["young"], "" if dj["young"] == 1 else "s"))
     nx, ny, lab = dj["start"]["nx"], dj["start"]["ny"], dj["lab"]
     cut = len({k for c, k in enumerate(lab) if k >= 0 and (c < nx or c >= nx * (ny - 1) or c % nx in (0, nx - 1))}) if "globe" not in dj["start"] else 0
     if cut:

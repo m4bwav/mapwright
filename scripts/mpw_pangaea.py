@@ -617,11 +617,12 @@ def cap(places):
     return m, math.acos(max(-1.0, min(1.0, min(dot(m, p) for p in places))))
 
 
-def relief(frame, M, z, lab, back, view, nx):
-    """The heights of a view in metres on a grid nx across, of the lands alone. back: for each land the motion to its place of today."""
+def relief(frame, M, z, lab, back, view, nx, late=False):
+    """The heights of a view in metres on a grid nx across, of the lands alone. back: for each land the motion to its place of today.
+    late: with the islands that the old map leaves out."""
     ground, out = Ground(frame, M, z), []
     places, _, ny = grid(view, nx)
-    moves = [(g, [k for k, h in enumerate(back) if h == g]) for g in sorted(set(back))]
+    moves = [(g, [k for k, h in enumerate(back) if h == g] + [-3] * late) for g in sorted(set(back))]
     for p in places:
         top = 30.0
         for g, own in moves if p else ():
@@ -630,6 +631,18 @@ def relief(frame, M, z, lab, back, view, nx):
                 top = max(top, sum(w * h for w, h in some) / max(1e-9, sum(w for w, _ in some)))
         out.append(top)
     return nx, ny, out
+
+
+def calm(ring, frame):
+    """The coast [(point of the map, runs along the edge of the map)] without the teeth it gets near a pole, where the cells of a map are
+    narrow: smoothed the more, the nearer it lies to one, to and fro so that no land shrinks (Taubin 1995)."""
+    n, pts = len(ring), [p for p, _ in ring]
+    much = [0.0 if any(abs(v - e) < 1e-6 for v, e in ((x, 0.0), (x, frame.w), (y, 0.0), (y, frame.h))) else
+            1.0 - math.sqrt(max(0.0, 1.0 - frame.place(x, y)[2] ** 2)) for x, y in pts]
+    for step_ in (0.5, -0.53) * 12 if n > 6 and max(much) > 0.1 else ():
+        pts = [(x + step_ * m * (0.5 * (a[0] + b[0]) - x), y + step_ * m * (0.5 * (a[1] + b[1]) - y))
+               for (x, y), m, a, b in zip(pts, much, pts[-1:] + pts[:-1], pts[1:] + pts[:1])]
+    return [(p, on) for p, (_, on) in zip(pts, ring)]
 
 
 def views(dj, title):
@@ -644,10 +657,11 @@ def views(dj, title):
     closed = [where([(e[:3], e[3]) for e in way], dj["myr"]) for way in dj["ways"]]
     turn, still = spin((0.0, 0.0, 1.0), math.radians(dj["middle"])), [STILL] * count
     rim = lambda p: (abs(p[0]) < 1e-6, abs(p[0] - frame.w) < 1e-6, abs(p[1]) < 1e-6, abs(p[1] - frame.h) < 1e-6)       # noqa: E731
+    late = min(dj["lab"]) == -3                     # islands that the old map leaves out: on the globe of today alone, and without colour
     shapes = []                                     # for each land its rings: [(point of the map, whether the way to the next one runs along the edge of the map)]
-    for k in range(count):
-        shapes.append([[(p, any(a and b for a, b in zip(rim(p), rim(q)))) for p, q in zip(r, r[1:] + r[:1])] for r in outline(M, s["z"], dj["lab"], k)])
-    mid, reach = cap([put(g, frame.place(*p)) for g, q in zip(closed, shapes) for r in q for p, _ in r[::3]])
+    for k in [*range(count)] + [-3] * late:
+        shapes.append([calm([(p, any(a and b for a, b in zip(rim(p), rim(q)))) for p, q in zip(r, r[1:] + r[:1])], frame) for r in outline(M, s["z"], dj["lab"], k)])
+    mid, reach = cap([put(g, frame.place(*p)) for g, q in zip(closed, shapes) for r in q for p, _ in r[::3]])       # zip leaves the late islands out
     grow, H = dj["gap_km"] / GAP, 48 + BOARD[0] + gap + 48
     o, taken = [], []
     for side, (view, moves, wide, x0) in enumerate(((Disc(mid, min(math.pi, reach + math.radians(5.0))), closed, BOARD[0], gap),
@@ -658,7 +672,7 @@ def views(dj, title):
         flat = lambda p: page(view.show(p))         # noqa: B023, E731
         mark = lambda pts, end="": "M" + "L".join("%.1f %.1f" % p for p in pts) + end      # noqa: E731
         full, coast = [], []
-        for g, q in zip(moves, shapes):
+        for g, q in zip(moves + [STILL] * side, shapes):
             seen = [[(page(view.spot(2.0 * math.pi * (x / frame.w - 0.5), lonlat(frame.place(x, y))[1])) if side else flat(put(g, frame.place(x, y))), on)
                      for (x, y), on in r] for r in q]           # the map of today has its own left and right rim
             full.append("".join(mark([p for p, _ in r], "Z") for r in seen))
@@ -675,12 +689,13 @@ def views(dj, title):
                         d += mark(line) if len(line) > 1 else ""
                         line = []
             coast.append(d)
-        nx, ny, z = relief(frame, M, s["z"], dj["lab"], [undo(g) for g in moves], view, 220 if side == 0 else 260)
+        some = range(len(full))
+        nx, ny, z = relief(frame, M, s["z"], dj["lab"], [undo(g) for g in moves], view, 220 if side == 0 else 260, bool(late and side))
         png = base64.b64encode(mpw_strip.picture(nx, ny, [v / 1000.0 for v in z], 400, PLAIN)).decode("ascii")
         o.append('<svg class="%s" x="%.1f" y="48" width="%.1f" height="%.1f" viewBox="0 0 %.2f %.2f"><defs><clipPath id="rim%d"><ellipse cx="%.2f" cy="%.2f" rx="%.2f" ry="%.2f"/></clipPath>' % (
             "now" if side else "then", x0, wide, high, wide, high, side, wide / 2, high / 2, wide / 2, high / 2))
         o += ['<path id="land%d-%d" class="piece" fill-rule="evenodd" clip-rule="evenodd" d="%s"/><path id="coast%d-%d" fill="none" d="%s"/>' % (side, k, a, side, k, b) for k, (a, b) in enumerate(zip(full, coast))]
-        o.append('<clipPath id="all%d">%s</clipPath></defs>' % (side, "".join('<use href="#land%d-%d"/>' % (side, k) for k in range(count))))
+        o.append('<clipPath id="all%d">%s</clipPath></defs>' % (side, "".join('<use href="#land%d-%d"/>' % (side, k) for k in some)))
         o.append('<g clip-path="url(#rim%d)"><rect width="100%%" height="100%%" fill="#a9cbdf"/>' % side)
         lines = [[vec(math.radians(a), math.radians(b)) for b in range(-90 + LINE // 2, 91 - LINE // 2, 3)] for a in range(-180, 180, LINE)]
         lines += [[vec(math.radians(a), math.radians(b)) for a in range(-180, 181, 3)] for b in range(-90 + LINE, 90, LINE)]
@@ -698,13 +713,13 @@ def views(dj, title):
                     if len(part) > 1:
                         o.append('<path d="%s" fill="none" stroke="#fff" stroke-width="%s" stroke-opacity="0.55"/>' % (mark([flat(p) for p in part]), "1.4" if level else "0.7"))
                     part = []
-        o += ['<use href="#coast%d-%d" stroke="#cfe5ee" stroke-width="%.1f" stroke-linejoin="round"/>' % (side, k, dj["gap_km"] / grow / R * u) for k in range(count)]
+        o += ['<use href="#coast%d-%d" stroke="#cfe5ee" stroke-width="%.1f" stroke-linejoin="round"/>' % (side, k, dj["gap_km"] / grow / R * u) for k in some]
         o.append('<g clip-path="url(#all%d)"><image width="%.2f" height="%.2f" preserveAspectRatio="none" href="data:image/png;base64,%s"/></g>' % (side, wide, high, png))
         o += ['<use href="#land%d-%d" fill="%s" fill-opacity="%s"/>' % (side, k, TINT[k % len(TINT)], COVER) for k in range(count)]
         for i in range(count if side == 0 else 0):  # land over land
             o.append('<clipPath id="on%d"><use href="#land0-%d"/></clipPath>' % (i, i))
             o += ['<g clip-path="url(#on%d)"><use class="double" href="#land0-%d" fill="#e01b24" fill-opacity="0.75"/></g>' % (i, j) for j in range(i)]
-        o += ['<use href="#coast%d-%d" stroke="#33424a" stroke-width="1"/>' % (side, k) for k in range(count)]
+        o += ['<use href="#coast%d-%d" stroke="#33424a" stroke-width="1"/>' % (side, k) for k in some]
         o.append("</g>")
         dots = [flat(put(moves[k], frame.place(*v))) for e in dj.get("beside", ()) for v, k in zip(e["at"], e["pieces"])]       # places that were said to lie side by side
         taken = [(x - 4.0, y - 4.0, x + 4.0, y + 4.0) for x, y in dots]
@@ -730,13 +745,14 @@ def views(dj, title):
         o.append('<ellipse cx="%.2f" cy="%.2f" rx="%.2f" ry="%.2f" fill="none" stroke="#555"/></svg>' % (wide / 2, high / 2, wide / 2 - 0.5, high / 2 - 0.5))
     W, x, y = 3 * gap + sum(BOARD), 2 * gap + BOARD[0], 48 + 0.5 * BOARD[1] + 34
     num = lambda v: format(int(round(v / 50.0) * 50), ",")      # noqa: E731
-    row = min(22.0, 178.0 / count)                  # up to twelve lands under the globe of today
+    row = min(22.0, 178.0 / (count + late))         # up to twelve lands under the globe of today
     o.append('<text x="%.1f" y="%.1f" font-size="14" font-weight="bold">What each land has done since</text>' % (x, y))
-    for k, p in enumerate(dj["pieces"]):
-        b = y + 6 + (k + 0.8) * row
-        way = "%s: %s km%s" % (p["name"], num(p["moved_km"]), "" if abs(p["turned"]) < 1 else ", turned %d degrees %s" % (round(abs(p["turned"])), "clockwise" if p["turned"] > 0 else "anticlockwise"))
+    rows = ["%s: %s km%s" % (p["name"], num(p["moved_km"]), "" if abs(p["turned"]) < 1 else ", turned %d degrees %s" % (
+        round(abs(p["turned"])), "clockwise" if p["turned"] > 0 else "anticlockwise")) for p in dj["pieces"]] + ["islands that the old map leaves out"] * late
+    for k, way in enumerate(rows):
+        b, much = y + 6 + (k + 0.8) * row, COVER * (k < count)
         o.append('<rect x="%.1f" y="%.1f" width="12" height="12" fill="rgb%s" stroke="#33424a"/><text x="%.1f" y="%.1f" font-size="13">%s</text>' % (
-            x, b - 10.5, tuple(int(round(v + (int(TINT[k % len(TINT)][i:i + 2], 16) - v) * COVER)) for v, i in zip(PLAIN, (1, 3, 5))), x + 20, b, html.escape(way)))
+            x, b - 10.5, tuple(int(round(v + (int(TINT[k % len(TINT)][i:i + 2], 16) - v) * much)) for v, i in zip(PLAIN, (1, 3, 5))), x + 20, b, html.escape(way)))
     foot = ["red numbers: when the sea between opened, million years ago" if not before else "red numbers: million years from the break to the globe on the right"]
     foot += ["bright red: land over land"] * any(d for _, _, d in dj["ledger"][:1]) + ["dots: places said to lie side by side"] * bool(s.get("beside"))
     head = '<g font-family="sans-serif" fill="#222"><text x="%.1f" y="31" font-size="19">%s</text><text x="%.1f" y="31" font-size="19">%s</text>' % (

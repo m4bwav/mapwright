@@ -1322,6 +1322,18 @@ def estimate_heights(seed, M, H0, data, band=None):
         if t >= 0:
             z[c] += z[t]
         out[c] = max(1e-4, TOP_M * (1.0 - math.exp(-z[c] / TOP_M)) / G.ELEV_LAND)
+    if band:                            # near a pole the cells are narrow: no more detail from west to east than from north to south
+        nx, wide = M["nx"], out[:]
+        for c in range(n):
+            reach = min(M["nx"] // 2, int(round(0.5 / max(1e-6, much[c]) - 0.5))) if not ocean[c] else 0
+            some = [wide[c]]
+            for way in (-1, 1) if reach else ():
+                for k in range(1, reach + 1):
+                    q = c - c % nx + (c % nx + way * k) % nx        # the map goes on at its other side
+                    if ocean[q]:
+                        break
+                    some.append(wide[q])
+            out[c] = sum(some) / len(some)
     return out
 
 

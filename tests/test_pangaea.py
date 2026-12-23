@@ -145,6 +145,27 @@ class Cells(unittest.TestCase):
         on = [S.far(p, place(180, 0)) < 1500 or S.far(p, place(0, 90)) < 1500 or S.far(p, place(20, 0)) < 1000 for p in net.places]
         self.assertEqual(len(net.parts(on)), 3)                                         # not five: the first two reach over an edge
 
+    def test_the_way_between_two_cells_has_no_gap(self):
+        net, r = A.rings(2.0), random.Random(5)
+        for _ in range(60):
+            a, b = r.randrange(net.n), r.randrange(net.n)
+            way = net.way(a, b)
+            self.assertEqual((way[0], way[-1]), (a, b))
+            for c, o in zip(way, way[1:]):
+                self.assertTrue(any(o == q for q, _ in net.around(c)) or any(c == q for v in way for q, _ in net.around(v)))
+            self.assertLess(max(min(S.far(net.places[c], net.places[a]), 1e9) for c in way), S.far(net.places[a], net.places[b]) + 2 * net.km)
+        self.assertEqual(net.way(7, 7), [7])
+
+    def test_a_line_through_a_strait_frees_an_island(self):
+        net = A.rings(2.0)
+        z = [500.0 if S.far(p, place(0, 0)) < 3000 or S.far(p, place(36.9, 0)) < 500 else -3000.0 for p in net.places]
+        line = lambda lon: {net.at(place(lon, v / 4.0)) for v in range(-60, 61)}        # noqa: E731
+        lands = lambda cut: B.pieces(z, 0, 0, net.km, 1.0, on=net, cut=cut, ride=lambda n: 2000.0)      # noqa: E731
+        isle = net.at(place(36.9, 0))
+        for cut, count in (((), 1), (line(29.7), 2), (line(-31), 1)):                   # none, one in the strait, one on the other side
+            lab, n = lands(cut)
+            self.assertEqual((n, lab[isle]), (count, count - 1))
+
 
 class Maps(unittest.TestCase):
     """A map of the whole globe, and the views of it."""
@@ -179,6 +200,21 @@ class Maps(unittest.TestCase):
         self.assertEqual(A.welded(plate, nx, ny), {0: 0, 1: 1, 2: 0})
         plate = [3 if c // nx >= 5 and c % nx >= 12 else p for c, p in enumerate(plate)]        # the right side is two plates, each with half the edge
         self.assertEqual(A.welded(plate, nx, ny), {0: 0, 1: 1, 2: 0, 3: 0})
+
+    def test_the_drawn_coast_has_no_teeth_near_a_pole(self):
+        frame = A.Frame([1000.0, 500.0], (90.0, -90.0))
+        for lat, more in ((70, 0.1), (2, None)):                                        # degrees; how much longer than the circle the coast may be
+            y = lambda k, lat=lat: (90.0 - lat + (1 if k % 2 else -1)) / 0.36           # noqa: E731
+            ring = [((k + 0.5) / 0.36, y(k)) for k in range(360)] + [(1000.0, y(359)), (1000.0, 0.0), (0.0, 0.0), (0.0, y(0))]
+            out = A.calm([(p, k > 359) for k, p in enumerate(ring)], frame)
+            self.assertEqual([p for p, _ in out[360:]], ring[360:])                     # what lies on the edge of the map stays
+            pts = [p for p, _ in out[:360]]
+            if more is None:
+                self.assertLess(max(math.dist(p, q) for p, q in zip(pts, ring)), 0.1)
+                continue
+            long = sum(S.far(frame.place(*p), frame.place(*q)) for p, q in zip(pts, pts[1:]))
+            self.assertLess(long, (1 + more) * 2 * math.pi * S.R * math.cos(math.radians(lat)))
+            self.assertAlmostEqual(sum(90 - 0.36 * v for _, v in pts) / 360, lat, delta=0.05)       # and the land keeps its size
 
     def test_a_circle_round_places(self):
         r = random.Random(1)
@@ -278,12 +314,24 @@ class Folder(unittest.TestCase):
         root = ET.parse(page).getroot()
         views = {g.get("class"): g for g in root.iter(SVG + "svg") if g.get("class")}
         self.assertEqual(set(views), {"then", "now"})
-        for v in views.values():
-            self.assertEqual(sum(e.get("class") == "piece" for e in v.iter(SVG + "path")), 3)
+        for name, v in views.items():                                                   # and what is left out, on the globe of today
+            self.assertEqual(sum(e.get("class") == "piece" for e in v.iter(SVG + "path")), 3 + (name == "now" and -3 in dj["lab"]))
             self.assertEqual({t.text for t in v.iter(SVG + "text") if t.get("class") == "land"}, {p["name"] for p in dj["pieces"]})
         self.assertEqual(sum(t.startswith(p["name"] + ": ") for t in texts(page) for p in dj["pieces"]), 3)
         when = texts(os.path.join(self.past, "history.svg"), "when")
         self.assertEqual((len(when), when[0], when[-1]), (6, "%d million years ago" % dj["myr"], "today"))
+
+    def test_an_island_that_is_left_out_shows_on_the_globe_of_today(self):
+        dj = load(self.past, "drift.json")
+        dj["lab"] = [max(k, -1) for k in dj["lab"]]
+        M, (x, y) = mpw_import.make_mesh(dj["start"]["mesh"]["seed"], *dj["start"]["mesh"]["frame"], dj["start"]["mesh"]["cells"]), dj["pieces"][0]["spot"]
+        count = {}
+        for word, lab in (("whole", dj["lab"]), ("less", [-3 if k == 0 and math.hypot(a - x, b - y) < 30 else k for k, a, b in zip(dj["lab"], M["X"], M["Y"])])):
+            page = A.views(dict(dj, lab=lab), "Torn")
+            root = ET.fromstring(page)
+            count[word] = [sum(e.get("class") == "piece" for e in g.iter(SVG + "path")) for g in root.iter(SVG + "svg") if g.get("class")]
+            self.assertEqual("islands that the old map leaves out" in page, word == "less")
+        self.assertEqual(count, {"whole": [3, 3], "less": [3, 4]})                      # then, now
 
     def test_the_last_stage_is_the_map_of_today(self):
         s, _ = B.start(self.map)
@@ -393,6 +441,16 @@ class Imports(unittest.TestCase):
             s = load(os.path.join(tmp, "w"), "import.json")
             self.assertTrue(A.whole(s["frame"], (s["params"]["lat_top"], s["params"]["lat_bottom"])), s["frame"])
             self.assertAlmostEqual(s["frame"][0] / s["frame"][1], 2.0, delta=0.02)
+            steep = {}                                                                  # metres up or down from cell to cell, to the east against to the south
+            for version in ("import-3", "import-4"):
+                mpw_import.build(dict(s, version=version), os.path.join(tmp, version), mpw.VERSION)
+                m = load(os.path.join(tmp, version), "mesh.json")
+                nx, h = m["nx"], [v * G.ELEV_LAND for v in m["h"]]
+                rows = [c for c in range(len(h) - nx) if m["y"][c] > 0.93 * s["frame"][1] and (c + 1) % nx and min(h[c], h[c + 1], h[c + nx]) > 0]
+                steep[version] = sum(abs(h[c] - h[c + 1]) for c in rows) / sum(abs(h[c] - h[c + nx]) for c in rows)
+            self.assertGreater(len(rows), 50)
+            self.assertLess(steep["import-4"], 0.35)                                    # cells ten times as narrow as they are high
+            self.assertGreater(steep["import-3"], 2 * steep["import-4"])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

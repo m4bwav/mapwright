@@ -217,6 +217,19 @@ class Rings:
         for e in self.beside[c]:
             yield e[0], e[1] / self.km
 
+    def way(self, a, b):
+        """The cells that the shortest way between two cells goes over, with no gap at a corner."""
+        p, q, out = self.places[a], self.places[b], [a]
+        if a != b:
+            d, u = far(p, q), toward(p, q)
+            n = max(1, int(8 * d / self.km))
+            for c in [self.at(step(p, u, d * k / n)) for k in range(1, n)] + [b]:
+                if c != out[-1]:
+                    mine, its = ({e[0] for e in self.beside[v]} for v in (out[-1], c))
+                    out += [] if c in mine else sorted(mine & its)
+                    out.append(c)
+        return out
+
     def spread(self, start, most=1e8):
         """(km to the nearest start cell, that cell). Cells much farther than `most` stay at 1e9 with no cell."""
         dist, near, beside, most = [1e9] * self.n, [-1] * self.n, self.beside, 1.1 * most

@@ -106,6 +106,12 @@ class Pieces(unittest.TestCase):
         self.assertEqual(B.pieces(two(1.5), 60, 30, 1.0, 100.0)[1], 2)
         self.assertEqual(B.pieces(two(8.0), 60, 30, 1.0, 100.0)[1], 1)
 
+    def test_a_line_through_a_strait_frees_an_island(self):
+        z = [500.0 if 5 <= c % 60 < 35 or 40 <= c % 60 < 45 and 10 <= c // 60 < 15 else -3000.0 for c in range(1800)]
+        for x, count in ((None, 1), (37, 2), (2, 1)):                                   # none, one in the strait, one on the other side
+            lab, n = B.pieces(z, 60, 30, 1.0, 20.0, cut={j * 60 + x for j in range(2, 28)} if x else ())
+            self.assertEqual((n, lab[12 * 60 + 42]), (count, count - 1))
+
     def test_islands_ride_along_or_are_not_there_yet(self):
         z = drawn(60, 30, lambda x, y: 4 < x < 24 and 5 < y < 25, lambda x, y: 25 < x < 27 and 9 < y < 11, lambda x, y: 50 < x < 52 and 9 < y < 11)
         lab, n = B.pieces(z, 60, 30, 1.0, 100.0)
