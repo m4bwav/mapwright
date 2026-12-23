@@ -262,6 +262,29 @@ class Regions(unittest.TestCase):
         self.assertEqual(sum(g.get("class") == "frame" for g in strip.iter()), 1)                      # on the last stage
         self.assertIn("the frame of the map; beyond it all is made up", " ".join(t for t in texts(os.path.join(self.past, "history.svg")) if t))
 
+    def test_the_coast_runs_between_the_cells_and_not_along_them(self):
+        """How far the drawn coast lies from the same line averaged over 3 cells, in cells and in the middle of all places: 0.08 to 0.09 where it
+        was made up, and 0.13 to 0.15 when the ground jumps from high to deep between two cells."""
+        dj = load(self.past, "drift.json")
+        s, q = B.today(dj), dj["wide"]["inner"]
+        M, off = mpw_import.make_mesh(s["mesh"]["seed"], *s["mesh"]["frame"], s["mesh"]["cells"]), []
+        sp = M["sp"]
+        for k in (0, 1):
+            for ring in B.outline(M, s["z"], dj["lab"], k):
+                line, left = [], 0.0
+                for (x, y), (u, v) in zip(ring, ring[1:] + ring[:1]):
+                    n, t = math.hypot(u - x, v - y), left
+                    while t < n:
+                        line.append((x + (u - x) * t / n, y + (v - y) * t / n))
+                        t += 0.25 * sp
+                    left = t - n
+                for i, (x, y) in enumerate(line if len(line) > 48 else ()):
+                    if max(q[0] - x, x - q[2], q[1] - y, y - q[3]) > 1.5 * sp:
+                        near = [line[(i + j) % len(line)] for j in range(-6, 7)]
+                        off.append(math.hypot(sum(p[0] for p in near) / 13 - x, sum(p[1] for p in near) / 13 - y) / sp)
+        self.assertGreater(len(off), 400)
+        self.assertLess(sorted(off)[len(off) // 2], 0.11)
+
     def test_a_range_that_is_cut_goes_on(self):
         s = B.start(self.map)[0]
         nx, ny = s["nx"], s["ny"]
