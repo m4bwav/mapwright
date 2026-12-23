@@ -19,16 +19,17 @@ DEEP = 0.12             # further inland than this share the distance from the c
 SLOPE = 0.05            # as far as this share beyond the rim a coast keeps its direction
 CLOSE = 0.14            # gulfs narrower than twice this share are closed: one outer coast around all lands, not a rounded end for each
 CLOSER = 0.3            # as far as this share from where the frame cuts it a land may fill such a gulf
-SWING = 0.045           # how far noise moves the made-up coast in long bends, as a share of the longer side
-ROUGH = 0.05            # and how far in short ones, on the whole: some stretches are ragged and others even
+SWING = 0.04            # how far noise moves the made-up coast in long bends, as a share of the longer side
+ROUGH = 0.07            # and how far in short ones, on the whole: some stretches are ragged and others even
 WAVE = 0.17             # the longest waves of the long bends
 SHORTER = 0.06          # and of the short ones
 BESIDE = 0.18           # as far as this share from where the frame cuts it a land may go on along the coast of another,
 AS_WIDE = 1.0           # and no further than so many times the length of that cut
 SHORT = 0.55            # here a land ends this much of REACH earlier and there it does not: no even ring around a map with land on all sides
 BROAD = 0.35            # how long the waves of that are
-THIN = 0.022            # an arm of made-up ground is at least twice this share wide, and goes on no further than
-STUB = 0.02             # this share where it gets thinner
+THIN = 0.05             # an arm of made-up ground is at least twice this share wide; where it gets thinner it goes on
+STUB = 0.02             # no further than this share,
+CAP = 0.045             # or this share from where the frame cuts its land: a narrow land gets a short end, not none
 CHAIN_KM = 450.0        # a range that the frame cuts goes on about so far
 HILLS_KM = 160.0        # hills of its own come up in the made-up land over this distance from the frame
 RISE_M = 300.0          # how high they rise far inland, more or less
@@ -313,8 +314,9 @@ class Grown:
             has = [max(a, k) >= 0 and self.bond[max(a, k)] == b for a, k in zip(own, who)]
             deep, _ = P.spread([c for c in range(N) if not has[c]], nx, self.ny, sp, PATH * thin)
             wide, _ = P.spread([c for c in range(N) if has[c] and deep[c] > thin], nx, self.ny, sp)
+            by, _ = P.spread([c for c in range(N) if own[c] >= 0 and self.bond[own[c]] == b], nx, self.ny, sp)
             for c, k in enumerate(who):
-                if k >= 0 and self.bond[k] == b and wide[c] > thin + STUB * self.long:
+                if k >= 0 and self.bond[k] == b and wide[c] > thin + STUB * self.long and by[c] > CAP * self.long:
                     who[c] = -1
         for k in range(self.count):                 # no island is made up
             for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, self.ny):
