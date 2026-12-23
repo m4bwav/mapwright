@@ -17,6 +17,7 @@ LEVEL = 25                  # and at most this much lighter than the darkest ink
 RADII = [1.5 + 0.25 * i for i in range(26)]
 SOLID = 0.97                # part of the disc that is ink
 RING, ARC = 0.45, 5         # part of the ring around it that may be ink, and how many of its 24 places in a row
+THINNER = 0.75              # and how wide a road that runs into the dot may be, against the dot: a corner of a thick line has arms as wide as itself
 CLEAR = 0.3                 # part of the wider ring that may be ink
 SMALL = 2.4                 # px, below this radius a dot must not be a piece of a letter
 APART = 4                   # px between two dots, at least
@@ -83,7 +84,7 @@ def find(img, skip=()):
                     for v in ring + ring:
                         run = run + 1 if v else 0
                         most = max(most, run)
-                    if most > ARC:
+                    if most > ARC or most * math.pi * (r + 1.6) / 12 > THINNER * 2 * r:
                         continue
                     r = next((q for q in reversed(RADII) if q > r and sum(ink[y + j][x + i] for i, j in _DISC[q]) >= SOLID * len(_DISC[q])), r)
                     wide = _WIDE[r]
