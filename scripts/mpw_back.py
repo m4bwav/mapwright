@@ -1281,6 +1281,10 @@ def tell(d):
         part("Side by side as you said", [("%s and %s" % tuple(e["names"]), ("%s km apart then, %s km %s" if e["met"] else "not to be had with the rest: %s km apart then, %s km %s") % (num(e["then_km"]), num(e["now_km"]), now)) for e in dj["beside"]])
     if dj["young"]:
         out.append("Not there yet: %d island%s far from any land%s" % (dj["young"], "" if dj["young"] == 1 else "s", " or in the way of another" if "globe" in dj["start"] else ""))
+    nx, ny, lab = dj["start"]["nx"], dj["start"]["ny"], dj["lab"]
+    cut = len({k for c, k in enumerate(lab) if k >= 0 and (c < nx or c >= nx * (ny - 1) or c % nx in (0, nx - 1))}) if "globe" not in dj["start"] else 0
+    if cut:
+        out.append("Cut off: %d of the %d lands %s at the edge of the map. A map of the whole globe shows its lands in full" % (cut, len(call), "ends" if cut == 1 else "end"))
     with open(os.path.join(d, "history.txt"), "w", encoding="utf-8", newline="\n") as h:
         h.write("\n".join(["How %s broke up" % names[whole] if names else "How one land broke up", "One guess among many: the lands of %s moved and turned until coasts that face "
                            "each other lay side by side." % (dj["from"]["title"] or "the map"), "A made-up map has no past of its own, and coasts fit by chance too.", ""] + out) + "\n")

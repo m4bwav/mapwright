@@ -16,23 +16,16 @@ import mpw_gen as G
 import mpw_plates as P
 from mpw_back import (BESIDE, CROSS, LAND, LEAST, NEW, OLD, RIDE_KM, RIFT, SEAM, SHELF, SHELF_KM, SPEED, STEEP, TEAR, TINT, WAS, between, compass, drained, outline,
                       again_today, pieces, strip, years)
-from mpw_globe import (PIN_KM, R, STILL, Globe, Land, Rings, after, axis, cross, dot, far, lonlat, nearest, put, spin, step, toward, undo, unit, vec)
+from mpw_globe import (PIN_KM, R, STILL, Globe, Land, Rings, after, axis, cross, dot, far, lonlat, nearest, put, spin, step, toward, undo, unit, vec, whole)       # noqa: F401
 
 VERSION = "back-2"
 
 
 # ------------------------------------------------------------------ a map of the whole globe
-SPAN, ROUND = 120.0, (345.0, 375.0)     # degrees of latitude and of longitude that a map of the whole globe holds
 DEGREES = 1.0                           # size of the cells on which the lands are fitted
 BIG_KM2, FAR_KM = 120000.0, 2000.0      # an island at least this large rides with the nearest land even from this far out
 YIELD = 1.0 / 3.0                       # share of an island that may lie where another land lay; with more it has come up since
 GAP, TOL = 150.0, 107.0                 # km between two coasts that lie together, and how much more or less passes
-
-
-def whole(frame, band):
-    """Whether a map holds the whole globe: 360 degrees round, as far as its shape and its latitudes say."""
-    high = abs(band[0] - band[1])
-    return high >= SPAN and ROUND[0] <= high * frame[0] / frame[1] <= ROUND[1]
 
 
 class Frame:

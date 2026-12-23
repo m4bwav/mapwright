@@ -235,7 +235,7 @@ class Azgaar(unittest.TestCase):
         out = os.path.join(self.tmp, "l2")
         I.run_import([self.write("l2.map", save(world(self.LAKES, self.THROUGH)))], out, cells=3000)
         data = G.load(out, "import.json")
-        self.assertEqual(data["version"], "import-3")
+        self.assertEqual(data["version"], "import-4")
         old = os.path.join(self.tmp, "l2-old")
         I.build(dict(data, version="import-2"), old, "1.42.0")
         self.assertNotIn("Low", self.lakes_of(old))

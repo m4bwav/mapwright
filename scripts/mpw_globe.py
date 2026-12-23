@@ -10,6 +10,13 @@ import math
 R = 6371.0
 DEGREE = math.pi * R / 180.0                # km
 STILL = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+SPAN, ROUND = 120.0, (345.0, 375.0)         # degrees of latitude and of longitude that a map of the whole globe holds
+
+
+def whole(frame, band):
+    """Whether a map holds the whole globe: 360 degrees round, as far as its shape and its latitudes say."""
+    high = abs(band[0] - band[1])
+    return high >= SPAN and ROUND[0] <= high * frame[0] / frame[1] <= ROUND[1]
 
 
 # ------------------------------------------------------------------ places and rotations
