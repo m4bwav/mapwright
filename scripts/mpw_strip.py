@@ -104,10 +104,11 @@ def strip(dj, stages, m, title):
                                                                        (P.INK["transform"], "", "plates slide past")], "letters: the land each plate started with")
 
 
-def page(stages, m, title, lines, said, key, foot, more="", clear=False):
+def page(stages, m, title, lines, said, key, foot, more="", clear=False, frame=None):
     """All stages on one page. lines(stage): [(kind, colour, width, dashes, edges)]. said(stage): its time in words. key: [(colour,
     dashes, text)]. foot: a note at the right of the key. more: a line below it. clear: letters keep off the edge and the time. Stages that say
-    which cells lie `inside` show the whole globe as an oval, and how `deep` inland a cell lies says where a letter goes."""
+    which cells lie `inside` show the whole globe as an oval, and how `deep` inland a cell lies says where a letter goes. frame: left, top,
+    right and bottom of a box on the last stage, as shares of its width and height."""
     oval = "inside" in stages[0]
     nx, ny, sp = m["nx"], m["ny"], m["sp"]
     s = WIDE / (nx * sp)
@@ -132,6 +133,9 @@ def page(stages, m, title, lines, said, key, foot, more="", clear=False):
                         for line in P.lines_of(edges, m))
             o.append('<path class="%s" d="%s" fill="none" stroke="%s" stroke-width="%s"%s stroke-opacity="0.85"/>' % (kind, d, ink, thick, dash(dashes)))
         o += ["</g>"] * oval
+        if frame and f is stages[-1]:
+            o.append('<path class="frame" d="M%.1f %.1fH%.1fV%.1fH%.1fZ" fill="none" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4"/>' % (
+                frame[0] * WIDE, frame[1] * high, frame[2] * WIDE, frame[3] * high, frame[0] * WIDE))
         spots = {}
         for c, (h, v) in enumerate(zip(f["z"], f["root"])):
             if h >= 0 and v >= 0:

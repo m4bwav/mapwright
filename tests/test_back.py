@@ -324,7 +324,7 @@ class Worlds(unittest.TestCase):
         T.gen_tectonic(1, self.at("tm"), self.map)
         r = B.gen_back(self.at("by"), self.at("tm"))
         self.assertTrue(r["by_plates"])
-        dj = load(self.at("by"), "drift.json")
+        dj = B.result(B.start(self.at("tm"), beyond=False)[0])[1]
         plate, lab = dj["start"]["plate"], dj["lab"]
         for k in range(r["pieces"]):
             votes = [plate[c] for c, v in enumerate(lab) if v == k]

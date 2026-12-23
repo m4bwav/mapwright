@@ -1,0 +1,416 @@
+"""mapwright beyond the frame: the lands of a region map completed where the frame cuts them, so that the way back lays whole lands
+together and not sections of them (wishlist W14). Standard library only.
+
+  first    mpw_back lays the lands together by the coasts that the map shows
+  then     the old continent is completed as one. How far a place lies inside the coast (less than 0 at sea) is known up to the frame.
+           Beyond it that number is carried on from the places at the rim, each weighted by the inverse square of its distance, with
+           its slope close by (Shepard 1968; along a straight rim these weights are Poisson's kernel, so a land that is cut along a
+           line closes in about a half circle). It falls the further out, and noise gives the coast its run
+  last     each part of what was made up goes with the land it grew from, so two lands that tore apart fit each other there too
+What lies beyond the frame is made up. The pictures and the story say which part that is.
+"""
+import math
+
+import mpw_gen as G
+import mpw_plates as P
+
+REACH = 0.38            # land ends this far beyond the frame, as a share of the longer side of the map
+DEEP = 0.12             # further inland than this share the distance from the coast counts no more
+SLOPE = 0.05            # as far as this share beyond the rim a coast keeps its direction
+ROUGH = 0.055           # how far noise moves a coast, as a share of the longer side
+WAVE = 0.17             # the longest waves of it
+SHORT = 0.55            # here a land ends this much of REACH earlier and there it does not: no even ring around a map with land on all sides
+BROAD = 0.35            # how long the waves of that are
+HILLS_KM = 160.0        # hills of its own come up in the made-up land over this distance from the frame
+RISE_M = 300.0          # how high they rise far inland, more or less
+EDGE = 0.05             # sea around the lands of the wider map, as a share of its longer side
+LITTLE = 0.005          # a wider map is made only when at least this share of the land is new
+POND = 40               # places of the grid that a sea made up inside a land must have to stay
+MOST_CELLS = 60000      # a wider map has cells of the size of the map it shows, unless that gives more than so many
+
+
+def rim(nx, ny):
+    """The cells along the frame, in order."""
+    return [*range(nx), *(j * nx + nx - 1 for j in range(1, ny)), *(nx * ny - 2 - i for i in range(nx - 1)), *((ny - 2 - j) * nx for j in range(ny - 2))]
+
+
+def cut(lab, nx, ny):
+    """The lands that the frame cuts: {piece: cells of it along the frame}."""
+    out = {}
+    for c in rim(nx, ny):
+        if lab[c] >= 0:
+            out[lab[c]] = out.get(lab[c], 0) + 1
+    return {k: v for k, v in out.items() if v >= 2}
+
+
+class Grown:
+    """The old continent with what lies beyond the frames of its parts. Places are those of the arrangement `at`: today's map, from the
+    corner of its first cell, as piece 0 lies on it. poles: from where to where land can lie on today's map, top and bottom."""
+
+    def __init__(self, lab, z, nx, ny, sp, box, bond, at, gap, seed, poles=(-1e9, 1e9)):
+        from mpw_back import put, undo
+        self.sp, self.box, self.bond, self.at, self.gap, self.seed, self.poles = sp, box, bond, at, gap, seed, poles
+        self.count = n = max(lab) + 1
+        self.long = long = max(box[2] - box[0], box[3] - box[1])
+        self.far, self.deep, self.back = REACH * long, DEEP * long, [undo(at[k]) for k in range(n)]
+        cells = [[] for _ in range(n)]
+        for c, k in enumerate(lab):
+            if k >= 0:
+                cells[k].append(c)
+        moved = [[put(at[k], (c % nx + 0.5) * sp, (c // nx + 0.5) * sp) for c in cells[k]] for k in range(n)]
+        pad = self.far + 4 * sp
+        self.x0, self.y0 = (min(p[i] for q in moved for p in q) - pad for i in (0, 1))
+        self.nx, self.ny = (int((max(p[i] for q in moved for p in q) + pad - o) / sp) + 1 for i, o in ((0, self.x0), (1, self.y0)))
+        N = self.nx * self.ny
+        own = [-1] * N
+        for k in range(n):                          # the lands that are known, where they lay
+            i0, i1 = (int((f(p[0] for p in moved[k]) - self.x0) / sp) + o for f, o in ((min, -2), (max, 3)))
+            j0, j1 = (int((f(p[1] for p in moved[k]) - self.y0) / sp) + o for f, o in ((min, -2), (max, 3)))
+            (c, s, gx, gy) = math.cos(self.back[k][0]), math.sin(self.back[k][0]), self.back[k][1], self.back[k][2]
+            for j in range(j0, j1):
+                y = self.y0 + (j + 0.5) * sp
+                for i in range(i0, i1):
+                    x = self.x0 + (i + 0.5) * sp
+                    a, b = int((c * x - s * y + gx) // sp), int((s * x + c * y + gy) // sp)
+                    if 0 <= a < nx and 0 <= b < ny and lab[b * nx + a] == k and own[j * self.nx + i] < 0:
+                        own[j * self.nx + i] = k
+        self.own = own
+        far, near = P.spread([c for c in range(N) if own[c] >= 0], self.nx, self.ny, sp)
+        X, Y = (lambda c: self.x0 + (c % self.nx + 0.5) * sp), (lambda c: self.y0 + (c // self.nx + 0.5) * sp)
+        known = [own[c] >= 0 or far[c] < pad and self.inside(own[near[c]], X(c), Y(c)) for c in range(N)]
+        # a crack between two lands is no coast: what lies beyond the frame grows from both sides of it
+        wide, two = 2.2 * gap, {}
+        r = int(wide / sp) + 1
+        disc = [(i + j * self.nx, math.hypot(i, j) * sp) for i in range(-r, r + 1) for j in range(-r, r + 1) if 0 < math.hypot(i, j) * sp < wide]
+        for c in range(N):
+            if own[c] >= 0 and any(own[o] != own[c] for o in (c - 1, c + 1, c - self.nx, c + self.nx)):
+                b = bond[own[c]]
+                for o, d in disc:
+                    if own[c + o] < 0:
+                        t = two.setdefault(c + o, {})
+                        if d < t.get(b, 1e9):
+                            t[b] = d
+        for c, t in two.items():
+            t = sorted(t.values())
+            two[c] = len(t) > 1 and t[0] + t[1] <= wide
+        dry = [own[c] >= 0 or two.get(c, False) for c in range(N)]
+        to_sea, _ = P.spread([c for c in range(N) if known[c] and not dry[c]], self.nx, self.ny, sp)
+        to_land, _ = P.spread([c for c in range(N) if known[c] and dry[c]], self.nx, self.ny, sp)
+        s = [max(-self.deep, min(self.deep, to_sea[c] - 0.5 * sp if dry[c] else 0.5 * sp - to_land[c])) if known[c] else None for c in range(N)]
+        self.known, self.s = known, s
+        # the rim: known places beside one that is not, with how far inside the coast they lie and which way that grows
+        self.rim = []
+        for c in range(N):
+            if known[c] and any(0 <= o < N and not known[o] for o in (c - 1, c + 1, c - self.nx, c + self.nx)):
+                g = []
+                for a in (1, self.nx):
+                    p, q = (s[o] if 0 <= o < N else None for o in (c - a, c + a))
+                    g.append((q - p) / 2 / sp if p is not None and q is not None else (q - s[c]) / sp if q is not None else (s[c] - p) / sp if p is not None else 0.0)
+                k = own[c] if own[c] >= 0 else own[near[c]]
+                self.rim.append((X(c), Y(c), s[c], g[0], g[1], k, dry[c]))
+        self.off, _ = P.spread([c for c in range(N) if known[c]], self.nx, self.ny, sp)
+        self._fields()
+
+    def inside(self, k, x, y):
+        """Whether today's map shows the place where the ground of piece k at (x, y) lies today."""
+        from mpw_back import put
+        x, y = put(self.back[k], x, y)
+        return self.box[0] <= x <= self.box[2] and self.box[1] <= y <= self.box[3]
+
+    def carried(self, x, y):
+        """(how far inside the coast, share of the rim's pull that each piece has) at a place beyond the rim."""
+        top = low = 0.0
+        pull = [0.0] * self.count
+        near = SLOPE * self.long
+        for a, b, s, u, v, k, dry in self.rim:
+            dx, dy = x - a, y - b
+            d = dx * dx + dy * dy + 1e-6
+            w = 1.0 / d
+            top += w * (s + (u * dx + v * dy) * math.exp(-math.sqrt(d) / near))
+            low += w
+            if dry:
+                pull[k] += w
+        return top / low, [p / low for p in pull]
+
+    def _fields(self, step=3):
+        """`carried` at every third place of the grid; what lies between follows from these."""
+        self.step = step
+        self.mx, self.my = -(-self.nx // step) + 1, -(-self.ny // step) + 1
+        want = set()
+        for c in range(self.nx * self.ny):
+            if not self.known[c] and self.off[c] <= self.far + 2 * step * self.sp:
+                i, j = c % self.nx // step, c // self.nx // step
+                want.update((j * self.mx + i, j * self.mx + i + 1, (j + 1) * self.mx + i, (j + 1) * self.mx + i + 1))
+        self.lattice = {}
+        for c in sorted(want):
+            self.lattice[c] = self.carried(self.x0 + (c % self.mx * step + 0.5) * self.sp, self.y0 + (c // self.mx * step + 0.5) * self.sp)
+
+    def smooth(self, x, y):
+        """`carried` from the lattice, or None where no land can be."""
+        i, j = ((x - self.x0) / self.sp - 0.5) / self.step, ((y - self.y0) / self.sp - 0.5) / self.step
+        a, b = int(i // 1), int(j // 1)
+        f = [self.lattice.get(o) if 0 <= a < self.mx - 1 else None for o in (b * self.mx + a, b * self.mx + a + 1, (b + 1) * self.mx + a, (b + 1) * self.mx + a + 1)]
+        if None in f:
+            return None
+        u, v = i - a, j - b
+        w = (1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v
+        return sum(p * q[0] for p, q in zip(w, f)), [sum(p * q[1][k] for p, q in zip(w, f)) for k in range(self.count)]
+
+    def beyond(self, x, y):
+        """How far a place lies from the known part of the old map."""
+        i, j = min(self.nx - 1, max(0, int((x - self.x0) // self.sp))), min(self.ny - 1, max(0, int((y - self.y0) // self.sp)))
+        return self.off[j * self.nx + i]
+
+    def land(self, x, y):
+        """(how far inside the coast that is made up, the piece whose ground it is) at a place of the old map."""
+        off = self.beyond(x, y)
+        if off > self.far:
+            return -self.deep, -1
+        near = off <= 2 * self.sp
+        got = self.carried(x, y) if near else self.smooth(x, y)
+        if got is None:
+            return -self.deep, -1
+        from mpw_back import put
+        f, pull = got
+        long, wave, broad = self.long, WAVE * self.long, BROAD * self.long
+        f += min(1.0, off / (4 * self.sp)) * 2 * ROUGH * long * G.fbm(self.seed + 211, x / wave, y / wave, 1.0, 5)
+        f -= self.deep * (off / self.far / (1.0 - SHORT * min(1.0, max(0.0, 0.5 + 2.2 * G.fbm(self.seed + 233, x / broad, y / broad, 1.0, 2))))) ** 2
+        if f <= 0:
+            return f, -1
+        way = []                                    # a crack goes on beyond the rim with bends of its own
+        for q in (223, 227):
+            way.append(0.24 * wave * min(1.0, off / (4 * self.sp)) * G.fbm(self.seed + q, x / wave, y / wave, 3.0, 3)
+                       + 1.2 * min(off, 0.1 * long) * G.fbm(self.seed + q + 14, x / wave, y / wave, 0.6, 3))
+        got = pull if near else (self.smooth(x + way[0], y + way[1]) or got)[1]
+        k = max((k for k in range(self.count) if not self.inside(k, x, y)), key=lambda k: (got[k], -k), default=-1)
+        if k >= 0:                                  # a land ends in the sea before the pole
+            v = put(self.back[k], x, y)[1]
+            f = min(f, min(v - self.poles[0], self.poles[1] - v) - EDGE * long * (0.6 + 1.2 * G.fbm(self.seed + 251, x / wave, y / wave, 1.0, 4)))
+        return (f, k) if f > 0 else (f, -1)
+
+    def sown(self):
+        """What is made up, on the grid: self.who, the piece at each place beyond the rim (-1 sea). A crack stays open between two lands, a
+        crumb that hangs on nothing is left out, and a pond that the noise left is filled."""
+        N, nx, sp, own = self.nx * self.ny, self.nx, self.sp, self.own
+        who = [-1] * N
+        for c in range(N):
+            if not self.known[c] and self.off[c] <= self.far:
+                f, k = self.land(self.x0 + (c % nx + 0.5) * sp, self.y0 + (c // nx + 0.5) * sp)
+                if f > 0:
+                    who[c] = k
+        all_ = [a if a >= 0 else b for a, b in zip(own, who)]
+        # how near the ground of another land comes: each of two that are made up gives half of the gap, beside a known one it gives all
+        half = 0.5 * self.gap
+        r = int(self.gap / sp) + 2
+        disc = [(i + j * nx, math.hypot(i, j) * sp) for i in range(-r, r + 1) for j in range(-r, r + 1) if 0 < math.hypot(i, j) <= r]
+        other = {}
+        for c in range(N):
+            if all_[c] >= 0 and any(all_[o] >= 0 and self.bond[all_[o]] != self.bond[all_[c]] or all_[o] < 0 for o in (c - 1, c + 1, c - nx, c + nx) if 0 <= o < N):
+                b, more = self.bond[all_[c]], half if own[c] >= 0 else 0.0
+                for o, d in disc:
+                    if 0 <= c + o < N and who[c + o] >= 0 and self.bond[who[c + o]] != b and d - more < other.get(c + o, 1e9):
+                        other[c + o] = d - more
+        self.other = other
+        for c, d in other.items():
+            if d <= half + 1e-9:
+                who[c] = -1
+        for part in P.pieces([v < 0 and own[c] < 0 and not self.known[c] for c, v in enumerate(who)], nx, self.ny):
+            by = [who[o] for c in part for o, _ in P.around(c, nx, self.ny) if who[o] >= 0] if len(part) <= POND else ()
+            if by and not any(self.known[o] and own[o] < 0 or o in other for c in part for o, _ in P.around(c, nx, self.ny)):
+                for c in part:
+                    who[c] = max(sorted(set(by)), key=by.count)
+        for k in range(self.count):
+            for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, self.ny):
+                if not any(own[c] == k for c in part):
+                    for c in part:
+                        who[c] = -1
+        self.who = who
+        return who
+
+    def spots(self):
+        """{piece: places of today, from the corner of the first cell, that the made-up ground of it takes}."""
+        from mpw_back import put
+        out = {}
+        for c, k in enumerate(self.who):
+            if k >= 0:
+                out.setdefault(k, []).append(put(self.back[k], self.x0 + (c % self.nx + 0.5) * self.sp, self.y0 + (c // self.nx + 0.5) * self.sp))
+        return out
+
+    def grows(self, k, x, y):
+        """How far inside its made-up coast a place of today lies, for piece k: 0 or less where it has no ground there."""
+        from mpw_back import put
+        x, y = put(self.at[k], x, y)
+        i, j = int((x - self.x0) // self.sp), int((y - self.y0) // self.sp)
+        if not (0 < i < self.nx - 1 and 0 < j < self.ny - 1):
+            return 0.0
+        c, has = j * self.nx + i, 0
+        for o in (c, c - 1, c + 1, c - self.nx, c + self.nx):       # near a place of the grid that is its ground
+            has += self.who[o] == k or self.own[o] == k
+        if not has:
+            return 0.0
+        f, on = self.land(x, y)
+        if self.who[c] == k and f <= 0:                             # a pond that was filled
+            return 0.5 * self.sp if has == 5 else 0.0
+        if on != k and not (on >= 0 and self.bond[on] == self.bond[k] and self.who[c] == k):
+            return 0.0
+        return min(f, self.other[c] - 0.5 * self.gap + 0.25 * self.sp) if c in self.other else f
+
+
+def around(s, M, lab, at, bond, gap, km):
+    """The wider map: that of today with the lands completed. None when the frame cuts
+    no land, or so little of one that next to nothing is new. A dict: M, z, lab, lakes, near (the cell of
+    the map that each place inside the frame has, else -1), inner (its frame on the wider map), mesh, band, km (of a cell), to (places from
+    the corner of the first cell, on the wider map) and size (how much longer a unit was)."""
+    import mpw_import
+    from mpw_back import Net, nearest, put
+    nx, ny, sp, z, (w, h) = M["nx"], M["ny"], M["sp"], s["z"], s["mesh"]["frame"]
+    if not cut(lab, nx, ny):
+        return None
+    ox, oy = (M["gx0"] - 0.5) * sp, (M["gy0"] - 0.5) * sp
+    (top, low), poles = s["band"], (-1e9, 1e9)
+    a = (low - top) / h                             # degrees a unit down the map
+    if abs(a) > 1e-9:
+        poles = tuple(sorted((v - top) / a for v in (90.0, -90.0)))
+    lie = (-ox, -oy, w - ox, h - oy), poles[0] - oy, poles[1] - oy
+    g = Grown(lab, z, nx, ny, sp, lie[0], bond, at, gap, s["seed"], lie[1:])
+    g.sown()
+    grown = g.spots()
+    if sum(len(q) for q in grown.values()) < LITTLE * sum(v >= 0 for v in lab):
+        return None
+    alone, few = None, [0 if v == -3 else -1 for v in lab]
+    if cut(few, nx, ny):                            # islands that the old map leaves out go on where they lie today
+        alone = Grown(few, z, nx, ny, sp, lie[0], [0], {0: (0.0, 0.0, 0.0)}, gap, s["seed"] + 6, lie[1:])
+        alone.sown()
+    # the frame: all lands as they lie today and as they lay together, and some sea around them
+    pairs, then = [], []
+    for c, (a, b) in enumerate(zip(g.own, g.who)):
+        if max(a, b) >= 0:
+            p = g.x0 + (c % g.nx + 0.5) * sp, g.y0 + (c // g.nx + 0.5) * sp
+            then.append(p)
+            if c % 7 == 0:
+                pairs.append((p, put(g.back[max(a, b)], *p)))
+    place = nearest(pairs)
+    then = [put(place, *p) for p in then]
+    new = [p for q in grown.values() for p in q]
+    pad = EDGE * max(w, h)
+    more = []                                       # left, top, right, bottom, in units of the map
+    for i, (o, size) in enumerate(((ox, w), (oy, h))):
+        more.append((max(0.0, pad - o - min(p[i] for p in new), pad - o - min(p[i] for p in then)),
+                     max(0.0, max(p[i] for p in new) + o + pad - size, max(p[i] for p in then) + o + pad - size)))
+    (left, right), (up, down) = more
+    up, down = min(up, max(0.0, -poles[0])), min(down, max(0.0, poles[1] - h))      # no place lies beyond a pole
+    W, H = w + left + right, h + up + down
+    size = max(w, h) / max(W, H)
+    cells = min(max(MOST_CELLS, nx * ny), int(round(W * H / sp / sp)))
+    frame = [round(W * size, 3), round(H * size, 3)]
+    m = mpw_import.make_mesh(s["mesh"]["seed"], *frame, cells)
+    X, Y, sq = m["X"], m["Y"], m["sp"]
+    inner = [round(v * size, 3) for v in (left, up, left + w, up + h)]
+    net, lakes = Net(M), set(s["lakes"])
+    Z, L, near = [], [], []
+    rims = {}                                       # ground along the frame, which goes on beyond it
+    for c in rim(nx, ny):
+        rims.setdefault(lab[c], []).append((M["X"][c], M["Y"][c], z[c]))
+    reach = {}
+    for k, q in grown.items():
+        reach[k] = min(p[0] for p in q) - 2 * sp, min(p[1] for p in q) - 2 * sp, max(p[0] for p in q) + 2 * sp, max(p[1] for p in q) + 2 * sp
+
+    def mean(k, x, y):
+        t = b = 0.0
+        for p, q, v in rims.get(k, ()):
+            d = 1.0 / ((x - p) ** 2 + (y - q) ** 2 + 1e-6)
+            t += d * v
+            b += d
+        return t / b if b else None
+    out = []                                        # places beyond the frame
+    for c, (x, y) in enumerate(zip(X, Y)):
+        x, y = x / size - left, y / size - up
+        if 0 <= x <= w and 0 <= y <= h:
+            on = net.corners(x, y) or [(min(range(nx * ny), key=lambda o: (math.hypot(M["X"][o] - x, M["Y"][o] - y), o)), 1.0)]
+            dry = sum(q for o, q in on if z[o] >= 0) >= 0.5        # the coast lies halfway, however steep the ground is on one side of it
+            part = [(q, -o) for o, q in on if (z[o] >= 0) == dry]
+            v = sum(q * z[-o] for q, o in part) / sum(q for q, _ in part)
+            near.append(-max((q, -o) for o, q in on)[1])
+            Z.append(round(v, 1) if dry else min(round(v, 1), -0.1))
+            L.append(lab[-max(part)[1]] if dry else -1)
+            continue
+        px, py = x - ox, y - oy
+        best = max(((g.grows(k, px, py), -k) for k, r in reach.items() if r[0] <= px <= r[2] and r[1] <= py <= r[3]), default=(0.0, 0))
+        out.append((c, x, y, math.hypot(x - min(w, max(0.0, x)), y - min(h, max(0.0, y)))))
+        near.append(-1)
+        Z.append(0.0)
+        L.append(-best[1] if best[0] > 0 else -3 if alone and alone.grows(0, px, py) > 0 else -1)
+    mx, my = m["nx"], m["ny"]
+    if alone:
+        off, _ = P.spread([c for c, v in enumerate(L) if v >= 0], mx, my, sq)
+        L = [-1 if v == -3 and near[c] < 0 and off[c] < gap * size else v for c, v in enumerate(L)]
+    for k in [*grown, -3]:                          # what hangs on nothing is no part of its land
+        for part in P.pieces([v == k for v in L], mx, my):
+            if not any(near[c] >= 0 for c in part):
+                for c in part:
+                    L[c] = -1
+    to_land, _ = P.spread([c for c, v in enumerate(L) if v != -1], mx, my, sq)
+    to_sea, _ = P.spread([c for c, v in enumerate(L) if v == -1], mx, my, sq)
+    km2 = km / size                                 # km of a unit of the wider map
+    deep = sorted(v for v in z if v < 0)
+    deep = min(deep[len(deep) // 3], -4000.0 if deep[0] < -2500.0 else -650.0) if deep else -4000.0
+    for c, x, y, off in out:
+        v, off = mean(L[c], x, y), off * km
+        if L[c] != -1:                              # the ground along the frame goes on and comes down to the coast; hills grow on it
+            d, new = to_sea[c] * km2, 1.0 - math.exp(-off / HILLS_KM)
+            own = RISE_M * (1.0 - math.exp(-d / 400.0)) * (1.0 + 1.6 * G.fbm(s["seed"] + 229, x * km, y * km, 1 / 700.0, 4))
+            Z[c] = round(max(5.0, (0.0 if v is None else v * d / (d + off)) + own * new * min(1.0, 0.3 + d / 150.0)), 1)
+        else:                                       # a shelf, its slope and the deep sea
+            d = to_land[c] * km2
+            own = -150.0 - 500.0 * d / 100.0 if d < 100.0 else max(deep, -650.0 + (deep + 650.0) * (d - 100.0) / 150.0)
+            near_by = math.exp(-off / HILLS_KM)
+            Z[c] = min(-0.1, round(own if v is None else v * near_by + own * (1.0 - near_by), 1))
+    tx, ty = size * (ox + left) - (m["gx0"] - 0.5) * sq, size * (oy + up) - (m["gy0"] - 0.5) * sq
+    lat = lambda y: round(min(90.0, max(-90.0, top + (low - top) * y / h)), 3)      # noqa: E731
+    return dict(M=m, z=Z, lab=L, lakes=[c for c, o in enumerate(near) if o in lakes and Z[c] >= 0], near=near, inner=inner, size=size,
+                mesh=dict(seed=s["mesh"]["seed"], frame=frame, cells=cells), band=[lat(-up), lat(h + down)], km=round(sq * km2, 6),
+                to=lambda x, y: (size * x + tx, size * y + ty))
+
+
+def moved(g, W):
+    """A motion between places of the map, as one between places of the wider map."""
+    c, s = math.cos(g[0]), math.sin(g[0])
+    (tx, ty), f = W["to"](0.0, 0.0), W["size"]
+    return g[0], f * g[1] + tx - c * tx + s * ty, f * g[2] + ty - s * tx - c * ty
+
+
+def _inside(dj):
+    """(cell of the map, cell of the wider map) for every place of the wider map inside the frame of the map."""
+    s, t = dj["start"], dj["wide"]
+    x0, y0, x1, y1 = t["inner"]
+    (W, H), nx, ny = t["mesh"]["frame"], t["nx"], t["ny"]
+    out = []
+    for c in range(nx * ny):
+        x, y = c % nx * W / (nx - 1.0), c // nx * H / (ny - 1.0)
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            i, j = round((x - x0) / (x1 - x0) * (s["nx"] - 1)), round((y - y0) / (y1 - y0) * (s["ny"] - 1))
+            out.append((j * s["nx"] + i, c))
+    return out
+
+
+def named(names, dj):
+    """Names of the map with their cells on the wider map."""
+    at = {}
+    for o, c in _inside(dj):
+        at.setdefault(o, []).append(c)
+    return [dict(e, cells=sorted(c for o in e["cells"] for c in at.get(o, ()))) for e in names]
+
+
+def kept(dj):
+    """Percent of the cells of the map, those at its frame and at a coast aside, that are land, or sea, on the wider map as well. A coast
+    moves by less than a cell when it is read off onto other cells, so all of them should be."""
+    import mpw_import
+    s, t = dj["start"], dj["wide"]
+    M, m = (mpw_import.make_mesh(q["mesh"]["seed"], *q["mesh"]["frame"], q["mesh"]["cells"]) for q in (s, t))
+    grid, size, z, hit, all_ = G.Grid(m["X"], m["Y"], m["sp"]), (t["inner"][2] - t["inner"][0]) / s["mesh"]["frame"][0], s["z"], 0, 0
+    for c, (x, y) in enumerate(zip(M["X"], M["Y"])):
+        ring = list(P.around(c, s["nx"], s["ny"]))
+        if len(ring) == 8 and all((z[o] >= 0) == (z[c] >= 0) for o, _ in ring):
+            all_ += 1
+            hit += (z[c] >= 0) == (t["z"][grid.near(t["inner"][0] + x * size, t["inner"][1] + y * size, 1)[0][1]] >= 0)
+    return 100.0 * hit / max(1, all_)
