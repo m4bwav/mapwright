@@ -29,3 +29,32 @@ Problem: a finished map does not say where its continents came from, and a mapma
 - Find the true past of a made-up map. There is none; where its coasts were drawn freely they fit by chance.
 - Take ranges down or part lands that met since. A range stays on its land.
 - Look further back than one supercontinent.
+
+## Second pass: whole continents
+
+Problem: the first version laid together what lies inside the frame of the map. A continent that ran off the map came back as a corner of itself, so the old land looked cut out with scissors. A map of the past shows whole continents merged.
+
+### Shape
+
+- Same command. A map of the whole globe (360 degrees wide, at least 120 high) is worked on the ball; a map of a region stays as it was, and the story says how many lands end at its edge.
+- `--beside "A+B"` names two places that lay side by side, `--cut "X,Y X,Y ..."` a line along which a land comes apart. Both on either kind of map.
+- `import` brings a whole world in as 360 by 180 degrees without a box, and measures its invented relief on the ground.
+
+### Method
+
+1. Cells of one size on the globe (rows of latitude, each with as many cells as its length asks for), so that polar lands count for what they are.
+2. A motion is a rotation about a pole. The best rotation for a group of lands is found by least squares (Davenport's way).
+3. The main line of a coast is compared, without bays and straits under 200 km and horns under 400 km. The surest pairs are laid together first, and groups that settle are joined with others.
+4. The oldest map gets its own middle meridian, where the edge cuts the least land. Views from above and as ovals keep areas true.
+
+### Bars
+
+- `check`, the same four bars measured on the ball: a cell lies at most 0.48 cells from where the recorded turn of its land puts it, all lands together keep their size within 1.5 percent or 1,200 over the number of land cells; land over land at most 5 percent; at least 90 percent of the land in one piece, the edge of the map aside; the last stage is the map of today and the run gives the same bytes.
+- Globes with a known past, 16 of them never looked at while the method was made: at least nine tenths of the ground lies right. Measured 97 percent on those 16 and 97 on all 48.
+- The Earth with what people know (pairs of places): on average the ground lies within 1,000 km of its published place 200 million years ago. Measured 504 km, against 2,976 if nothing had moved.
+- Pictures: blind pairs, then the owner's page again.
+
+### What it will not do
+
+- Find the past of the Earth from its coasts alone. Only South America comes right without hints, and the documents say so.
+- Complete the lands of a region map beyond its frame. That is the next step of this row.

@@ -8,6 +8,35 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20261222-32 · 2026-12-22 · unittest (tests/), one process per file, and lands put together again on the globe · Windows · RUNS
+- Globes with a known past: one land over 20 to 31 percent of the globe, torn along wavy lines into 4 to 6 parts that turned away from each other group by group, with some land sunk at every coast. 48 of them, on cells of one degree. Ground that lies right means within 600 km of its place beside the best land.
+
+| Way | ground that lies right | globes right in every land | pairs that had touched, within 300 km | median |
+|---|---|---|---|---|
+| `gen drift --back` | 97% | 37 of 48 | 285 of 326 | 169 km |
+| every land pushed straight to the others | 35% | 0 | 1 | 2,304 km |
+| left where they are | 33% | 0 | 0 | 3,301 km |
+
+- Globes 33 to 48 were made after the method was settled: 97 percent, 11 of 16 whole. The first version of the method had given 91 percent and 9 of 16 on globes 1 to 16, the main line of the coast 96 and 11, and 82 percent on globes 17 to 32 before the surest pairs went first.
+- How much of a bay is filled and of a horn left out, on globes 1 to 32 (ground right, globes whole): 100 and 200 km 98 percent, 26; 50 and 150 km 98, 26; 150 and 300 km 93, 20; no main line at all 97, 25 with a wider tolerance. A gap of 120 or 180 km between the coasts instead of 150: 93 percent.
+- The Earth, 110 m coasts of Natural Earth at 40,000 cells. How far the ground lies from its published place 200 million years ago (Seton and others 2012), all lands laid over it as well as they go:
+
+| Run | mean over all land | South America beside Africa |
+|---|---|---|
+| nothing moved | 2,976 km | |
+| coasts alone, first guess | 2,872 km | 519 km |
+| eight pairs of places, two cuts | 1,136 km | 358 km |
+| ten pairs, two cuts | 504 km | 489 km |
+
+- The run with eight pairs looked right and was not: Antarctica, Australia and India were turned by 41 to 54 degrees, because one pair says where a land lay and not how it was turned. Its worth was higher than that of the published arrangement (122,639 against 119,288), so no better search would have found the right one. A second pair for Antarctica and one for India settle it.
+- Bars on ten folders of whole globes (the Earth with and without hints, a second guess, a fitted plate map as parent, invented planets, small torn globes): all pass. Shape, in cells: right maps 0.40 to 0.47; lands pushed over the flat map instead of round the ball 0.58 to 3.17. Size: right ones off by at most 900 over the number of land cells, pushed ones by 3.1 to 5.4 percent.
+- Too few cells hide a fault: lands drawn 3 percent too large fail from about 3,000 land cells on.
+- 52 folders of the first version (`back-1`) made again by the code of now: the same bytes, all of them.
+- 80 maps of a region from the first round: 32 have a land that ends at the edge of the map; over all 80 it is 16 percent of a map's lands.
+- Depth of the sea in the middle of all its cells: generated worlds 4,250 to 6,050 m, imported heights 470 to 2,650, estimated ones and Azgaar's 17 to 500. The limit for "does not know its sea floor" is 1,000.
+- A run forward for 200 million years from the old Earth passes its bars.
+- Time: 10 to 20 s at 16,000 cells, 20 to 45 at 40,000.
+
 ### T-20261222-31 · 2026-12-22 · unittest (tests/), one process per file, and real files of three generators · Windows · 769 run, 767 passed, 2 skipped
 - Four real saves of Azgaar's generator, from its own tests, about 10,000 grid cells each. Imported at 16,000 cells by 1.42.0 and by the code of now:
 

@@ -6,6 +6,18 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-32 · 2026-12-22 · 1.44.0: old continents in full, on the globe
+- because: the way back laid together only what lies inside the frame, so a continent that runs off the map came back as a corner of itself, and the old land looked cut out with scissors (wishlist W14).
+- files: scripts/mpw_globe.py, scripts/mpw_pangaea.py, scripts/mpw_back.py, scripts/mpw_strip.py, scripts/mpw_drift.py, scripts/mpw_edit.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_pangaea.py, tests/test_back.py, tests/test_azgaar.py, references/geologic-maps.md, references/cli-generate.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json
+- `gen drift --back` on a map of the whole world moves the lands on the globe. Every continent comes back in full, keeps its shape and size also near the poles, and can go over the edge of the map. The old lands are drawn from above their middle beside the globe of today, and the stages as ovals.
+- `--beside "Recife+Douala"` names two places that lay side by side, and `--cut` draws a line along which a land comes apart. The rest is fitted round them. Both work on maps of a region too, where the story now says how many lands end at the edge of the map.
+- With ten such pairs the real Earth goes back to the Pangaea of the atlases, 504 km from the published places on average. Without hints only South America finds its place, and the reference says so.
+- On 48 globes with a known past 285 of 326 pairs of lands come back to within 300 km of where they lay. Pushing them straight together does that for one.
+- A strip of a land that a plate border leaves on the next plate stays with its land. One such strip could hold two continents apart.
+- A map that does not know the depths of its sea (a flat blue, or heights that were guessed) no longer turns pale in the last stage.
+- `import` of a whole world in degrees is 360 degrees wide without `--bbox`, where it was 396, and its estimated relief has no spokes round the poles.
+- Folders written by earlier versions keep their bytes.
+
 ### C-20261222-31 · 2026-12-22 · 1.43.0: real exports keep their lakes and names, and villages
 - because: the readers for other generators had mostly been tried on small files written for the tests, and real maps lost most of their lakes (wishlist W1).
 - files: scripts/mpw_azgaar.py, scripts/mpw_import.py, scripts/mpw_human.py, scripts/mpw_watabou.py, scripts/mpw_places.py, scripts/mpw.py, tests/test_azgaar.py, tests/test_watabou.py, references/importing-maps.md, references/fantasy-maps.md, references/cities-and-dungeons.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json

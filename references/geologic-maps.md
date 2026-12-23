@@ -145,7 +145,9 @@ The way of working, plates as rigid pieces with crust that is made, lost and sta
 
 ## Lands put together again
 
-`MPW gen drift --back --parent MAP --out OLD [--myr N | --speed 4] [--guess 2]` (1.42.0) closes the seas of a map and shows how its lands may have lain as one continent. It is a guess, since a made-up map has no past.
+`MPW gen drift --back --parent MAP --out OLD [--myr N | --speed 4] [--guess 2] [--beside "A+B"] [--cut "X,Y X,Y"]` (1.42.0) closes the seas of a map and shows how its lands may have lain as one continent. It is a guess, since a made-up map has no past.
+
+Give it a map of the whole globe when there is one (1.44.0). Then every land is there in full, none is cut by the edge of the map, and the lands move on the ball. See "A map of the whole globe" below. On a map of a region the lands move on the page, and a land that runs off the map ends where the map ends; the story says how many do.
 
 MAP is a world, generated, imported or drifted, or a plate map of one. OLD is an ordinary world folder with the old land on it, so `check`, `render`, `zoom`, `edit` and `export` run on it. The map itself is not changed. Nobody lives on the old land, so it has no towns, roads or realms. The title gives the time, as in "The Seven Reaches, 18 million years ago". The folder also holds:
 
@@ -167,6 +169,26 @@ MAP is a world, generated, imported or drifted, or a plate map of one. OLD is an
 
 `--guess 2` up to `--guess 5` give other arrangements. In each of them at least one pair of neighbours lies clearly otherwise. Some maps have only three or four, and the command says so.
 
+### What people know of the past
+
+The shape of the coasts is all the program goes by. Two options add what a person knows or wants:
+
+- `--beside "Recife+Douala"`: two places that lay side by side, each the name of a town on the map or `x,y` in map units. They come to lie within about 400 km of each other, and the rest is fitted round them. One pair says where a land lay, and a second one far from the first says how it was turned. Give two for each land that must be right.
+- `--cut "684,182 705,154 760,190"`: a line along which a land comes apart, so that a part of it moves on its own, such as India from Asia. It runs through the land from sea to sea. A plate map as MAP says the same for every land at once.
+
+Both can be given as often as needed. The story lists each pair with its distance then and now, and says so when a pair could not be had with the rest.
+
+### A map of the whole globe
+
+A map counts as one of the whole globe when it is 360 degrees wide by its shape and its latitudes, and at least 120 degrees high: a picture twice as wide as high with `--lat-top 90 --lat-bottom -90`, open data in degrees, or a save of another generator that covers the world. The steps are the same as above, with these differences:
+
+1. **Cells.** The lands are fitted on cells of one size all over the globe, about 111 km wide, so a land near a pole counts for no more than it is.
+2. **Motions.** A land turns about a pole through the middle of the globe, the way atlases of plate motions write it (latitude, longitude, degrees). It keeps its shape and size wherever it goes. `drift.json` holds these poles. When groups of lands part, each group turns about its own pole, found by least squares [B3].
+3. **The coast.** The main line of each coast is compared: bays and straits narrower than 200 km are filled, and horns narrower than 400 km are left out, since they are younger than the break as a rule.
+4. **Islands.** An island of 120,000 km2 or more rides with the nearest land from up to 2,000 km away, as Madagascar does with Africa. An island that would lie under another land at the break is not there yet.
+5. **The old map.** OLD is a map of the whole globe too. Its middle meridian is chosen so that the edge of the map cuts as little land as possible.
+6. **Pictures.** `plates.svg` shows the old lands from above their middle, beside the globe of today, and `history.svg` shows six ovals. Both views keep areas true (Lambert's azimuthal and Hammer's [B4]).
+
 ### Bars and measurements
 
 `check` adds four bars: every land lies in the old one with its shape and size, at most 5 percent of the land lies over other land at any stage, at least 90 percent of the land is one piece, and the run made again ends with the map of today and gives the same files. Measured (TESTS.md T-20261222-30):
@@ -176,12 +198,20 @@ MAP is a world, generated, imported or drifted, or a plate map of one. OLD is an
 - **By eye.** Eight maps drawn by lot were shown both ways, fitted and pushed, to judges who did not know which was which. All 16 verdicts went to the fit.
 - About 3 to 6 seconds at 16,000 cells, and about 11 at 60,000.
 
+On the whole globe (TESTS.md T-20261222-32):
+
+- **Globes with a known past.** Lands were torn along wavy lines and moved round the globe. Of 326 pairs that had touched, 285 (87 percent) come back to within 300 km of where they lay, 169 km in the median. Pushing every land straight to the others does that for 1 pair. All lands together, 97 percent of the ground lies right; on 37 of 48 globes every land does.
+- **The Earth, coasts alone.** South America goes beside Africa, 520 km from its published place. The other lands do not find theirs: too many coasts of the Earth have changed since. This is what to expect of any map without hints.
+- **The Earth with ten pairs of places and two cuts.** The old continent of every atlas. Over all lands the ground lies 500 km from its published place 200 million years ago [B5], and 2,980 km if the lands had never moved.
+- About 10 to 20 seconds at 16,000 cells, 20 to 45 at 40,000.
+
 ### What to tell the reader
 
 - It is one guess among many. The coasts of a made-up map fit by chance, unless somebody drew them to fit.
 - Coasts do not tell which lands came from elsewhere. A continent that ran into the others later is laid beside them all the same. With a plate map as MAP, lands that hang together today stay together unless their plates close.
 - Mountains stay on their land, also those that rose after the break.
-- The map is flat. A projection that stretches the lands far from the equator spoils their fit, so give it one that keeps shapes well.
+- A map of a region is flat. A projection that stretches the lands far from the equator spoils their fit, so give it one that keeps shapes well. A map of the whole globe has to be the plain one, with even steps of latitude and longitude (`project` makes it from others).
+- A land that runs off a map of a region is only a part, and so is what lies there in the old continent.
 - For a world made by `gen drift --seed`, the real past is in its own `history.svg`.
 
 ### Sources for the way back
@@ -190,3 +220,6 @@ No published method was found that rebuilds an old continent from the coasts of 
 
 - B1: Bullard, Everett and Smith 1965, The fit of the continents around the Atlantic, Philosophical Transactions of the Royal Society A 258 (1088), 41-51, https://doi.org/10.1098/rsta.1965.0020. Table 1, fit 9: South America turns 57.0 degrees about 44.0 N, 30.6 W against Africa, with 88 km of misfit.
 - B2: Dewey 2015, https://pmc.ncbi.nlm.nih.gov/articles/PMC4360082/: "Underlaps are mainly the result of continental stretching rather than a sharp break."
+- B3: Davenport's way to the best rotation between two sets of directions, by the largest eigenvector of a matrix of four by four: Markley and Mortari 2000, https://ntrs.nasa.gov/citations/20000034107
+- B4: Snyder and Voxland 1989, An Album of Map Projections, USGS Professional Paper 1453, https://pubs.usgs.gov/publication/pp1453
+- B5: Seton and others 2012, Global continental and ocean basin reconstructions since 200 Ma, Earth-Science Reviews 113, 212-270, https://doi.org/10.1016/j.earscirev.2012.03.002. Its rotations were used for measuring only, and nothing of them is in the program.
