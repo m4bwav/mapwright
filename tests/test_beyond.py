@@ -149,12 +149,25 @@ class Coasts(unittest.TestCase):
         self.assertTrue(18 <= max(end) <= 16 + Y.CAP * 100, end)        # a narrow land gets a short end: its cut leaves no straight edge
 
     def test_no_island_is_made_up(self):
-        with unittest.mock.patch.object(Y, "ROUGH", 0.3):               # so rough that the noise throws up islands
+        with unittest.mock.patch.object(Y, "SWING", 0.4):               # so rough that the noise throws up islands
             for seed in (1, 2, 3):
                 g, _ = grown(self.both, seed=seed)
                 for k in (0, 1):
                     for part in P.pieces([a == k or b == k for a, b in zip(g.own, g.who)], g.nx, g.ny):
                         self.assertTrue(any(g.own[c] == k for c in part))
+
+    def test_ground_that_was_taken_back_leaves_no_fringe(self):
+        """A place beside ground that stays has a coast of its own only where the grid has one."""
+        seen = 0
+        with unittest.mock.patch.object(Y, "SWING", 0.4):
+            g, _ = grown(self.both, seed=2)
+            for c in sorted(g.gone):
+                x, y = g.x0 + (c % g.nx + 0.5) * g.sp, g.y0 + (c // g.nx + 0.5) * g.sp
+                for k in (0, 1):
+                    f = g.grows(k, *B.put(g.back[k], x, y))
+                    seen += f is not None
+                    self.assertLessEqual(f or 0.0, 0.0)
+        self.assertGreater(seen, 0)
 
     def test_lands_that_moved_as_one_have_no_crack(self):
         g, _ = grown(self.both, bond=[0, 0])

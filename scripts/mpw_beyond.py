@@ -43,7 +43,7 @@ HILLS_KM = 160.0        # hills of its own come up in the made-up land over this
 RISE_M = 300.0          # how high they rise far inland, more or less
 SHORE_M = 40.0          # how high the ground is one cell inside a made-up coast, and how deep the sea one cell outside
 EDGE = 0.05             # sea around the lands of the wider map, as a share of its longer side
-LITTLE = 0.005          # a wider map is made only when at least this share of the land is new
+LITTLE = 0.01           # a wider map is made only when at least this share of the land is new
 PATH = 1.09             # a way along the grid is at most so much longer than the straight one
 POND = 40               # places of the grid that a sea made up inside a land must have to stay
 MOST_CELLS = 60000      # a wider map has cells of the size of the map it shows, unless that gives more than so many
@@ -223,9 +223,9 @@ class Grown:
         return out
 
     def half(self, x, y):
-        """Half the width of the crack between two lands: here it is a narrow one and there a wide one."""
+        """Half the width of the crack between two lands: here it is a narrow one and there a wide one, and never less than one cell."""
         wave = WAVE * self.long
-        return 0.5 * self.gap * min(2.0, max(0.7, 1.0 + 2.4 * G.fbm(self.seed + 269, x / wave, y / wave, 1.2, 2)))
+        return max(self.sp, 0.5 * self.gap * min(2.0, max(0.7, 1.0 + 2.4 * G.fbm(self.seed + 269, x / wave, y / wave, 1.2, 2))))
 
     def _shape(self, dry):
         """The outer coast before noise moves it: self.depth, how far inside it (less than 0 outside) each place of the grid lies. The
@@ -377,8 +377,9 @@ class Grown:
             if by and not any(self.known[o] and own[o] < 0 or o in other for c in part for o, _ in P.around(c, nx, self.ny)):
                 for c in part:
                     who[c] = max(sorted(set(by)), key=by.count)
+        was = who[:]
         self._trim(who)
-        self.who = who
+        self.who, self.gone = who, {c for c, k in enumerate(was) if k >= 0 > who[c]}
         return who
 
     def _trim(self, who):
@@ -422,6 +423,13 @@ class Grown:
         f, on = self.land(x, y)
         if self.who[c] == k and f <= 0:                             # a pond that was filled
             return 0.5 * self.sp if has == 5 else f
+        if f > 0 and self.gone:                                     # beside ground that was taken back the coast runs halfway between two places of the grid
+            u, v = (x - self.x0) / self.sp - 0.5, (y - self.y0) / self.sp - 0.5
+            a, b = int(u // 1), int(v // 1)
+            u, v, four = u - a, v - b, [b * self.nx + a, b * self.nx + a + 1, (b + 1) * self.nx + a, (b + 1) * self.nx + a + 1]
+            if self.gone.intersection(four):
+                mine = [max(self.who[o], self.own[o]) for o in four]
+                f = min(f, self.sp * (sum(q for o, q in zip(mine, ((1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v)) if o >= 0 and self.bond[o] == self.bond[k]) - 0.5))
         if on >= 0 and on != k and not (self.bond[on] == self.bond[k] and self.who[c] == k):
             return -self.half(x, y) - self.other.get(c, 0.0)        # over there lies another land
         return min(f, self.other[c] - self.half(x, y) + 0.25 * self.sp) if c in self.other else f
