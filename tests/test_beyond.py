@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 import xml.etree.ElementTree as ET
@@ -106,17 +107,50 @@ class Coasts(unittest.TestCase):
         self.assertNotIn(None, first)                           # its ground lies there, one crack off the coast of the left one
         self.assertLessEqual(max(first) - coast, 4)
         self.assertGreaterEqual(min(first) - coast, 1)
-        with unittest.mock.patch.object(Y, "BESIDE", 0.0):      # taken for sea that is known, it leaves a gulf
-            self.assertGreaterEqual(min(beside()[1]) - coast, 6)
+        with unittest.mock.patch.object(Y, "BESIDE", 0.0):      # taken for sea that is known, it is a gulf, which the outer coast closes
+            self.assertLessEqual(max(beside()[1]) - coast, 4)
+            with unittest.mock.patch.object(Y, "CLOSE", 0.0):   # and which stays open without that
+                self.assertGreaterEqual(min(beside()[1]) - coast, 5)
 
-    def test_islands_off_the_made_up_coast(self):
-        lab = [0 if c % 40 < 10 else -1 for c in range(40 * 10)]
-        near, crumb, far, other = [92, 93, 132, 133], [212], [115, 116, 155, 156], [332, 333, 372, 373]
-        for part, k in ((near, 0), (crumb, 0), (far, 0), (other, 1)):
-            for c in part:
-                lab[c] = k
-        self.assertEqual(Y.stray([near, crumb, far, other], lab, 40, 10, 1.0, 60.0), [crumb, far, other])
-        self.assertEqual(Y.stray([], lab, 40, 10, 1.0, 60.0), [])
+    def test_a_gulf_that_the_map_shows_stays_open(self):
+        """Between two lands that hang together at the top the sea of today is seen from both, and neither can fill it."""
+        z = drawn(NX, NY, lambda x, y: 6 < y and (x < 24 or y < 14 and x < 29), lambda x, y: 6 < y and (x > 36 or y < 14 and x > 33))
+        lab, _ = B.pieces(z, NX, NY, 1.0, 50.0, None)
+        g = Y.Grown(lab, z, NX, NY, 1.0, (0.0, 0.0, float(NX), float(NY)), [0, 1], {0: STILL, 1: (0.0, -2.0, 0.0)}, 2.0, 1)
+        g.sown()
+        for y in (18.5, 26.5, 34.5):
+            self.assertLess(g.who[int(y - g.y0) * g.nx + int(29.5 - g.x0)], 0)
+
+    def test_a_thin_arm_ends_early(self):
+        """A block that the map shows, with a wide part, an arm 5 cells across, a second narrow land and an island made up beside it."""
+        nx, ny = 80, 60
+        own, who = [-1] * (nx * ny), [-1] * (nx * ny)
+        for c in range(nx * ny):
+            x, y = c % nx, c // nx
+            if 10 <= x < 40 and 20 <= y < 50:
+                own[c] = 0
+            elif 40 <= x < 60 and 20 <= y < 50 or 60 <= x < 75 and 20 <= y < 25 or 66 <= x < 72 and 40 <= y < 46:
+                who[c] = 0
+            elif 10 <= x < 16 and 2 <= y < 8:
+                own[c] = 1
+            elif 16 <= x < 40 and 2 <= y < 8:
+                who[c] = 1
+        g = types.SimpleNamespace(nx=nx, ny=ny, sp=1.0, long=100.0, own=own, bond=[0, 1], count=2)
+        Y.Grown._trim(g, who)
+        self.assertTrue(all(who[y * nx + x] == 0 for x in range(40, 60) for y in range(26, 44)))        # the wide part is there
+        arm = [x for x in range(60, 80) if who[22 * nx + x] == 0]
+        self.assertTrue(arm and max(arm) < 66, arm)                                                      # the arm goes on for a little only
+        self.assertEqual([c for c, k in enumerate(who) if k == 0 and c % nx >= 66], [])                  # no island
+        end = [x for x in range(16, 80) if who[5 * nx + x] == 1]
+        self.assertTrue(18 <= max(end) <= 16 + Y.CAP * 100, end)        # a narrow land gets a short end: its cut leaves no straight edge
+
+    def test_no_island_is_made_up(self):
+        with unittest.mock.patch.object(Y, "ROUGH", 0.3):               # so rough that the noise throws up islands
+            for seed in (1, 2, 3):
+                g, _ = grown(self.both, seed=seed)
+                for k in (0, 1):
+                    for part in P.pieces([a == k or b == k for a, b in zip(g.own, g.who)], g.nx, g.ny):
+                        self.assertTrue(any(g.own[c] == k for c in part))
 
     def test_lands_that_moved_as_one_have_no_crack(self):
         g, _ = grown(self.both, bond=[0, 0])

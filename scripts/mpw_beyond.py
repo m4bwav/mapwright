@@ -5,7 +5,8 @@ together and not sections of them (wishlist W14). Standard library only.
   then     the old continent is completed as one. How far a place lies inside the coast (less than 0 at sea) is known up to the frame.
            Beyond it that number is carried on from the places at the rim, each weighted by the inverse square of its distance, with
            its slope close by (Shepard 1968; along a straight rim these weights are Poisson's kernel, so a land that is cut along a
-           line closes in about a half circle). It falls the further out, and noise gives the coast its run
+           line closes in about a half circle). It falls the further out. The gulfs that stay between the lands are closed where one of
+           them can fill them, so that one outer coast runs around all lands; then noise gives that coast its bends and teeth
   last     each part of what was made up goes with the land it grew from, so two lands that tore apart fit each other there too
 What lies beyond the frame is made up. The pictures and the story say which part that is.
 """
@@ -309,22 +310,26 @@ class Grown:
             if by and not any(self.known[o] and own[o] < 0 or o in other for c in part for o, _ in P.around(c, nx, self.ny)):
                 for c in part:
                     who[c] = max(sorted(set(by)), key=by.count)
-        thin = THIN * self.long                     # an arm that is thin all along: beside its neighbour's coast, or out at sea
+        self._trim(who)
+        self.who = who
+        return who
+
+    def _trim(self, who):
+        """Take back what no coast looks like: an arm that is thin all along, beside the coast of a neighbour or out at sea, and islands."""
+        N, nx, ny, sp, own, thin = len(who), self.nx, self.ny, self.sp, self.own, THIN * self.long
         for b in sorted({self.bond[k] for k in who if k >= 0}):
             has = [max(a, k) >= 0 and self.bond[max(a, k)] == b for a, k in zip(own, who)]
-            deep, _ = P.spread([c for c in range(N) if not has[c]], nx, self.ny, sp, PATH * thin)
-            wide, _ = P.spread([c for c in range(N) if has[c] and deep[c] > thin], nx, self.ny, sp)
-            by, _ = P.spread([c for c in range(N) if own[c] >= 0 and self.bond[own[c]] == b], nx, self.ny, sp)
+            deep, _ = P.spread([c for c in range(N) if not has[c]], nx, ny, sp, PATH * thin)
+            wide, _ = P.spread([c for c in range(N) if has[c] and deep[c] > thin], nx, ny, sp)
+            by, _ = P.spread([c for c in range(N) if own[c] >= 0 and self.bond[own[c]] == b], nx, ny, sp)
             for c, k in enumerate(who):
                 if k >= 0 and self.bond[k] == b and wide[c] > thin + STUB * self.long and by[c] > CAP * self.long:
                     who[c] = -1
-        for k in range(self.count):                 # no island is made up
-            for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, self.ny):
+        for k in range(self.count):
+            for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, ny):
                 if not any(own[c] == k for c in part):
                     for c in part:
                         who[c] = -1
-        self.who = who
-        return who
 
     def spots(self):
         """{piece: places of today, from the corner of the first cell, that the made-up ground of it takes}."""

@@ -183,7 +183,7 @@ Both can be given as often as needed, or once with `;` between several: `--besid
 A map of a region shows a part of its continents. Laid together as they are they would be sections with straight edges, so the rest of each land is made up:
 
 1. **The fit comes first**, by the real coasts alone. Nothing that is made up decides where a land lay.
-2. **The coast.** How far a place lies inside the coast is known up to the frame. Beyond it that number is carried on from the places at the rim, each weighted by the inverse square of its distance and followed along its slope close by [B7]. A land that is cut along a line closes in about half a circle. The number falls the further out, sooner here than there, and noise bends the coast about as much as real coasts bend.
+2. **The coast.** How far a place lies inside the coast is known up to the frame. Beyond it that number is carried on from the places at the rim, each weighted by the inverse square of its distance and followed along its slope close by [B7]. A land that is cut along a line closes in about half a circle. The number falls the further out, sooner here than there. A gulf that stays between two lands is closed where one of them can fill it, so one outer coast runs around all of them. Noise then gives that coast bends, and teeth about as large as those of real coasts, ragged in some stretches and even in others. No thin arms and no islands are made up.
 3. **Which land it is.** The old continent is completed as one and then cut where the lands tore apart. The crack between two lands goes on beyond the frame, and next to the place where the frame cuts it a land goes on along the coast of its neighbour. So the made-up parts fit each other too. Each part then goes with its land to where that lies today.
 4. **The ground.** A range that the frame cuts goes on for some hundred km and comes down to the new coast.
 5. **The map.** OLD covers more than MAP, as much as the lands need, with cells of the same size and at most 60,000 of them. No land reaches the edge of that map or a pole.
@@ -221,9 +221,9 @@ On the whole globe (TESTS.md T-20261222-32):
 
 On maps of a region (TESTS.md T-20261222-33):
 
-- **Maps cut out of worlds that are known in full.** All 48 together, the made-up land is 0.96 times as large as the real one, and 60 percent of it stands where there is land. On half of the maps it is between 0.6 and 1.4 times as large. So the picture shows how whole continents may have lain together, not what is there.
+- **Maps cut out of worlds that are known in full.** All 48 together, the made-up land is 0.95 times as large as the real one, and 62 percent of it stands where there is land. On half of the maps it is between 0.5 and 1.4 times as large. So the picture shows how whole continents may have lain together, not what is there.
 - **By eye.** Thirteen maps were shown with their lands completed and with the lands cut at the frame, to a judge who did not know which was which. All 13 verdicts went to the completed ones.
-- **How much is made up.** On these maps 13 to 65 percent of all land, 39 percent on the map of the Atlantic. The more of its continents a map shows, the less.
+- **How much is made up.** On these maps 13 to 66 percent of all land, 42 percent on the map of the Atlantic. The more of its continents a map shows, the less.
 - About 15 seconds at 16,000 cells, 7 with `--no-beyond`.
 
 ### What to tell the reader
