@@ -49,6 +49,9 @@ APIECE = 4.0            # neighbouring pixels say much the same: so many of them
 ONE, SIZES = (1.0,), (0.8, 0.89, 1.0, 1.12, 1.25)     # of the example: one, and for symbols that come in many sizes, as trees do
 TOP = 12                # with many sizes no gap parts the like from the others while it learns: so many of the best are taken
 INK, LIGHT = 1, 2
+LONGEST = 2000          # px, the longer side of the picture that is searched: a larger one is thinned by a whole number
+GROWN = "forest", "hill", "mountain"            # kinds whose symbols come in many sizes on one map
+SAME_AS = {"tree": "forest", "trees": "forest", "wood": "forest", "woods": "forest", "hills": "hill", "mountains": "mountain"}
 RING = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1)]
 
 
@@ -440,14 +443,11 @@ def _own(page, t, x, y):
     return Template({p: beside[p] for p in t.val if p in beside}, t.sort, t.size, w, beside)
 
 
-def several(page, examples, sizes=ONE):
-    """The places like each of several examples, (x, y, r or None): a list [(score, x, y, size)] for each, and their symbols. A place
-    that looks like more than one goes to the one it looks like most. Two symbols that differ a little, a ring and a ring with a
-    dot, are at first taken for one and learned from the places of both. So shared places are first told apart by the pixels of the
-    examples themselves, and then each symbol is learned again from its own."""
-    own = [alike(page, x, y, r, sizes) for x, y, r in examples]
-    if sizes != ONE:
-        return [f for f, _ in own], [t for _, t in own]
+def parted(page, examples, own):
+    """The finds of several examples, each place given to the example it looks like most: a list of finds for each. examples:
+    [(x, y)], own: what alike() found for each. Two symbols that differ a little, a ring and a ring with a dot, are at first taken
+    for one and learned from the places of both. So shared places are first told apart by the pixels of the examples themselves,
+    and then each symbol is learned again from its own."""
     symbols = [t for _, t in own]
     pool = []                                       # [x, y, {example: where it found the place}]
     for k, (found, t) in enumerate(own):
@@ -459,7 +459,7 @@ def several(page, examples, sizes=ONE):
                 pool.append([x, y, {k: (x, y)}])
     rival = [{j for p in pool if k in p[2] for j in p[2]} for k in range(len(own))]
     now, last = [], None
-    for k, (x, y, _) in enumerate(examples):
+    for k, (x, y) in enumerate(examples):
         me = min(own[k][0], key=lambda p: math.hypot(p[1] - x, p[2] - y))
         now.append(_own(page, symbols[k], me[1], me[2]) if len(rival[k]) > 1 else symbols[k])
     fits = {}
@@ -483,4 +483,72 @@ def several(page, examples, sizes=ONE):
     for i, k in enumerate(last):
         a, b = pool[i][2][k]
         out[k].append((next((s for s, x, y, _ in own[k][0] if (x, y) == (a, b)), 0.0), a, b, symbols[k].size))
-    return [sorted(v, key=lambda p: (-p[0], p[2], p[1])) for v in out], now
+    return out
+
+
+def thinned(g, k):
+    """Rows of grey at a k-th of the size, each pixel the mean of its block."""
+    w, h, n = len(g[0]) // k, len(g) // k, k * k
+    out = []
+    for y in range(h):
+        rows = g[y * k:y * k + k]
+        out.append(bytes(sum(v) // n for v in zip(*[r[i:w * k:k] for r in rows for i in range(k)])))
+    return out
+
+
+def parse(text, kinds, usual=None):
+    """X,Y[,R][=KIND] as (kind, x, y, r or None)."""
+    at, _, kind = str(text).partition("=")
+    kind = SAME_AS.get(kind.strip().lower(), kind.strip().lower()) or usual
+    try:
+        v = [float(p) for p in at.split(",")]
+    except ValueError:
+        v = []
+    if len(v) not in (2, 3) or len(v) == 3 and not v[2] > 0 or not all(map(math.isfinite, v)):
+        raise ValueError("--like wants X,Y=KIND or X,Y,R=KIND in pixels of the picture, not %r" % text)
+    if kind not in kinds:
+        raise ValueError("--like %s: the kind is one of %s" % (text, ", ".join(kinds)))
+    return kind, v[0], v[1], v[2] if len(v) == 3 else None
+
+
+def find(img, examples, skip=()):
+    """Every place that looks like one of the examples, (kind, x, y, r or None) in pixels: ([(kind, x, y, size)] from top to bottom,
+    what became of each example). skip: boxes to leave out; an example may lie in one, such as the legend."""
+    g, first = grey(img), max(1, int(math.ceil(max(img.w, img.h) / float(LONGEST))))
+    pages, got, told, groups = {}, [], [], {}
+    for n, (kind, x, y, r) in enumerate(examples):
+        if not (0 <= x < img.w and 0 <= y < img.h):
+            raise ValueError("--like %g,%g lies outside the %d x %d picture" % (x, y, img.w, img.h))
+        sizes, why = SIZES if kind in GROWN else ONE, None
+        steps = [first, 2 * first] + ([first // 2] if first > 1 else [])          # then half as fine, for a large symbol; then finer, for a small one
+        for k in [max(first, int(math.ceil(r / float(FIRST[-1]))))] if r else steps:
+            if min(img.w, img.h) // k < 4 * FIRST[-1]:
+                continue
+            if k not in pages:
+                pages[k] = Page(g if k == 1 else thinned(g, k))
+            p = pages[k]
+            at = min(p.w - 1, int(x) // k), min(p.h - 1, int(y) // k)
+            try:
+                found = alike(p, at[0], at[1], max(4, int(round(r / k))) if r else None, sizes)
+            except Missing:
+                why = "nothing else looks like it"
+                continue
+            groups.setdefault((k, sizes), []).append((n, at, found))
+            break
+        told.append(dict(kind=kind, x=x, y=y, found=0, problem=why))
+    for (k, sizes), v in groups.items():
+        found = [f for _, _, (f, _) in v] if sizes != ONE or len(v) < 2 else parted(pages[k], [at for _, at, _ in v], [f for _, _, f in v])
+        for (n, _, (_, t)), f in zip(v, found):
+            told[n].update(problem=None, size_px=int(round(t.size * k)))
+            got += [(s, x * k + k // 2, y * k + k // 2, size * k, n) for s, x, y, size in f]
+    out = []
+    for s, x, y, size, n in sorted(got, key=lambda p: (-p[0], p[2], p[1])):
+        if any(a <= x <= c and b <= y <= d for a, b, c, d in skip):
+            continue
+        if all(max(abs(x - a), abs(y - b)) > APART * max(size, c) for _, a, b, c in out):
+            out.append((examples[n][0], x, y, size))
+            told[n]["found"] += 1
+    for t in told:
+        if not t["problem"]:
+            del t["problem"]
+    return sorted(out, key=lambda p: (p[2], p[1])), told
