@@ -1,6 +1,6 @@
 # Step E: one example map per kind (2026-11-15)
 
-Lab folder (outside the repo): `D:/m4bwa/Claude/Projects/Ai/mapwright-lab/step-e/`. Decision page: set `ask/mapwright-step-e-1` (one keep/redo question per kind). Tool version 0.10.0 for the gens, renders after the 0.10.1 fixes.
+Lab folder (outside the repo): `../mapwright-lab/step-e/`. Decision page: set `ask/mapwright-step-e-1` (one keep/redo question per kind). Tool version 0.10.0 for the gens, renders after the 0.10.1 fixes.
 
 ## Commands and seeds (run from the repo root, `M="python scripts/mpw.py"`, `L=<lab>/step-e`)
 
