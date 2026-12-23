@@ -450,7 +450,7 @@ No command or output changes beyond the version. The README opens with a plain d
 - files: scripts/mpw_lint.py (new), scripts/mpw.py, tests/test_lint.py (new), skills/mapwright/SKILL.md, plugin.json, .claude-plugin/plugin.json
 - New `mpw lint DIR`: an optional `plan` object in recipe.json (rooms, links, goal, landmarks; every field optional, old recipes lint clean) gets design warnings: single entrance, danger against distance, routes between levels, empty-room share, combat rooms without terrain, five-room role order, tavern layout and missing landmarks, plus treasure-to-exit distance. `--strict` exits 1 on any warning. Tests: 24 new.
 
-1-1 · 2026-11-21 · 0.28.0: battle biomes with noise-band ground and scatter rules
+### C-20261121-1 · 2026-11-21 · 0.28.0: battle biomes with noise-band ground and scatter rules
 - because: harvest: RimWorld local harvest 2026-11-21 (technique observed in RimWorld's shipped defs, 2026-11-21; describe-only notes, code written fresh, nothing copied)
 - files: scripts/mpw_biome.py (new), scripts/mpw_places.py, scripts/mpw.py, tests/test_biome.py (new), references/game-map-generation.md (section 12), references/cli-generate.md, RESEARCH.md, plugin.json, .claude-plugin/plugin.json, skills/mapwright/SKILL.md
 - `gen battle --biome` and `--rules`: seeded value noise cut into terrain bands, then per-feature scatter rules (count per 10k cells, min spacing, edge margin, avoided terrain, blocking or marker). Blockers only where their ring is open, so the map stays one region. Before: 0.27.2 rejected `--biome` and had one global density share. Tests: 332 pass, 2 skip (9 new).
