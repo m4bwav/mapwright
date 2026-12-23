@@ -17,13 +17,18 @@ import mpw_plates as P
 REACH = 0.38            # land ends this far beyond the frame, as a share of the longer side of the map
 DEEP = 0.12             # further inland than this share the distance from the coast counts no more
 SLOPE = 0.05            # as far as this share beyond the rim a coast keeps its direction
-ROUGH = 0.11            # how far noise moves a coast, as a share of the longer side: as much as real coasts wander
-WAVE = 0.17             # the longest waves of it
+CLOSE = 0.14            # gulfs narrower than twice this share are closed: one outer coast around all lands, not a rounded end for each
+CLOSER = 0.3            # as far as this share from where the frame cuts it a land may fill such a gulf
+SWING = 0.045           # how far noise moves the made-up coast in long bends, as a share of the longer side
+ROUGH = 0.05            # and how far in short ones, on the whole: some stretches are ragged and others even
+WAVE = 0.17             # the longest waves of the long bends
+SHORTER = 0.06          # and of the short ones
 BESIDE = 0.18           # as far as this share from where the frame cuts it a land may go on along the coast of another,
 AS_WIDE = 1.0           # and no further than so many times the length of that cut
 SHORT = 0.55            # here a land ends this much of REACH earlier and there it does not: no even ring around a map with land on all sides
 BROAD = 0.35            # how long the waves of that are
-ISLE = 3, 0.05          # an island off a coast that is made up has so many cells or more, and lies within this share of its land
+THIN = 0.022            # an arm of made-up ground is at least twice this share wide, and goes on no further than
+STUB = 0.02             # this share where it gets thinner
 CHAIN_KM = 450.0        # a range that the frame cuts goes on about so far
 HILLS_KM = 160.0        # hills of its own come up in the made-up land over this distance from the frame
 RISE_M = 300.0          # how high they rise far inland, more or less
@@ -71,20 +76,6 @@ def cut(lab, nx, ny):
         if lab[c] >= 0:
             out[lab[c]] = out.get(lab[c], 0) + 1
     return {k: v for k, v in out.items() if v >= 2}
-
-
-def stray(loose, lab, nx, ny, sp, long):
-    """Those parts that are no islands off the land they belong to: too small, too far out, or nearer to another one."""
-    if not loose:
-        return []
-    off = {c for part in loose for c in part}
-    way, near = P.spread([c for c, k in enumerate(lab) if k >= 0 and c not in off], nx, ny, sp, PATH * ISLE[1] * long)
-    out = []
-    for part in loose:
-        c = min(part, key=lambda c: (way[c], c))
-        if len(part) < ISLE[0] or way[c] > ISLE[1] * long or near[c] < 0 or lab[near[c]] != lab[c]:
-            out.append(part)
-    return out
 
 
 class Grown:
@@ -163,6 +154,46 @@ class Grown:
                 self.rim.append((X(c), Y(c), s[c], g[0], g[1], own[near[c]], ends[near[c]]))      # a land goes on only from where the frame cuts it
         self.off, _ = P.spread([c for c in range(N) if known[c]], self.nx, self.ny, sp, PATH * pad)
         self._fields()
+        self._shape(dry, ends)
+
+    def _shape(self, dry, ends):
+        """The outer coast before noise moves it: self.depth, how far inside it (less than 0 outside) each place of the grid lies. The
+        lands with what is carried on beyond the frame, and the gulfs between them closed where a land that the frame cuts can fill them."""
+        N, nx, ny, sp, long, known = self.nx * self.ny, self.nx, self.ny, self.sp, self.long, self.known
+        X, Y = (lambda c: self.x0 + (c % nx + 0.5) * sp), (lambda c: self.y0 + (c // nx + 0.5) * sp)
+        full = dry[:]
+        for c in range(N):
+            if not known[c] and self.off[c] <= self.far:
+                full[c] = self.first(X(c), Y(c), self.off[c]) > 0
+        wide = CLOSE * long
+        out, _ = P.spread([c for c in range(N) if full[c]], nx, ny, sp, PATH * (wide + sp))
+        back, _ = P.spread([c for c in range(N) if out[c] > wide], nx, ny, sp, PATH * (wide + sp))
+        gulf = [not full[c] and out[c] <= wide and back[c] > wide for c in range(N)]
+        fill = [False] * N
+        for k in range(self.count):
+            mine = [c for c in range(N) if ends[c] and self.own[c] == k]
+            if mine:
+                way, _ = P.spread(mine, nx, ny, sp, PATH * CLOSER * long)
+                for c in range(N):
+                    if gulf[c] and not fill[c] and way[c] <= CLOSER * long and not self.inside(k, X(c), Y(c)):
+                        fill[c] = True
+        more = [c for c in range(N) if fill[c]]
+        for c in more:
+            full[c], known[c] = True, False
+        if more:
+            self.off, _ = P.spread([c for c in range(N) if known[c]], nx, ny, sp, PATH * (self.far + 4 * sp))
+            self._fields()
+        to_sea, _ = P.spread([c for c in range(N) if not full[c]], nx, ny, sp)
+        to_land, _ = P.spread([c for c in range(N) if full[c]], nx, ny, sp, PATH * (self.deep + sp))
+        self.depth = [min(self.deep, to_sea[c] - 0.5 * sp) if full[c] else max(-self.deep, 0.5 * sp - to_land[c]) for c in range(N)]
+
+    def first(self, x, y, off):
+        """How far inside the coast a place beyond the rim lies, by what is known up to there alone: 0 or less from REACH on."""
+        got = self.carried(x, y) if off <= 2 * self.sp else self.smooth(x, y)
+        if got is None:
+            return -self.deep
+        broad = BROAD * self.long
+        return got[0] - self.deep * (off / self.far / (1.0 - SHORT * min(1.0, max(0.0, 0.5 + 2.2 * G.fbm(self.seed + 233, x / broad, y / broad, 1.0, 2))))) ** 2
 
     def inside(self, k, x, y, edge=0.0):
         """Whether today's map shows the place where the ground of piece k at (x, y) lies today, at least `edge` off its frame."""
@@ -224,10 +255,15 @@ class Grown:
         if got is None:
             return -self.deep, -1
         from mpw_back import put
-        f, pull = got
-        long, wave, broad = self.long, WAVE * self.long, BROAD * self.long
-        f += min(1.0, off / (4 * self.sp)) * 2 * ROUGH * long * G.fbm(self.seed + 211, x / wave, y / wave, 1.0, 5)
-        f -= self.deep * (off / self.far / (1.0 - SHORT * min(1.0, max(0.0, 0.5 + 2.2 * G.fbm(self.seed + 233, x / broad, y / broad, 1.0, 2))))) ** 2
+        pull = got[1]
+        long, wave, fine = self.long, WAVE * self.long, SHORTER * self.long
+        i, j = (x - self.x0) / self.sp - 0.5, (y - self.y0) / self.sp - 0.5
+        a, b = min(self.nx - 2, max(0, int(i // 1))), min(self.ny - 2, max(0, int(j // 1)))
+        u, v, c, d = min(1.0, max(0.0, i - a)), min(1.0, max(0.0, j - b)), b * self.nx + a, self.depth
+        f = (1 - v) * ((1 - u) * d[c] + u * d[c + 1]) + v * ((1 - u) * d[c + self.nx] + u * d[c + self.nx + 1])
+        here = max(0.15, 1.0 + 3.0 * G.fbm(self.seed + 263, x / wave, y / wave, 0.6, 2))
+        f += min(1.0, off / (6 * self.sp)) * 2 * long * (SWING * G.fbm(self.seed + 211, x / wave, y / wave, 1.0, 2)
+                                                         + ROUGH * here * G.fbm(self.seed + 257, x / fine, y / fine, 1.0, 4))
         if f <= 0:
             return f, -1
         way = []                                    # a crack goes on beyond the rim with bends of its own
@@ -272,9 +308,19 @@ class Grown:
             if by and not any(self.known[o] and own[o] < 0 or o in other for c in part for o, _ in P.around(c, nx, self.ny)):
                 for c in part:
                     who[c] = max(sorted(set(by)), key=by.count)
-        loose = [part for k in range(self.count) for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, self.ny) if not any(own[c] == k for c in part)]
-        for c in (c for part in stray(loose, [max(a, b) for a, b in zip(own, who)], nx, self.ny, sp, self.long) for c in part):
-            who[c] = -1
+        thin = THIN * self.long                     # an arm that is thin all along: beside its neighbour's coast, or out at sea
+        for b in sorted({self.bond[k] for k in who if k >= 0}):
+            has = [max(a, k) >= 0 and self.bond[max(a, k)] == b for a, k in zip(own, who)]
+            deep, _ = P.spread([c for c in range(N) if not has[c]], nx, self.ny, sp, PATH * thin)
+            wide, _ = P.spread([c for c in range(N) if has[c] and deep[c] > thin], nx, self.ny, sp)
+            for c, k in enumerate(who):
+                if k >= 0 and self.bond[k] == b and wide[c] > thin + STUB * self.long:
+                    who[c] = -1
+        for k in range(self.count):                 # no island is made up
+            for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, self.ny):
+                if not any(own[c] == k for c in part):
+                    for c in part:
+                        who[c] = -1
         self.who = who
         return who
 
@@ -404,10 +450,9 @@ def around(s, M, lab, at, bond, gap, km):
     if alone:
         off, _ = P.spread([c for c, v in enumerate(L) if v >= 0], mx, my, sq, PATH * gap * size)
         L = [-1 if v == -3 and near[c] < 0 and off[c] < gap * size else v for c, v in enumerate(L)]
-    loose = [part for k in [*grown, -3] for part in P.pieces([v == k for v in L], mx, my) if not any(near[c] >= 0 for c in part)]
-    lost = [part for part in loose if L[part[0]] == -3] + stray([part for part in loose if L[part[0]] >= 0], L, mx, my, sq, max(w, h) * size)
-    for c in (c for part in lost for c in part):    # what hangs on nothing is no part of its land
-        L[c] = -1
+    for part in [part for k in [*grown, -3] for part in P.pieces([v == k for v in L], mx, my) if not any(near[c] >= 0 for c in part)]:
+        for c in part:                              # what hangs on nothing is no part of its land
+            L[c] = -1
     to_land, _ = P.spread([c for c, v in enumerate(L) if v != -1], mx, my, sq, 300.0 * size / km)
     to_sea, _ = P.spread([c for c, v in enumerate(L) if v == -1], mx, my, sq)
     km2 = km / size                                 # km of a unit of the wider map
