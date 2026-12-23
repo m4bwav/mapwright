@@ -1029,8 +1029,11 @@ def start(parent, seed=None, myr=None, speed=None, guess=1, beside=(), cut=()):
         split = lambda lines: pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"], cut=along(lines, M), scraps=bool(w["plate"]))        # noqa: E731
         lab, count = split(cut)
     for i, line in enumerate(cut):
-        less = split(cut[:i] + cut[i + 1:])
-        if less[1] >= count and (count < MOST or less == split(cut)):
+        both = {}                                   # what goes with which land without this line, and with it
+        for p, q in zip(split(cut[:i] + cut[i + 1:])[0], split(cut)[0]):
+            if max(p, q) >= 0:
+                both[p, q] = both.get((p, q), 0) + 1
+        if sum(both.values()) - sum(max(v for (a, _), v in both.items() if a == p) for p in {p for p, _ in both}) < 12:
             raise ValueError("the line of --cut from %g,%g to %g,%g parts no land: it has to run through a land from sea to sea" % (*line[0], *line[-1]))
     if count < 2:
         raise ValueError("this map has %s, so there is nothing to put together%s" % (("one land in one piece", ". If parts of it moved on their own, a plate map "
