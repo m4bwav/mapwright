@@ -38,8 +38,8 @@ GAP = 0.5, 0.85         # the limit lies in the widest gap of the scores between
 GAP_LEAST = 0.05        # a narrower gap is none: the template fits a bit of everything
 CLEAR = (0.2, 5), (0.3, 3)        # width of the gap and number of finds with which no other disc needs to be tried
 STEPS = 0.6, 0.85       # where no gap parts them (trees), the limit is looked for between these two
-NEAR = 0.05             # a score so near the limit is in doubt
-COSTS = 3               # clear finds that one in doubt takes away
+NEAR = 0.04             # a score so near the limit is in doubt
+COSTS = 4               # clear finds that one in doubt takes away
 SHARE_LEAST = 0.3       # share of the clear finds that has to be left
 SHARE_CLEAR = 0.6, 10   # this share and number of clear finds, and no other disc needs to be tried
 FIRST_LOOK = 0.12       # a third of the rows is looked at first; so much less than the least may come out
@@ -363,7 +363,7 @@ def limit(scores, least=2):
 
 def share(scores):
     """(limit, share, clear finds): the same for symbols of many sizes, whose scores leave no gap. The finds clearly above the limit
-    count, and each one near it, above or below, takes three of them away. The share is what is left of them."""
+    count, and each one near it, above or below, takes four of them away. The share is what is left of them."""
     best = 0.0, STEPS[1], 0.0, 0
     for k in range(int(round((STEPS[1] - STEPS[0]) * 100)) + 1):
         lim = STEPS[0] + k / 100.0
@@ -430,3 +430,57 @@ def alike(page, x, y, r=None, sizes=ONE):
     if best is None:
         raise Missing("nothing else on the picture looks like what stands at %d,%d" % (x, y))
     return best[1], best[2]
+
+
+def _own(page, t, x, y):
+    """The template with the greys of one place instead of those that all have in common."""
+    w = page.w
+    at = {(i, j): (y + j) * w + x + i for i, j in t.beside if 0 <= x + i < w and 0 <= y + j < page.h}
+    beside = {p: (page.flat[q], page.sort[q] == t.sort) for p, q in at.items()}
+    return Template({p: beside[p] for p in t.val if p in beside}, t.sort, t.size, w, beside)
+
+
+def several(page, examples, sizes=ONE):
+    """The places like each of several examples, (x, y, r or None): a list [(score, x, y, size)] for each, and their symbols. A place
+    that looks like more than one goes to the one it looks like most. Two symbols that differ a little, a ring and a ring with a
+    dot, are at first taken for one and learned from the places of both. So shared places are first told apart by the pixels of the
+    examples themselves, and then each symbol is learned again from its own."""
+    own = [alike(page, x, y, r, sizes) for x, y, r in examples]
+    if sizes != ONE:
+        return [f for f, _ in own], [t for _, t in own]
+    symbols = [t for _, t in own]
+    pool = []                                       # [x, y, {example: where it found the place}]
+    for k, (found, t) in enumerate(own):
+        for s, x, y, size in found:
+            by = [p for p in pool if k not in p[2] and max(abs(x - p[0]), abs(y - p[1])) <= APART * max(size, symbols[min(p[2])].size)]
+            if by:
+                min(by, key=lambda p: math.hypot(x - p[0], y - p[1]))[2][k] = x, y
+            else:
+                pool.append([x, y, {k: (x, y)}])
+    rival = [{j for p in pool if k in p[2] for j in p[2]} for k in range(len(own))]
+    now, last = [], None
+    for k, (x, y, _) in enumerate(examples):
+        me = min(own[k][0], key=lambda p: math.hypot(p[1] - x, p[2] - y))
+        now.append(_own(page, symbols[k], me[1], me[2]) if len(rival[k]) > 1 else symbols[k])
+    fits = {}
+    for turn in range(ROUNDS):
+        side = []
+        for i, (x, y, by) in enumerate(pool):
+            fits[i] = {}
+            for k in by if len(by) > 1 else ():
+                a, b = by[k]
+                fits[i][k] = max((page.score(now[k], a + p, b + q), a + p, b + q) for p, q in RING)
+            side.append(max(fits[i], key=lambda k: (fits[i][k][0], -k)) if fits[i] else min(by))
+        if side == last:
+            break
+        last = side
+        for k in range(len(own)):
+            mine = [pool[i][2][k] for i, v in enumerate(side) if v == k]
+            if len(rival[k]) > 1 and mine:
+                now[k] = learned(page, mine[:MANY], max(4, int(symbols[k].size / 2.0) + 1), symbols[k].sort) if len(mine) > 1 else now[k]
+                now[k] = now[k] or symbols[k]
+    out = [[] for _ in own]
+    for i, k in enumerate(last):
+        a, b = pool[i][2][k]
+        out[k].append((next((s for s, x, y, _ in own[k][0] if (x, y) == (a, b)), 0.0), a, b, symbols[k].size))
+    return [sorted(v, key=lambda p: (-p[0], p[2], p[1])) for v in out], now
