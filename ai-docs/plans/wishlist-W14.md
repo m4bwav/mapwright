@@ -80,12 +80,35 @@ python scripts/mpw.py gen drift --back --parent ocean --out first
 
 ## Third pass: lands that run off a region map
 
-A map of a region shows a part of its continents. What lies beyond the frame is not known, so it has to be made up, and the picture must say which part that is.
+Problem: a map of a region shows a part of its continents. Laid together they were sections with ruler-straight edges, where a map of the past shows whole continents merged. What lies beyond the frame is not known, so it has to be made up, and the picture must say which part that is.
 
-1. A step before the fit turns the parent into a larger map: the same cell size, the frame wider by up to 35 to 40 percent on every side that land touches.
-2. Heights inside the frame are those of the map. Land beyond it grows out of the land at the rim: the nearer the rim, the more it follows it; noise that is 0 at the rim gives it a coast; towards the outer margin it falls to the sea.
-3. The invented part is drawn paler, outside a dashed frame ("your map; beyond it the lands are made up"), and `history.txt` says how much of the land it is.
-4. Names, lakes, marks and plates are carried over.
-5. An option keeps the old way. A new version key, so that folders of `back-1` keep their bytes. The pictures of a flat map then also show islands that the old map leaves out, without a colour, as those of the globe do.
+### Shape
 
-Bars: no seam at the frame (heights and coast run on), the map inside the frame unchanged to the metre, the four bars of the way back, and blind pairs against the cut-off picture.
+- Same command, nothing to ask for. When a land runs off a map of a region, the old map shows it in full, and so does the map of today beside it. `--no-beyond` leaves the lands at the frame. Another `--seed` completes them another way.
+- What is made up is drawn paler, with a dashed line where the frame of the map runs. The story says which lands run off and how much of the land is made up.
+- A map whose lands all end inside its frame runs as before. Folders of the first two versions (`back-1`, `back-2`) keep their bytes; new ones of a region are `back-3`.
+
+### Method
+
+1. The fit comes first and sees the real coasts only. The first plan was to enlarge the map before the fit, but then coasts that somebody made up would decide where the lands lay.
+2. The merged continent is completed, not each land for itself. How far a place lies inside the coast (less than 0 at sea) is known up to the frame. Beyond it the number is carried on from the places at the rim, each weighted by the inverse square of its distance and followed along its slope close by (Shepard 1968). Along a straight rim these weights are the kernel of Poisson's integral, so a land that is cut along a line closes in about a half circle.
+3. The number falls the further out, sooner in one place than in another. No land reaches the edge of the wider map or a pole. Then one outer coast is drawn around all lands: gulfs narrower than 0.28 of the longer side are closed where a land that the frame cuts can fill them, which it cannot where the map of today shows sea beside it.
+4. A crack between two lands is no coast: it goes on between what was made up on either side, with the gap that the fit leaves. The sea that lies beside a land today says only that this land ends there. In the old continent it is left open near the place where the frame cuts another land (within 0.18 of the longer side), so that land goes on along its neighbour's real coast and no gulf opens between them. Only the coasts that the frame cuts pull ground to a land.
+5. Every place that was made up goes to the land whose rim pulls it most and whose frame does not show it. It is carried back to today with that land. That gives a wider map of today, with cells of the same size, and all that follows (ways, stages, pictures, bars) runs on it.
+6. Ground: the heights at the frame go on and come down to the coast, with hills of their own. A range that the frame cuts goes on for about 600 km.
+7. An island that no land takes along is left out of the old map, as on the globe, and drawn without a colour today.
+8. Noise moves the outer coast by a set distance, with bends of all lengths in one spectrum: the longest 0.3 of the longer side, each next one half as long and 0.6 times as strong, down to 2.5 cells. The factor follows the map: how far its own coasts wander near the place where they meet the frame. A bend sets in the more slowly the longer it is, so the coast leaves the frame in the direction it had. Two ways before this one lost to a calmer picture in blind pairs (10 and 9 of 13). Noise on the number itself made gulfs, hooks and ponds wherever that number was flat, and a separate band of short teeth made knobs all of one size.
+   The coast is drawn where the ground crosses the sea level between two cells. Beside a made-up coast the heights therefore follow the distance to it (40 m for each cell). Before, they jumped from high to deep and the coast ran along the cells in steps. The measure that shows this is taken from the finished picture: how far the drawn coast lies from its own average line.
+   An arm thinner than 0.1 of the longer side ends early, and no island is made up.
+9. A strip of sea along the frame is no coast. A picture with a border has one, and so has the `heights.png` of `gen region`, whose raster leaves the pixels outside the mesh as sea. Three measures together tell a strip from lands that end near the frame: land begins one or more cells behind the frame on more than 12 percent of the rim, on more of it than at the frame itself, and not much of it begins again right behind.
+
+### Bars
+
+- `check`, one more bar: inside its frame the wider map is the map of today. Of the cells that touch neither a coast nor the frame, 99.9 percent are land or sea as before. Right maps give 100.00; a map that lies two cells off gives 99.85 at most, one cell off 99.77 to 99.97.
+- The other four bars hold on the wider map, so land over land stays within 5 percent at every stage with the made-up parts too.
+- Pictures: blind pairs against the lands cut at the frame (13 of 13 for the completed ones), then the owner's page. The look of the coasts went through four more rounds against the first completed version: 3, 4 and 7 of 13 for the ways that were dropped or mended, 9 of 13 for the one that ships.
+
+### What it will not do
+
+- Say what is really there. Measured on maps cut out of worlds that are known in full (TESTS T-20261223-1).
+- Join lands beyond the frame that the map shows apart, or invent new ones there.

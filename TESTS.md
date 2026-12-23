@@ -10,6 +10,39 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 Older runs: [TESTS-ARCHIVE.md](TESTS-ARCHIVE.md).
 
+### T-20261223-1 · 2026-12-23 · unittest (tests/), one process per file, and lands completed beyond the frame · Windows · 827 run, 825 passed, 2 skipped
+- Maps with a known surrounding: 48 windows, each cut out of another world of `gen drift --seed` and imported alone (16,000 cells). In 47 of them the frame cuts lands that move. All bars pass. Made up: 10 to 65 percent of all land. Land over land: 1.6 percent at most.
+- What is made up against what is there, beyond the frame. The first way took the sea of today beside a land for known sea in the old continent as well. The way that ships leaves it open where the frame cuts another land close by, and draws one outer coast around all lands:
+
+| Windows | way | made-up over real area, quartiles | all together | of what is made up, on land | of the land there, made up |
+|---|---|---|---|---|---|
+| 1 to 24 | first | 0.44 0.88 1.07 | 0.81 | 67% | 52% |
+| 1 to 24 | as shipped | 0.61 1.13 1.55 | 1.07 | 60% | 61% |
+| 25 to 48 | first | 0.42 0.63 0.95 | 0.65 | 73% | 46% |
+| 25 to 48 | as shipped | 0.52 0.98 1.37 | 0.94 | 64% | 58% |
+| all | as shipped | 0.58 1.00 1.42 | 0.99 | 62% | 59% |
+
+- How far a drawn coast lies from its own average line, in cells, read off the finished folders 25 to 48 (a quarter, half, three quarters and nine tenths of all places lie nearer). The third way matched real coasts in the average of a number counted on the cells and still looked ragged; this measure shows why:
+
+| Coast | averaged over 3 cells | over 6 cells | over 12 cells |
+|---|---|---|---|
+| real, on the maps | 0.06 0.12 0.21 0.31 | 0.13 0.24 0.40 0.57 | 0.26 0.47 0.78 1.16 |
+| made up, as shipped | 0.05 0.11 0.19 0.28 | 0.12 0.23 0.39 0.56 | 0.27 0.50 0.83 1.17 |
+| made up, first way | 0.08 0.15 0.26 0.37 | 0.15 0.28 0.45 0.63 | 0.26 0.44 0.70 1.00 |
+| made up, third way | 0.09 0.17 0.28 0.39 | 0.19 0.34 0.53 0.73 | 0.35 0.61 0.97 1.33 |
+
+- On 1 to 24, which had no part in choosing the settings: real 0.13, 0.25 and 0.49 in the middle, made up 0.10, 0.23 and 0.50.
+- By eye, blind: 13 old continents (12 windows and the Atlantic) in pairs, no names, sides by lot, a fresh judge for each round. The lands completed against the lands cut at the frame: 13 of 13 for the completed ones.
+- The look of the made-up coasts, each way against the first completed version, same pairs of sides: rougher in every place 3 of 13; as ragged as the coasts near by, by the average on the cells, 4 of 13; one spectrum of bends with heights that follow the distance to the coast 7 of 13; long bends that set in slowly, the direction read off a longer stretch and wider straits, as shipped, 9 of 13, three of them with high certainty. Each round showed the Atlantic and 12 of the windows 25 to 48, so a window came back after two rounds, with other coasts beyond the frame.
+- What the last judge still faulted in the pictures it chose: round plain ends, open bays between two lands, and less relief in the made-up parts than beside them.
+- How far a land goes on along its neighbour's coast, on all 48, overlap of made-up and real land: not at all 0.38, 0.10 of the longer side 0.40, 0.16 and more 0.40 to 0.41. Set to 0.18; from 0.2 on long strips grow.
+- Hard cases, 14: land on every side, three lands off, near a pole, far south, a long narrow strip, 30,000 cells, whole worlds of which a corner is cut or nothing. All pass; 66 to 70 percent is made up where land leaves the map on every side.
+- The fifth bar, land or sea as before on cells off the coasts and the frame, on 8 maps: right ones 100.00 percent; shifted by one cell 99.77 to 99.97, by two 98.32 to 99.02, by three 96.15 to 97.64, stretched by two 99.11 to 99.85, mirrored 53 to 74. The limit is 99.9. All 48 windows give 99.99 or more. A first form of the bar counted all cells and gave 96.9 on a right map of 2,600 cells, since coasts move by a part of a cell.
+- The strip of sea along the frame. Land that begins one or two cells behind the frame, as a share of the rim: natural maps 7.5 percent at most (134 maps at 16,000 and 60,000 cells), regions of `gen region` through `heights.png` 15.6 to 48 (33 maps). The rule finds all 33 and none of the 134. A strip of one or two cells put on 49 maps is found on 48 and 47 of them, and 93 to 100 percent of its ground is given back right. Round lands that nearly fill the sheet would pass the share too, but there 39 percent and more begins again right behind; behind a strip it is 30 at most.
+- A pair given with `--beside` that cannot be right puts 6.8 percent of the land over other land, 8.4 with `--no-beyond`: the bar fails and says so in both.
+- 52 folders of the first version (`back-1`) made again by the code of now: the same bytes, all of them.
+- Time: 13 s for one map of 16,000 cells, 5 with `--no-beyond`; 19 to 25 s at the most cells a wider map may have, 60,000, with other runs beside it.
+
 ### T-20261222-32 · 2026-12-22 · unittest (tests/), one process per file, and lands put together again on the globe · Windows · 798 run, 796 passed, 2 skipped
 - Globes with a known past: one land over 20 to 31 percent of the globe, torn along wavy lines into 4 to 6 parts that turned away from each other group by group, with some land sunk at every coast. 48 of them, on cells of one degree. Ground that lies right means within 600 km of its place beside the best land.
 

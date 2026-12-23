@@ -1093,12 +1093,17 @@ def read_input(path, opts, base=None):
 
 
 # ------------------------------------------------------------------ sampling on the mesh
-def make_mesh(seed, w, h, cells):
-    """The usual jittered grid, with its border points pinned to the frame so the mesh covers the whole map."""
+def mesh_shape(w, h, cells):
+    """(cells across, cells down, size of one) of the mesh of a map."""
     sp = math.sqrt(w * h / float(cells))
     nx = max(4, int(round(w / sp)) + 1)
     sp = w / (nx - 1)
-    ny = max(4, int(round(h / sp)) + 1)
+    return nx, max(4, int(round(h / sp)) + 1), sp
+
+
+def make_mesh(seed, w, h, cells):
+    """The usual jittered grid, with its border points pinned to the frame so the mesh covers the whole map."""
+    nx, ny, sp = mesh_shape(w, h, cells)
     return G.build_mesh(seed, 0.0, 0.0, w, h, sp, shape=(nx, ny))
 
 
@@ -1794,7 +1799,8 @@ def run_import(paths, out, seed=1, cells=16000, lat_top=None, lat_bottom=None, r
     if base.water is None:
         raise ValueError("the first input holds no coast")
     from_z = src[0]["kind"] == "heightmap"
-    M = make_mesh(seed, base.w, base.h, cells)
+    size, kept = (base.w, base.h), (round(base.w, 6), round(base.h, 6))      # import.json keeps the second, which can give another count of rows
+    M = make_mesh(seed, *(size if mesh_shape(*size, cells)[:2] == mesh_shape(*kept, cells)[:2] else kept), cells)
     s = sample(base, M)
     if not any(v > 0 for v in s["sd"]):
         raise ValueError("no land on the map at this cell size")

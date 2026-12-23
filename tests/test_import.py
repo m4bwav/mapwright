@@ -233,6 +233,17 @@ class Shapes(Base):
                              < 250), 0)
         self.bars(self.path("dem"))
 
+    def test_rows_that_are_a_tie(self):
+        """120 by 130 pixels at 1,000 cells come to 32.5 rows, and the frame as import.json rounds it tips that the other way."""
+        exact, kept = (1000.0 * 120 / 130, 1000.0), (round(1000.0 * 120 / 130, 6), 1000.0)
+        self.assertNotEqual(I.mesh_shape(*exact, 1000)[:2], I.mesh_shape(*kept, 1000)[:2])
+        p = self.path("tie.png")
+        with open(p, "wb") as f:
+            f.write(G.png_bytes(120, 130, [[200 if math.hypot(x - 60, y - 65) < 40 else 0 for x in range(120)] for y in range(130)], 16, 0))
+        I.run_import([p], self.path("tie"), cells=1000, sea_value=100, high_m=2000)
+        self.assertEqual(len(G.load(self.path("tie"), "mesh.json")["x"]), math.prod(I.mesh_shape(*kept, 1000)[:2]))
+        self.bars(self.path("tie"))
+
     def test_ignored_box_takes_the_side_around_it(self):
         """A legend drawn over the sea is land to the colour rule until its box is ignored."""
         rows = [bytearray(bytes((150, 195, 225)) * 200) for _ in range(150)]

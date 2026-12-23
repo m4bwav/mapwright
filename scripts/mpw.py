@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.44.1"
+VERSION = "1.45.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1491,7 +1491,7 @@ def _window(s):
     except ValueError:
         v = ()
     if len(v) != 4:
-        die("--window wants x0,y0,x1,y1 in map km (0..1000, y south)")
+        die("--window wants x0,y0,x1,y1 in map units (0..1000, y down)")
     return v
 
 
@@ -1741,6 +1741,8 @@ def _drift_parser(gs):
                    "in map units. Repeatable, or several with ; between them; two pairs settle how one land lay to another")
     x.add_argument("--cut", action="append", default=[], metavar="'X,Y X,Y ...'", help="with --back: a line along which a land comes apart, so that a part of it moves on its own, "
                    "or through a strait, so that an island does; points in map units, repeatable or several with ; between them")
+    x.add_argument("--no-beyond", action="store_true", help="with --back: a land that runs off the map ends at its frame; without it the lands of a "
+                   "region are completed beyond the frame, as they may go on")
     x.add_argument("--myr", type=float, help="million years to run (default 50); with --back how long ago the lands parted (default: as --speed says)")
     x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5); with --back of two lands that part (default 4)")
     x.add_argument("--cells", type=int, help="new world: cells (default 16000)")
@@ -1759,9 +1761,9 @@ def cmd_gen_drift(a):
         die("--%s is for a new world; a run from a map keeps what the map has" % sorted(kw)[0].replace("_", "-"))
     if a.back:
         return cmd_gen_back(a)
-    for k in ("guess", "beside", "cut"):
-        if getattr(a, k) not in (1, []):
-            die("--%s goes with --back" % k)
+    for k, usual in (("guess", 1), ("beside", []), ("cut", []), ("no_beyond", False)):
+        if getattr(a, k) != usual:
+            die("--%s goes with --back" % k.replace("_", "-"))
     try:
         r = mpw_drift.gen_drift(a.seed, a.out, a.parent, 50.0 if a.myr is None else a.myr, a.speed, version=VERSION, **kw)
     except (ValueError, OSError, KeyError) as e:
@@ -1787,7 +1789,7 @@ def cmd_gen_back(a):
     if not a.parent:
         die("--back starts from a map: give it with --parent")
     try:
-        r = mpw_back.gen_back(a.out, a.parent, a.seed, a.myr, a.speed, a.guess, VERSION, a.beside, a.cut)
+        r = mpw_back.gen_back(a.out, a.parent, a.seed, a.myr, a.speed, a.guess, VERSION, a.beside, a.cut, not a.no_beyond)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:
@@ -3189,7 +3191,7 @@ def build_parser():
     rg = gs.add_parser("region", help="child map of a window of a parent world")
     rg.add_argument("--parent", required=True)
     for x in (rg,):
-        x.add_argument("--window", help="x0,y0,x1,y1 in parent map km; default: the coast-richest quarter tile")
+        x.add_argument("--window", help="x0,y0,x1,y1 in map units of the parent, 0 to 1000 along its longer side, y down; default: the coast-richest quarter tile")
         x.add_argument("--chunk", help="COL,ROW: that chunk of the parent as the window, with its own per-place "
                        "seed so it regenerates alone (instead of --window)")
         x.add_argument("--chunk-km", type=float, default=250.0, help="with --chunk: chunk width in km (default 250)")
