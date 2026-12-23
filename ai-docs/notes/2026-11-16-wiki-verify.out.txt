@@ -947,5 +947,5 @@ wrote nopin.map: Saeha (M8 V), 7 planets, 10 moons in 0.02 s
 === serve
 GET / -> 200
 Traceback (most recent call last):
-  File "C:\Users\m4bwa\AppData\Local\Temp\tmp.agUl9BUldy\scripts\mpw.py", line 2385, in <module>
+  File "~\AppData\Local\Temp\tmp.agUl9BUldy\scripts\mpw.py", line 2385, in <module>
     main()

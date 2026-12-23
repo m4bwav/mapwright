@@ -1,6 +1,6 @@
 # mapwright: the mapmaking plugin continue prompt
 
-Work from `D:\m4bwa\Claude\Projects\Ai\mapwright`. The name is a working name; changing it is a small ruling, decide and flag it in the log. One thing to weigh: the evergreen plugin already owns "map this repo" (codemaps), so the skill descriptions here must say cartography, places and worlds, and never claim codebase maps.
+Work from the repository root. The name is a working name; changing it is a small ruling, decide and flag it in the log. One thing to weigh: the evergreen plugin already owns "map this repo" (codemaps), so the skill descriptions here must say cartography, places and worlds, and never claim codebase maps.
 
 ## Goal
 
@@ -29,7 +29,7 @@ The work ends when the four verbs pass their evals across the three kinds, the p
    - the "Mapmaking plugin" entry in `Ai/plugin-backlog/new-plugins.md`;
    - the plugins this one calls and must not duplicate: polywright-capture (`pw.py place`: a real place from open map data and elevation to a 3D scene and a print tile), polywright-print, fractalwright (fBm terrain, heightmap measures), threewright (globes and terrain in the browser), chartwright (data charts; decide with its knowledge base who owns choropleths and other statistical maps), historywright-pack (`places.geojson`, period checks), pixelwright (tiles and sprites), comfyui-gen (image models, both hosts), artwright-judge (blind pair ranking), cinewright (map shots in films), ludowright (level and world design), the engine plugins (unity-agent, roblox-agent, minewright), askwright (decision pages), everscout (beats), readwright (books);
    - the owner's other projects the plugin should serve and reuse (listed in the private notes, not here);
-3. Standing rules are not repeated here. Their sources: `C:/Users/m4bwa/.claude/CLAUDE.md` (pull requests, merging, releases, attribution, worktrees, file links, wrap-up), the chainwright SKILL.md, and the memory index (package size budget, local servers over Artifacts, estimates in agent time, small rulings, tests always allowed, the model download floor, Krea 2 provenance, Meta-gated models, kill by PID only, queue on a busy GPU, README banner, contact details in the vault profile).
+3. Standing rules are not repeated here. Their sources: `~/.claude/CLAUDE.md` (pull requests, merging, releases, attribution, worktrees, file links, wrap-up), the chainwright SKILL.md, and the memory index (package size budget, local servers over Artifacts, estimates in agent time, small rulings, tests always allowed, the model download floor, Krea 2 provenance, Meta-gated models, kill by PID only, queue on a busy GPU, README banner, contact details in the vault profile).
 
 ## 2. Read answers
 
@@ -131,6 +131,6 @@ If HANDOFF.md says `Status: finished`, or nothing can move without the owner, sa
 
 ## 6. Hand over
 
-Run the wrap-up (evergreen-wrapup, if installed; a failure is reported and never blocks), update `ai-docs/log.md` and `ai-docs/HANDOFF.md`, and only then print the start command: `Execute D:/m4bwa/Claude/Projects/Ai/mapwright/ai-docs/plans/mapwright-continue-prompt.md`, with the folder to start in (`D:/m4bwa/Claude/Projects/Ai`). State goes in HANDOFF.md, never in this file.
+Run the wrap-up (evergreen-wrapup, if installed; a failure is reported and never blocks), update `ai-docs/log.md` and `ai-docs/HANDOFF.md`, and only then print the start command: `Execute ai-docs/plans/mapwright-continue-prompt.md`, with the folder to start in (the folder that holds this clone). State goes in HANDOFF.md, never in this file.
 
 Wiki gallery items follow the AGENTS.md rule: a description before each image or player, its command or prompt in a code block after it, wikiwright `check` at 0 errors before pushing the wiki.
