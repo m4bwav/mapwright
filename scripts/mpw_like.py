@@ -37,19 +37,19 @@ LOW = 0.42              # places are kept down to here, to see how far the finds
 GAP = 0.5, 0.85         # the limit lies in the widest gap of the scores between these two
 GAP_LEAST = 0.05        # a narrower gap is none: the template fits a bit of everything
 CLEAR = (0.2, 5), (0.3, 3)        # width of the gap and number of finds with which no other disc needs to be tried
-STEPS = 0.6, 0.85       # where no gap parts them (trees), the limit is looked for between these two
-NEAR = 0.04             # a score so near the limit is in doubt
-COSTS = 4               # clear finds that one in doubt takes away
-SHARE_LEAST = 0.3       # share of the clear finds that has to be left
-SHARE_CLEAR = 0.6, 10   # this share and number of clear finds, and no other disc needs to be tried
+DIP = 0.62, 0.85        # trees come in many sizes and leave no gap: there the limit lies in the dip between these two
+BAND = 0.04             # scores so near each other are counted together
+SURE, DEEP = 2.0, 0.45  # the hump above the dip: how sure it is no accident (standard errors), and how deep the dip is against it, at least
+CLEARLY = 3.0, 0.8      # and no other disc needs to be tried
 FIRST_LOOK = 0.12       # a third of the rows is looked at first; so much less than the least may come out
 ROUNDS = 4
 APART = 0.4             # of the size: two symbols stand at least so far apart
 APIECE = 4.0            # neighbouring pixels say much the same: so many of them count as one
 ONE, SIZES = (1.0,), (0.8, 0.89, 1.0, 1.12, 1.25)     # of the example: one, and for symbols that come in many sizes, as trees do
+FLOCK = 5               # finds of a symbol that comes in many sizes, at least: three trees are no wood
 TOP = 12                # with many sizes no gap parts the like from the others while it learns: so many of the best are taken
 INK, LIGHT = 1, 2
-LONGEST = 2000          # px, the longer side of the picture that is searched: a larger one is thinned by a whole number
+LONGEST = 2000          # px, about the longer side of the picture that is searched: a larger one is thinned by a whole number
 GROWN = "forest", "hill", "mountain"            # kinds whose symbols come in many sizes on one map
 SAME_AS = {"tree": "forest", "trees": "forest", "wood": "forest", "woods": "forest", "hills": "hill", "mountains": "mountain"}
 RING = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1)]
@@ -364,17 +364,19 @@ def limit(scores, least=2):
     return best[1], (above[-1] if above else 0.0) - (below[0] if below else LOW)
 
 
-def share(scores):
-    """(limit, share, clear finds): the same for symbols of many sizes, whose scores leave no gap. The finds clearly above the limit
-    count, and each one near it, above or below, takes four of them away. The share is what is left of them."""
-    best = 0.0, STEPS[1], 0.0, 0
-    for k in range(int(round((STEPS[1] - STEPS[0]) * 100)) + 1):
-        lim = STEPS[0] + k / 100.0
-        n = sum(1 for v in scores if v >= lim + NEAR)
-        left = n - COSTS * sum(1 for v in scores if abs(v - lim) <= NEAR and v < lim + NEAR)
-        if left > 1 and (left - 1) * (left / float(n)) ** 2 > best[0]:
-            best = (left - 1) * (left / float(n)) ** 2, lim, left / float(n), n
-    return best[1:]
+def hump(scores):
+    """(limit, how sure, how deep) for symbols of many sizes, whose scores leave no gap. The finds make a hump of their own above a
+    dip, while the scores of a wrong template only grow in number towards the bottom. The limit lies in the dip."""
+    at = [0.5 + k / 100.0 for k in range(51)]
+    n = [sum(1 for v in scores if a - BAND <= v < a + BAND) for a in at]
+    best = DIP[1], 0.0, 0.0
+    for k, a in enumerate(at):
+        if DIP[0] - 1e-9 <= a <= DIP[1] + 1e-9:
+            top = max(n[k + 1 + int(round(100 * BAND)) - 1:])
+            sure = (top - n[k]) / math.sqrt(top + n[k] + 1.0)
+            if sure > best[1] + 1e-9:
+                best = a, sure, 1 - n[k] / float(top)
+    return best
 
 
 def candidates(page, x, y, first=FIRST, sizes=ONE):
@@ -407,7 +409,7 @@ def candidates(page, x, y, first=FIRST, sizes=ONE):
                 if last and sizes != ONE:
                     t, _, _, _, same, how = last
                     got = page.search(t, LOW, sizes=sizes)
-                    last = (t, got) + share([p[0] for p in got])[:2] + (same, how)
+                    last = (t, got) + hump([p[0] for p in got])[:2] + (same, how)
                 if last:
                     yield last
                 if many >= THREE:
@@ -423,10 +425,13 @@ def alike(page, x, y, r=None, sizes=ONE):
         found = [p for p in got if p[0] >= lim]
         n = len(found)
         if sizes == ONE:
-            v, enough = (n - 1.5) * max(0.0, page.worth(t, 2)) ** (1 / 3.0) * part * part, settled and any(part >= a and n >= b for a, b in CLEAR)
+            good = n > 1 and part >= GAP_LEAST
+            v = (n - 1.5) * max(0.0, page.worth(t, 2)) ** (1 / 3.0) * part * part
+            enough = settled and any(part >= a and n >= b for a, b in CLEAR)
         else:
-            v, enough = n * part ** 3 * math.sqrt(max(1.0, page.worth(t, 2))), part >= SHARE_CLEAR[0] and n >= SHARE_CLEAR[1]
-        if n >= (2 if sizes == ONE else THREE) and part >= (GAP_LEAST if sizes == ONE else SHARE_LEAST) and (best is None or v > best[0]):
+            deep = hump([p[0] for p in got])[2]
+            good, v, enough = n >= FLOCK and part >= SURE and deep >= DEEP, part, part >= CLEARLY[0] and deep >= CLEARLY[1]
+        if good and (best is None or v > best[0]):
             best = v, found, t
             if enough:
                 break
@@ -514,7 +519,7 @@ def parse(text, kinds, usual=None):
 def find(img, examples, skip=()):
     """Every place that looks like one of the examples, (kind, x, y, r or None) in pixels: ([(kind, x, y, size)] from top to bottom,
     what became of each example). skip: boxes to leave out; an example may lie in one, such as the legend."""
-    g, first = grey(img), max(1, int(math.ceil(max(img.w, img.h) / float(LONGEST))))
+    g, first = grey(img), max(1, int(round(max(img.w, img.h) / float(LONGEST))))
     pages, got, told, groups = {}, [], [], {}
     for n, (kind, x, y, r) in enumerate(examples):
         if not (0 <= x < img.w and 0 <= y < img.h):
