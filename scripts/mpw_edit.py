@@ -505,8 +505,8 @@ def bars(d):
                                                                  ", ".join("%s %d" % kv for kv in leak.items())))
 
 
-def place(d, text):
-    """A point: 'x,y' in map units, or the name of a place on the map."""
+def place(d, text, wide=()):
+    """A point: 'x,y' in map units, or the name of a place on the map. wide: kinds of names that are too large to be a place."""
     m = text.split(",")
     if len(m) == 2:
         try:
@@ -517,6 +517,8 @@ def place(d, text):
     for f in G.load(d, "features.geojson")["features"]:
         p, g = f["properties"], f["geometry"]
         if str(p.get("name") or "").lower() == want and g["type"] == "Point":
+            if p.get("kind") in wide:
+                raise ValueError("%r is %s %s, not a place: name a town, or give x,y in map units" % (text, "an" if p["kind"][0] in "aeiou" else "a", p["kind"]))
             return [g["coordinates"][0] / 1000.0, G.WORLD - g["coordinates"][1] / 1000.0]
     raise ValueError("%r is neither a point x,y in map units nor a place on this map" % text)
 

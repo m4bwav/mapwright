@@ -106,6 +106,12 @@ class Pieces(unittest.TestCase):
         self.assertEqual(B.pieces(two(1.5), 60, 30, 1.0, 100.0)[1], 2)
         self.assertEqual(B.pieces(two(8.0), 60, 30, 1.0, 100.0)[1], 1)
 
+    def test_a_line_through_a_strait_frees_an_island(self):
+        z = [500.0 if 5 <= c % 60 < 35 or 40 <= c % 60 < 45 and 10 <= c // 60 < 15 else -3000.0 for c in range(1800)]
+        for x, count in ((None, 1), (37, 2), (2, 1)):                                   # none, one in the strait, one on the other side
+            lab, n = B.pieces(z, 60, 30, 1.0, 20.0, cut={j * 60 + x for j in range(2, 28)} if x else ())
+            self.assertEqual((n, lab[12 * 60 + 42]), (count, count - 1))
+
     def test_islands_ride_along_or_are_not_there_yet(self):
         z = drawn(60, 30, lambda x, y: 4 < x < 24 and 5 < y < 25, lambda x, y: 25 < x < 27 and 9 < y < 11, lambda x, y: 50 < x < 52 and 9 < y < 11)
         lab, n = B.pieces(z, 60, 30, 1.0, 100.0)
@@ -130,7 +136,7 @@ class Breaks(unittest.TestCase):
             z = drawn(nx, ny, lambda x, y: whole(x, y) and x < crack(y), lambda x, y: whole(*home(x, y)) and home(x, y)[0] >= crack(home(x, y)[1]))
             sh, lab = shapes_of(z, nx, ny, 100.0)
             self.assertEqual(len(sh), 2)
-            at = next(B.assemble(sh, [v >= 0 for v in z], nx, 1.0, 0.2, 1.2))
+            at = next(B.assemble(B.Sheet(sh, [v >= 0 for v in z], nx, 1.0, 0.2, 1.2)))
             right = next(k for k in (0, 1) if sh[k].x > 45)
             back, true = B.after(B.undo(at[1 - right]), at[right]), B.undo(g)
             self.assertLess(math.dist(B.put(back, sh[right].x, sh[right].y), B.put(true, sh[right].x, sh[right].y)), 1.2, (turn, move))
@@ -144,7 +150,7 @@ class Breaks(unittest.TestCase):
         z = [300.0 if b == "1" else -3000.0 for b in bits]
         sh, _ = shapes_of(z, nx, ny, 200.0)
         self.assertEqual([len(p.cells) for p in sh], [756, 469])        # Africa, South America
-        at = next(B.assemble(sh, [v >= 0 for v in z], nx, 1.0, B.GAP_KM / 200.0, 1.2))
+        at = next(B.assemble(B.Sheet(sh, [v >= 0 for v in z], nx, 1.0, B.GAP_KM / 200.0, 1.2)))
         g, published, p = B.after(B.undo(at[0]), at[1]), (-0.5236, 12.993, 12.589), sh[1]
         self.assertLess(200.0 * math.dist(B.put(g, p.x, p.y), B.put(published, p.x, p.y)), 200.0)
         self.assertLess(abs(math.degrees(g[0] - published[0])), 5.0)
@@ -164,8 +170,8 @@ class Breaks(unittest.TestCase):
         Z, L, mx, my = B.coarser(z, lab, 120, 80, 2)
         self.assertEqual((mx, my, len(Z)), (60, 40, 2400))
         rough = [B.Shape(i, L, Z, mx, my, 2.0, 50.0) for i in range(2)]
-        a = next(B.assemble(fine, [v >= 0 for v in z], 120, 1.0, 3.0, 2.2))[1]
-        b = next(B.assemble(rough, [v >= 0 for v in Z], mx, 2.0, 3.0, 2.4))[1]
+        a = next(B.assemble(B.Sheet(fine, [v >= 0 for v in z], 120, 1.0, 3.0, 2.2)))[1]
+        b = next(B.assemble(B.Sheet(rough, [v >= 0 for v in Z], mx, 2.0, 3.0, 2.4)))[1]
         self.assertLess(math.dist(B.put(a, fine[1].x, fine[1].y), B.put(b, fine[1].x, fine[1].y)), 3.0)
 
 

@@ -6,6 +6,41 @@ Procedural lessons for [skills/mapwright/SKILL.md](skills/mapwright/SKILL.md). C
 
 ## Active
 
+### L-092 · 2026-12-22 · `twelve-side-by-side`: look at a sheet of a dozen seeds before a drawing counts as done
+- Trigger: the old view of a globe passed all bars and 797 tests, while on one planet a single land covered the whole globe. The first repair then pushed the lands of three other planets to the rim, and its own test passed too.
+- Hypothesis: bars and tests used one or two maps, chosen because they looked good.
+- Rule: after a change to a drawing, put a dozen seeds on one sheet and look at it, also after the repair. Then write the fault found as a property test on random input.
+- Evidence: `cap` in scripts/mpw_pangaea.py; `test_a_circle_round_places`. T-20261222-32
+- Scope: skill
+
+### L-091 · 2026-12-22 · `whole-things-in-the-frame`: a picture about continents must hold whole continents
+- Trigger: the owner turned the first old continents down. The method had been judged on its fit, 16 of 16 in blind pairs, and the pictures showed corners of continents, because the map of today ended there.
+- Hypothesis: the judges compared two ways to lay the same cut-out pieces, so what was wrong with both never came up.
+- Rule: before a method is measured, ask what the picture claims to show and whether the frame holds all of it. In a blind pair, ask also what is wrong with both.
+- Evidence: answers of the question page `mapwright-past-1`; scripts/mpw_pangaea.py. T-20261222-32
+- Scope: skill
+
+### L-090 · 2026-12-22 · `looks-right-measure-anyway`: compare a famous picture with the published numbers by the command the reader will type
+- Trigger: the Earth with eight pairs of places looked like the Pangaea of an atlas. Measured against the published rotations, three lands were turned by 36 to 41 degrees. The bench had been right with nearly the same pairs.
+- Hypothesis: a bench feeds the method by another door than the command, and the eye accepts what it expects.
+- Rule: the number in the documents comes from the folder that the documented command writes, and it is worked out again whenever the example changes.
+- Evidence: 1,043 km against 429 with two more pairs. T-20261222-32
+- Scope: skill
+
+### L-089 · 2026-12-22 · `score-the-right-answer-too`: when a fit is wrong, first ask what the right one is worth
+- Trigger: three lands of the Earth lay wrong, and it was not clear whether the search or the measure had failed.
+- Hypothesis: both faults look the same from outside, and the search is the one people work on.
+- Rule: put the known answer through the same measure. If it scores less than the wrong one, no search will help: change the measure or ask for one more fact. If it scores more, mend the search.
+- Evidence: 119,148 for the published arrangement against 122,978 for the one found. T-20261222-32
+- Scope: skill
+
+### L-088 · 2026-12-22 · `a-scrap-can-hold-it-all`: small leftovers of a cut must follow the thing they hang on
+- Trigger: on a plate map 14 cells of a land lay across the border on the next plate, and the rule that lands of plates that do not close stay together held two continents 3,700 km apart in place.
+- Hypothesis: a border drawn by a rule cuts near a coast more often than not, and each scrap counts as contact.
+- Rule: after things are cut by a border, look for the parts under the least size that touch the other side, and give them back before any rule about neighbours runs.
+- Evidence: `scraps` in `pieces`, scripts/mpw_back.py; tests/test_pangaea.py `test_a_plate_map_of_it_says_what_the_lands_are`. T-20261222-32
+- Scope: skill
+
 ### L-087 · 2026-12-22 · `name-what-you-drop`: a reader says which parts of a file it left out
 - Trigger: the palisade of an imported village was missing, and the import said nothing.
 - Hypothesis: the reader took the parts it knew by name and passed over the rest, which was right for one version of one generator.

@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.43.0"
+VERSION = "1.44.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -1736,6 +1736,10 @@ def _drift_parser(gs):
     x.add_argument("--back", action="store_true", help="work back from --parent: close its seas so that coasts which face each other lie side by "
                    "side. A guess, and only one of many")
     x.add_argument("--guess", type=int, default=1, help="with --back: 2 for the next best way to put the lands together, with some land clearly elsewhere, and so on up to 5")
+    x.add_argument("--beside", action="append", default=[], metavar="A+B", help="with --back: two places that lay side by side, each the name of a town on the map or x,y "
+                   "in map units. Repeatable, or several with ; between them; two pairs settle how one land lay to another")
+    x.add_argument("--cut", action="append", default=[], metavar="'X,Y X,Y ...'", help="with --back: a line along which a land comes apart, so that a part of it moves on its own, "
+                   "or through a strait, so that an island does; points in map units, repeatable or several with ; between them")
     x.add_argument("--myr", type=float, help="million years to run (default 50); with --back how long ago the lands parted (default: as --speed says)")
     x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5); with --back of two lands that part (default 4)")
     x.add_argument("--cells", type=int, help="new world: cells (default 16000)")
@@ -1754,8 +1758,9 @@ def cmd_gen_drift(a):
         die("--%s is for a new world; a run from a map keeps what the map has" % sorted(kw)[0].replace("_", "-"))
     if a.back:
         return cmd_gen_back(a)
-    if a.guess != 1:
-        die("--guess goes with --back")
+    for k in ("guess", "beside", "cut"):
+        if getattr(a, k) not in (1, []):
+            die("--%s goes with --back" % k)
     try:
         r = mpw_drift.gen_drift(a.seed, a.out, a.parent, 50.0 if a.myr is None else a.myr, a.speed, version=VERSION, **kw)
     except (ValueError, OSError, KeyError) as e:
@@ -1781,7 +1786,7 @@ def cmd_gen_back(a):
     if not a.parent:
         die("--back starts from a map: give it with --parent")
     try:
-        r = mpw_back.gen_back(a.out, a.parent, a.seed, a.myr, a.speed, a.guess, version=VERSION)
+        r = mpw_back.gen_back(a.out, a.parent, a.seed, a.myr, a.speed, a.guess, VERSION, a.beside, a.cut)
     except (ValueError, OSError, KeyError) as e:
         die(str(e))
     if a.json:

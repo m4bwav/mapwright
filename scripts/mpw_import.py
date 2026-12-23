@@ -18,6 +18,7 @@ import time
 import zlib
 
 import mpw_gen as G
+import mpw_globe
 import mpw_read as R
 
 LONG = G.WORLD
@@ -30,8 +31,9 @@ STEP = 2e-5             # least drop per cell along a drawn river, height units 
 LAKE_DEPTH = 0.01       # depth given to a drawn lake, height units (30 m)
 GAP = 3                 # a drawn river may be bridged over this many cells to the next water
 MAX_PLACES = 150
-IMPORT_VERSION = "import-3"     # import-1 had a placeholder where import-2 estimates heights; import-3 keeps lakes on low ground beside a river,
-#                                 and the names of lakes and rivers that a town has too
+IMPORT_VERSION = "import-4"     # import-1 had a placeholder where import-2 estimates heights; import-3 keeps lakes on low ground beside a river,
+#                                 and the names of lakes and rivers that a town has too; import-4 measures the ground of a map of the
+#                                 whole globe as it is when it estimates heights, and not on the page
 STEEP = (300.0, 200.0, 1500.0)  # metres per km at 1 km2 drained: no marks on the map; off the marks; on them
 HILLY = (500.0, 150.0)  # the same on hill symbols, and off all symbols on a map that has them
 SPARSE = 0.08           # marks on less of the land than this (a few labels) say nothing about the rest
@@ -689,6 +691,8 @@ def read_geojson(path, opts, base=None):
         kx = 1.0
         if deg:
             y0, y1 = max(-90.0, y0), min(90.0, y1)
+            if x1 - x0 > 360.0 and not opts.get("bbox"):            # once round the globe and no further
+                x0, x1 = 0.5 * (x0 + x1) - 180.0, 0.5 * (x0 + x1) + 180.0
             kx = max(0.05, math.cos(math.radians((y0 + y1) / 2)))
         fw, fh = frame_size((x1 - x0) * kx, y1 - y0)
         k = FILL_PX / LONG
@@ -1259,8 +1263,9 @@ def base_heights(seed, M, data):
     return H
 
 
-def estimate_heights(seed, M, H0, data):
-    """Land heights guessed from the coast, the drawn rivers and the mountain marks (H0 gives sea and first guess).
+def estimate_heights(seed, M, H0, data, band=None):
+    """Land heights guessed from the coast, the drawn rivers and the mountain marks (H0 gives sea and first guess). band: the latitudes of
+    a map of the whole globe, where a step to the east is shorter on the ground the nearer it lies to a pole.
 
     Every land cell drains to a drawn river or the coast by the shortest way; the ground then climbs upstream at
     a slope k * area ** -CONCAVE, the usual river profile, with a larger k inside a mountain mark and, on a map with hill symbols, a middle one on them."""
@@ -1268,7 +1273,8 @@ def estimate_heights(seed, M, H0, data):
     n, km = len(X), data.get("kmu") or 1.0
     ocean = [h < 0 for h in H0]
     down, _, outlets, _ = fit_water(M, H0[:], data["rivers"], data["lake"])
-    dist = lambda a, b: math.hypot(X[a] - X[b], Y[a] - Y[b])    # noqa: E731
+    much = [max(0.0, math.cos(math.radians(band[0] + (band[1] - band[0]) * y / data["frame"][1]))) for y in Y] if band else [1.0] * n
+    dist = lambda a, b: math.hypot((X[a] - X[b]) * 0.5 * (much[a] + much[b]), Y[a] - Y[b])      # noqa: E731
     pq = [(0.0, c, t) for c, t in down.items()]
     for c in range(n):
         wet = [q for q in nb[c] if ocean[q]] if not ocean[c] and c not in down else ()
@@ -1301,7 +1307,7 @@ def estimate_heights(seed, M, H0, data):
         (todo if rcv[c] < 0 or ocean[rcv[c]] else kids[rcv[c]]).append(c)
     for c in todo:
         todo += kids[c]
-    area = [(M["sp"] * km) ** 2] * n
+    area = [(M["sp"] * km) ** 2 * max(0.2, v) for v in much]
     for c in reversed(todo):
         if rcv[c] >= 0 and not ocean[rcv[c]]:
             area[rcv[c]] += area[c]
@@ -1316,6 +1322,18 @@ def estimate_heights(seed, M, H0, data):
         if t >= 0:
             z[c] += z[t]
         out[c] = max(1e-4, TOP_M * (1.0 - math.exp(-z[c] / TOP_M)) / G.ELEV_LAND)
+    if band:                            # near a pole the cells are narrow: no more detail from west to east than from north to south
+        nx, wide = M["nx"], out[:]
+        for c in range(n):
+            reach = min(M["nx"] // 2, int(round(0.5 / max(1e-6, much[c]) - 0.5))) if not ocean[c] else 0
+            some = [wide[c]]
+            for way in (-1, 1) if reach else ():
+                for k in range(1, reach + 1):
+                    q = c - c % nx + (c % nx + way * k) % nx        # the map goes on at its other side
+                    if ocean[q]:
+                        break
+                    some.append(wide[q])
+            out[c] = sum(some) / len(some)
     return out
 
 
@@ -1625,7 +1643,8 @@ def build(data, out, version, language=None, keep=None):
         raise ValueError("import.json holds %d cells, the mesh has %d" % (len(data["sd"]), n))
     H = base_heights(seed, M, data)
     if data["z"] is None and data["version"] != "import-1":
-        H = estimate_heights(seed, M, H, data)
+        band = (p["lat_top"], p["lat_bottom"])
+        H = estimate_heights(seed, M, H, data, band if data["version"] == "import-4" and mpw_globe.whole(data["frame"], band) else None)
     drawn_lakes = data["layers"]["lakes"] == "imported"
     since3 = data["version"].startswith("import-") and data["version"] not in ("import-1", "import-2")
     down, river, outl, rep = fit_water(M, H, data["rivers"], data["lake"], data["version"] != "import-1", since3)
