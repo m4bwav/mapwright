@@ -313,6 +313,11 @@ GeoParquet now describes 2.0's native Parquet geometry types and CRS-on-column, 
 - files: references/3d-map-types.md, skills/mapwright/SKILL.md, scripts/mpw.py, tests/test_export.py, CHANGELOG.md
 New reference with a pick-one table, examples and a recipe per type built on relief, gen and export plus the polywright, chartwright and minewright hand-offs. SKILL.md links it from Hand-offs; `explain 3d-map` (aliases voxel, low-poly, hexbin, raytraced and more) points to it.
 
+### C-20261214-2 · 2026-12-14 · 1.6.0: gen wfc --share: a per-map terrain mix
+- because: a mix of terrain drawn once per map gives each map its own character (idea: https://www.reddit.com/r/proceduralgeneration/comments/1yhf9c0/). With `--clump 6`, 23 of 30 maps had one terrain over half the map (T-20261214-1)
+- files: scripts/mpw_more.py, scripts/mpw.py, tests/test_more.py, references/more-map-types.md, references/cli-generate.md, TESTS.md
+`gen wfc --share N` draws a terrain mix per map, pre-collapses N cells by it and scales the solver's weights by it. On held-out seeds, maps with one terrain over half went from 27 of 30 to 3 of 30. Off by default.
+
 ### C-20261214-1 · 2026-12-14 · 1.5.0: geologic map types and the polywright hand-off
 - because: the request was for geologic map types and for mapwright to point at polywright for 3D maps.
 - files: scripts/mpw_geology.py, scripts/mpw.py, tests/test_geology.py, references/geologic-maps.md, skills/mapwright/SKILL.md, README.md, plugin.json, .claude-plugin/plugin.json, CHANGELOG.md
