@@ -135,12 +135,16 @@ class Coasts(unittest.TestCase):
                 own[c] = 1
             elif 16 <= x < 40 and 2 <= y < 8:
                 who[c] = 1
-        g = types.SimpleNamespace(nx=nx, ny=ny, sp=1.0, long=100.0, own=own, bond=[0, 1], count=2)
+        ends = [k == 0 and c % nx == 39 or k == 1 and c % nx == 15 for c, k in enumerate(own)]          # the frame cuts both on the right
+        for c in range(nx * ny):                                        # a strip along the frame, past the end of the cut and beside the coast
+            if c % nx in (40, 41) and 50 <= c // nx < 58:
+                who[c] = 0
+        g = types.SimpleNamespace(nx=nx, ny=ny, sp=1.0, long=100.0, own=own, bond=[0, 1], count=2, ends=ends)
         Y.Grown._trim(g, who)
         self.assertTrue(all(who[y * nx + x] == 0 for x in range(40, 60) for y in range(26, 44)))        # the wide part is there
         arm = [x for x in range(60, 80) if who[22 * nx + x] == 0]
         self.assertTrue(arm and max(arm) < 66, arm)                                                      # the arm goes on for a little only
-        self.assertEqual([c for c, k in enumerate(who) if k == 0 and c % nx >= 66], [])                  # no island
+        self.assertEqual([c for c, k in enumerate(who) if k == 0 and (c % nx >= 66 or c // nx >= 55)], [])      # no island, no tail
         end = [x for x in range(16, 80) if who[5 * nx + x] == 1]
         self.assertTrue(18 <= max(end) <= 16 + Y.CAP * 100, end)        # a narrow land gets a short end: its cut leaves no straight edge
 
