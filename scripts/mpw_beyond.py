@@ -17,10 +17,14 @@ import mpw_plates as P
 REACH = 0.38            # land ends this far beyond the frame, as a share of the longer side of the map
 DEEP = 0.12             # further inland than this share the distance from the coast counts no more
 SLOPE = 0.05            # as far as this share beyond the rim a coast keeps its direction
-ROUGH = 0.055           # how far noise moves a coast, as a share of the longer side
+ROUGH = 0.11            # how far noise moves a coast, as a share of the longer side: as much as real coasts wander
 WAVE = 0.17             # the longest waves of it
+BESIDE = 0.18           # as far as this share from where the frame cuts it a land may go on along the coast of another,
+AS_WIDE = 1.0           # and no further than so many times the length of that cut
 SHORT = 0.55            # here a land ends this much of REACH earlier and there it does not: no even ring around a map with land on all sides
 BROAD = 0.35            # how long the waves of that are
+ISLE = 3, 0.05          # an island off a coast that is made up has so many cells or more, and lies within this share of its land
+CHAIN_KM = 450.0        # a range that the frame cuts goes on about so far
 HILLS_KM = 160.0        # hills of its own come up in the made-up land over this distance from the frame
 RISE_M = 300.0          # how high they rise far inland, more or less
 EDGE = 0.05             # sea around the lands of the wider map, as a share of its longer side
@@ -68,6 +72,20 @@ def cut(lab, nx, ny):
     return {k: v for k, v in out.items() if v >= 2}
 
 
+def stray(loose, lab, nx, ny, sp, long):
+    """Those parts that are no islands off the land they belong to: too small, too far out, or nearer to another one."""
+    if not loose:
+        return []
+    off = {c for part in loose for c in part}
+    way, near = P.spread([c for c, k in enumerate(lab) if k >= 0 and c not in off], nx, ny, sp)
+    out = []
+    for part in loose:
+        c = min(part, key=lambda c: (way[c], c))
+        if len(part) < ISLE[0] or way[c] > ISLE[1] * long or near[c] < 0 or lab[near[c]] != lab[c]:
+            out.append(part)
+    return out
+
+
 class Grown:
     """The old continent with what lies beyond the frames of its parts. Places are those of the arrangement `at`: today's map, from the
     corner of its first cell, as piece 0 lies on it. poles: from where to where land can lie on today's map, top and bottom."""
@@ -102,7 +120,17 @@ class Grown:
         self.own = own
         far, near = P.spread([c for c in range(N) if own[c] >= 0], self.nx, self.ny, sp)
         X, Y = (lambda c: self.x0 + (c % self.nx + 0.5) * sp), (lambda c: self.y0 + (c // self.nx + 0.5) * sp)
-        known = [own[c] >= 0 or far[c] < pad and self.inside(own[near[c]], X(c), Y(c)) for c in range(N)]
+        # sea of today beside a land tells nothing of another land that ran on there: near the place where the frame cuts that one it is open
+        loose, ends = [False] * N, [False] * N
+        for k in range(n):
+            size = {c: len(part) * sp for part in P.pieces([own[c] == k and not self.inside(k, X(c), Y(c), sp) for c in range(N)], self.nx, self.ny) for c in part}
+            way, by = P.spread(sorted(size), self.nx, self.ny, sp) if size else ((), ())
+            for c in size:
+                ends[c] = True
+            for c, d in enumerate(way):
+                if own[c] < 0 and d <= min(BESIDE * long, AS_WIDE * size[by[c]]) and not self.inside(k, X(c), Y(c)):
+                    loose[c] = True
+        known = [own[c] >= 0 or not loose[c] and far[c] < pad and self.inside(own[near[c]], X(c), Y(c)) for c in range(N)]
         # a crack between two lands is no coast: what lies beyond the frame grows from both sides of it
         wide, two = 2.2 * gap, {}
         r = int(wide / sp) + 1
@@ -131,29 +159,28 @@ class Grown:
                 for a in (1, self.nx):
                     p, q = (s[o] if 0 <= o < N else None for o in (c - a, c + a))
                     g.append((q - p) / 2 / sp if p is not None and q is not None else (q - s[c]) / sp if q is not None else (s[c] - p) / sp if p is not None else 0.0)
-                k = own[c] if own[c] >= 0 else own[near[c]]
-                self.rim.append((X(c), Y(c), s[c], g[0], g[1], k, dry[c]))
+                self.rim.append((X(c), Y(c), s[c], g[0], g[1], own[near[c]], ends[near[c]]))      # a land goes on only from where the frame cuts it
         self.off, _ = P.spread([c for c in range(N) if known[c]], self.nx, self.ny, sp)
         self._fields()
 
-    def inside(self, k, x, y):
-        """Whether today's map shows the place where the ground of piece k at (x, y) lies today."""
+    def inside(self, k, x, y, edge=0.0):
+        """Whether today's map shows the place where the ground of piece k at (x, y) lies today, at least `edge` off its frame."""
         from mpw_back import put
         x, y = put(self.back[k], x, y)
-        return self.box[0] <= x <= self.box[2] and self.box[1] <= y <= self.box[3]
+        return self.box[0] + edge <= x <= self.box[2] - edge and self.box[1] + edge <= y <= self.box[3] - edge
 
     def carried(self, x, y):
         """(how far inside the coast, share of the rim's pull that each piece has) at a place beyond the rim."""
         top = low = 0.0
         pull = [0.0] * self.count
         near = SLOPE * self.long
-        for a, b, s, u, v, k, dry in self.rim:
+        for a, b, s, u, v, k, end in self.rim:
             dx, dy = x - a, y - b
             d = dx * dx + dy * dy + 1e-6
             w = 1.0 / d
             top += w * (s + (u * dx + v * dy) * math.exp(-math.sqrt(d) / near))
             low += w
-            if dry:
+            if end:
                 pull[k] += w
         return top / low, [p / low for p in pull]
 
@@ -244,11 +271,9 @@ class Grown:
             if by and not any(self.known[o] and own[o] < 0 or o in other for c in part for o, _ in P.around(c, nx, self.ny)):
                 for c in part:
                     who[c] = max(sorted(set(by)), key=by.count)
-        for k in range(self.count):
-            for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, self.ny):
-                if not any(own[c] == k for c in part):
-                    for c in part:
-                        who[c] = -1
+        loose = [part for k in range(self.count) for part in P.pieces([a == k or b == k for a, b in zip(own, who)], nx, self.ny) if not any(own[c] == k for c in part)]
+        for c in (c for part in stray(loose, [max(a, b) for a, b in zip(own, who)], nx, self.ny, sp, self.long) for c in part):
+            who[c] = -1
         self.who = who
         return who
 
@@ -347,6 +372,15 @@ def around(s, M, lab, at, bond, gap, km):
             t += d * v
             b += d
         return t / b if b else None
+    ring, step = rim(nx, ny), (w / (nx - 1.0), h / (ny - 1.0))
+
+    def chain(k, x, y, off):
+        """The ground at the frame where a place beyond it looks onto it, with bends: a range that is cut goes on."""
+        i, j = min(nx - 1, max(0, int(round(x / step[0])))), min(ny - 1, max(0, int(round(y / step[1]))))
+        p = i if j == 0 else nx - 1 + j if i == nx - 1 else 2 * (nx - 1) + ny - 1 - i if j == ny - 1 else 2 * (nx + ny - 2) - j
+        p += int(round(1.3 * off / sp * G.fbm(s["seed"] + 241, x * km, y * km, 1 / 700.0, 3)))
+        got = [z[c] for c in (ring[(p + q) % len(ring)] for q in (-1, 0, 1)) if lab[c] == k]
+        return sum(got) / len(got) if got else None
     out = []                                        # places beyond the frame
     for c, (x, y) in enumerate(zip(X, Y)):
         x, y = x / size - left, y / size - up
@@ -369,11 +403,10 @@ def around(s, M, lab, at, bond, gap, km):
     if alone:
         off, _ = P.spread([c for c, v in enumerate(L) if v >= 0], mx, my, sq)
         L = [-1 if v == -3 and near[c] < 0 and off[c] < gap * size else v for c, v in enumerate(L)]
-    for k in [*grown, -3]:                          # what hangs on nothing is no part of its land
-        for part in P.pieces([v == k for v in L], mx, my):
-            if not any(near[c] >= 0 for c in part):
-                for c in part:
-                    L[c] = -1
+    loose = [part for k in [*grown, -3] for part in P.pieces([v == k for v in L], mx, my) if not any(near[c] >= 0 for c in part)]
+    lost = [part for part in loose if L[part[0]] == -3] + stray([part for part in loose if L[part[0]] >= 0], L, mx, my, sq, max(w, h) * size)
+    for c in (c for part in lost for c in part):    # what hangs on nothing is no part of its land
+        L[c] = -1
     to_land, _ = P.spread([c for c, v in enumerate(L) if v != -1], mx, my, sq)
     to_sea, _ = P.spread([c for c, v in enumerate(L) if v == -1], mx, my, sq)
     km2 = km / size                                 # km of a unit of the wider map
@@ -384,7 +417,10 @@ def around(s, M, lab, at, bond, gap, km):
         if L[c] != -1:                              # the ground along the frame goes on and comes down to the coast; hills grow on it
             d, new = to_sea[c] * km2, 1.0 - math.exp(-off / HILLS_KM)
             own = RISE_M * (1.0 - math.exp(-d / 400.0)) * (1.0 + 1.6 * G.fbm(s["seed"] + 229, x * km, y * km, 1 / 700.0, 4))
-            Z[c] = round(max(5.0, (0.0 if v is None else v * d / (d + off)) + own * new * min(1.0, 0.3 + d / 150.0)), 1)
+            far, high = math.exp(-off / CHAIN_KM), chain(L[c], x, y, off / km)
+            v = 0.0 if v is None else v + (high - v) * far if high is not None else v
+            v *= 1.0 + 1.5 * new * G.fbm(s["seed"] + 239, x * km, y * km, 1 / 260.0, 4)       # peaks and passes
+            Z[c] = round(max(5.0, v * d / (d + 0.45 * off) + own * new * min(1.0, 0.3 + d / 150.0)), 1)
         else:                                       # a shelf, its slope and the deep sea
             d = to_land[c] * km2
             own = -150.0 - 500.0 * d / 100.0 if d < 100.0 else max(deep, -650.0 + (deep + 650.0) * (d - 100.0) / 150.0)

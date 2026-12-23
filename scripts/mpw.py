@@ -1491,7 +1491,7 @@ def _window(s):
     except ValueError:
         v = ()
     if len(v) != 4:
-        die("--window wants x0,y0,x1,y1 in map km (0..1000, y south)")
+        die("--window wants x0,y0,x1,y1 in map units (0..1000, y down)")
     return v
 
 
@@ -3191,7 +3191,7 @@ def build_parser():
     rg = gs.add_parser("region", help="child map of a window of a parent world")
     rg.add_argument("--parent", required=True)
     for x in (rg,):
-        x.add_argument("--window", help="x0,y0,x1,y1 in parent map km; default: the coast-richest quarter tile")
+        x.add_argument("--window", help="x0,y0,x1,y1 in map units of the parent, 0 to 1000 along its longer side, y down; default: the coast-richest quarter tile")
         x.add_argument("--chunk", help="COL,ROW: that chunk of the parent as the window, with its own per-place "
                        "seed so it regenerates alone (instead of --window)")
         x.add_argument("--chunk-km", type=float, default=250.0, help="with --chunk: chunk width in km (default 250)")

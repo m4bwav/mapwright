@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
@@ -89,6 +90,33 @@ class Coasts(unittest.TestCase):
                 self.assertFalse(lands[o] >= 0 and lands[o] != k, "two lands touch at %d" % c)
             near += any(lands[c + i + j * g.nx] not in (-1, k) for i in range(-4, 5) for j in range(-4, 5) if 0 <= c + i + j * g.nx < len(lands))
         self.assertGreater(near, 5)                                     # yet they lie side by side out there as well
+
+    def test_a_land_goes_on_along_the_coast_of_another(self):
+        """The right land lay 8 cells further down, so its upper edge on the map cuts it where the coast of the left one still goes on."""
+        z = drawn(NX, NY, lambda x, y: x < 28, lambda x, y: x > 34)
+        lab, _ = B.pieces(z, NX, NY, 1.0, 50.0, None)
+        at = {0: STILL, 1: (0.0, -4.0, 8.0)}
+
+        def beside():
+            g = Y.Grown(lab, z, NX, NY, 1.0, (0.0, 0.0, float(NX), float(NY)), [0, 1], at, 2.0, 1)
+            g.sown()
+            rows = [int(y - g.y0) for y in (2.5, 3.5, 4.5, 5.5)]
+            return g, [next((i for i in range(int(28.5 - g.x0), int(44.5 - g.x0)) if g.who[j * g.nx + i] == 1), None) for j in rows], int(28.5 - g.x0)
+        g, first, coast = beside()
+        self.assertNotIn(None, first)                           # its ground lies there, one crack off the coast of the left one
+        self.assertLessEqual(max(first) - coast, 4)
+        self.assertGreaterEqual(min(first) - coast, 1)
+        with unittest.mock.patch.object(Y, "BESIDE", 0.0):      # taken for sea that is known, it leaves a gulf
+            self.assertGreaterEqual(min(beside()[1]) - coast, 6)
+
+    def test_islands_off_the_made_up_coast(self):
+        lab = [0 if c % 40 < 10 else -1 for c in range(40 * 10)]
+        near, crumb, far, other = [92, 93, 132, 133], [212], [115, 116, 155, 156], [332, 333, 372, 373]
+        for part, k in ((near, 0), (crumb, 0), (far, 0), (other, 1)):
+            for c in part:
+                lab[c] = k
+        self.assertEqual(Y.stray([near, crumb, far, other], lab, 40, 10, 1.0, 60.0), [crumb, far, other])
+        self.assertEqual(Y.stray([], lab, 40, 10, 1.0, 60.0), [])
 
     def test_lands_that_moved_as_one_have_no_crack(self):
         g, _ = grown(self.both, bond=[0, 0])
@@ -182,6 +210,19 @@ class Regions(unittest.TestCase):
         strip = ET.parse(os.path.join(self.past, "history.svg")).getroot()
         self.assertEqual(sum(g.get("class") == "frame" for g in strip.iter()), 1)                      # on the last stage
         self.assertIn("the frame of the map; beyond it all is made up", " ".join(t for t in texts(os.path.join(self.past, "history.svg")) if t))
+
+    def test_a_range_that_is_cut_goes_on(self):
+        s = B.start(self.map)[0]
+        nx, ny = s["nx"], s["ny"]
+        s["z"] = [v if v < 0 else 3000.0 if abs(c // nx - ny // 3) <= 2 else 150.0 for c, v in enumerate(s["z"])]
+        t = B.result(s, 0)[1]["wide"]
+        (W, H), (x0, y0, x1, y1), got = t["mesh"]["frame"], t["inner"], ([], [])
+        for c, v in enumerate(t["z"]):
+            x, y = c % t["nx"] * W / (t["nx"] - 1.0), c // t["nx"] * H / (t["ny"] - 1.0)
+            if v >= 0 and x1 < x < x1 + 0.06 * W and y0 < y < y0 + 0.75 * (y1 - y0):
+                got[abs((y - y0) / (y1 - y0) - 1 / 3.0) > 0.15].append(v)
+        self.assertGreater(min(map(len, got)), 10)
+        self.assertGreater(sum(got[0]) / len(got[0]), 2.5 * sum(got[1]) / len(got[1]))
 
     def test_the_names_of_lands_stand_inside_the_frame(self):
         dj = load(self.past, "drift.json")

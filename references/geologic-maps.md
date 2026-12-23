@@ -147,14 +147,14 @@ The way of working, plates as rigid pieces with crust that is made, lost and sta
 
 `MPW gen drift --back --parent MAP --out OLD [--myr N | --speed 4] [--guess 2] [--beside "A+B"] [--cut "X,Y X,Y"]` (1.42.0) closes the seas of a map and shows how its lands may have lain as one continent. It is a guess, since a made-up map has no past.
 
-Give it a map of the whole globe when there is one (1.44.0). Then every land is there in full, none is cut by the edge of the map, and the lands move on the ball. See "A map of the whole globe" below. On a map of a region the lands move on the page, and a land that runs off the map ends where the map ends; the story says how many do.
+Give it a map of the whole globe when there is one (1.44.0). Then every land is there in full, none is cut by the edge of the map, and the lands move on the ball. See "A map of the whole globe" below. On a map of a region the lands move on the page, and a land that runs off the map is completed beyond its frame (1.45.0). See "Lands that run off the map".
 
 MAP is a world, generated, imported or drifted, or a plate map of one. OLD is an ordinary world folder with the old land on it, so `check`, `render`, `zoom`, `edit` and `export` run on it. The map itself is not changed. Nobody lives on the old land, so it has no towns, roads or realms. The title gives the time, as in "The Seven Reaches, 18 million years ago". The folder also holds:
 
 | File | What it shows |
 |---|---|
 | `history.svg` | six stages from the old land to the map |
-| `plates.svg` | the old land with the coasts of today on it, each land in a colour, beside the same lands today |
+| `plates.svg` | the old land with the coasts of today on it, each land in a colour, beside the same lands today; what is made up is paler |
 | `history.txt` | the story the command prints: which sea opened when and how wide it is, which coasts lay side by side and how well they fit, how far each land came and turned |
 | `drift.json` | the motion of every land |
 
@@ -178,6 +178,20 @@ The shape of the coasts is all the program goes by. Two options add what a perso
 
 Both can be given as often as needed, or once with `;` between several: `--beside "Recife+Douala; Dakar+Hatteras"`. The story lists each pair with its distance then and now, and says so when a pair could not be had with the rest.
 
+### Lands that run off the map
+
+A map of a region shows a part of its continents. Laid together as they are they would be sections with straight edges, so the rest of each land is made up:
+
+1. **The fit comes first**, by the real coasts alone. Nothing that is made up decides where a land lay.
+2. **The coast.** How far a place lies inside the coast is known up to the frame. Beyond it that number is carried on from the places at the rim, each weighted by the inverse square of its distance and followed along its slope close by [B7]. A land that is cut along a line closes in about half a circle. The number falls the further out, sooner here than there, and noise bends the coast about as much as real coasts bend.
+3. **Which land it is.** The old continent is completed as one and then cut where the lands tore apart. The crack between two lands goes on beyond the frame, and next to the place where the frame cuts it a land goes on along the coast of its neighbour. So the made-up parts fit each other too. Each part then goes with its land to where that lies today.
+4. **The ground.** A range that the frame cuts goes on for some hundred km and comes down to the new coast.
+5. **The map.** OLD covers more than MAP, as much as the lands need, with cells of the same size and at most 60,000 of them. No land reaches the edge of that map or a pole.
+
+The pictures draw what is made up paler, with a dashed line where your map ends. The story names the lands that run off and says how much of all land is made up. Another `--seed` gives other coasts there. `--no-beyond` ends each land at the frame. An island that rides with no land is not on the old map, and the picture of today shows it grey.
+
+A picture with a border has a strip of sea along its edge, and so has the `heights.png` of a region made by `gen region`. Where land begins right behind such a strip all along it, the program takes the strip for no coast, and the story says so.
+
 ### A map of the whole globe
 
 A map counts as one of the whole globe when it is 360 degrees wide by its shape and its latitudes, and at least 120 degrees high: a picture twice as wide as high with `--lat-top 90 --lat-bottom -90`, open data in degrees, or a save of another generator that covers the world. The steps are the same as above, with these differences:
@@ -191,7 +205,7 @@ A map counts as one of the whole globe when it is 360 degrees wide by its shape 
 
 ### Bars and measurements
 
-`check` adds four bars: every land lies in the old one with its shape and size, at most 5 percent of the land lies over other land at any stage, at least 90 percent of the land is one piece, and the run made again ends with the map of today and gives the same files. Measured (TESTS.md T-20261222-30):
+`check` adds four bars, and a fifth on a map of a region whose lands were completed. The four: every land lies in the old one with its shape and size, at most 5 percent of the land lies over other land at any stage, at least 90 percent of the land is one piece, and the run made again ends with the map of today and gives the same files. Measured (TESTS.md T-20261222-30):
 
 - **The Earth.** The lands around the Atlantic, taken from open coast data with the commands alone, close as they do in every atlas. South America comes to lie 236 km from its published place [B1] and turns by the published 30 degrees. No motion on a flat map gets nearer than 210 km, because the published one is a turn on a globe.
 - **Worlds with a hidden past.** In 48 worlds of `gen drift` 114 pairs of lands had torn apart. 80 of them (70 percent) came back to within 300 km of where they had been, 143 km in the median. Pushing every land straight to the others does that for 25 pairs (22 percent), with 731 km in the median.
@@ -211,7 +225,7 @@ On the whole globe (TESTS.md T-20261222-32):
 - Coasts do not tell which lands came from elsewhere. A continent that ran into the others later is laid beside them all the same. With a plate map as MAP, lands that hang together today stay together unless their plates close.
 - Mountains stay on their land, also those that rose after the break.
 - A map of a region is flat. A projection that stretches the lands far from the equator spoils their fit, so give it one that keeps shapes well. A map of the whole globe has to be the plain one, with even steps of latitude and longitude (`project` makes it from others).
-- A land that runs off a map of a region is only a part, and so is what lies there in the old continent.
+- What lies beyond the frame of a map of a region is made up: the pale parts are one way the lands may go on, not what is there. When the person has the wider map, use that one.
 - For a world made by `gen drift --seed`, the real past is in its own `history.svg`.
 
 ### Sources for the way back
@@ -224,3 +238,4 @@ No published method was found that rebuilds an old continent from the coasts of 
 - B4: Snyder and Voxland 1989, An Album of Map Projections, USGS Professional Paper 1453, https://pubs.usgs.gov/publication/pp1453
 - B5: Seton and others 2012, Global continental and ocean basin reconstructions since 200 Ma, Earth-Science Reviews 113, 212-270, https://doi.org/10.1016/j.earscirev.2012.03.002. Its rotations were used for measuring only, and nothing of them is in the program.
 - B6: Taubin 1995, Curve and surface smoothing without shrinkage, Fifth International Conference on Computer Vision, 852-857, https://doi.org/10.1109/ICCV.1995.466848
+- B7: Shepard 1968, A two-dimensional interpolation function for irregularly-spaced data, Proceedings of the 1968 23rd ACM national conference, 517-524, https://doi.org/10.1145/800186.810616
