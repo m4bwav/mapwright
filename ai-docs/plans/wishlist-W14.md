@@ -97,7 +97,8 @@ Problem: a map of a region shows a part of its continents. Laid together they we
 5. Every place that was made up goes to the land whose rim pulls it most and whose frame does not show it. It is carried back to today with that land. That gives a wider map of today, with cells of the same size, and all that follows (ways, stages, pictures, bars) runs on it.
 6. Ground: the heights at the frame go on and come down to the coast, with hills of their own. A range that the frame cuts goes on for about 450 km.
 7. An island that no land takes along is left out of the old map, as on the globe, and drawn without a colour today.
-8. Noise moves the outer coast by a set distance: long bends of 0.04 of the longer side, and short teeth whose size matches real coasts by a number that both have, how far a coast wanders from the same coast smoothed (0.87 cells on real ones, 0.79 made up). Some stretches are ragged and others even. Noise on the number itself, as at first, made gulfs, hooks and ponds wherever that number was flat, and a blind judge took the calmer picture on 10 of 13 maps.
+8. Noise moves the outer coast by a set distance, with bends of all lengths in one spectrum: the longest 0.3 of the longer side, each next one half as long and 0.6 times as strong, down to 2.5 cells. The factor follows the map: how far its own coasts wander near the place where they meet the frame. Two ways before this one lost to a calmer picture in blind pairs (10 and 9 of 13). Noise on the number itself made gulfs, hooks and ponds wherever that number was flat, and a separate band of short teeth made knobs all of one size.
+   The coast is drawn where the ground crosses the sea level between two cells. Beside a made-up coast the heights therefore follow the distance to it (40 m for each cell). Before, they jumped from high to deep and the coast ran along the cells in steps. The measure that shows this is taken from the finished picture: how far the drawn coast lies from its own average line.
    An arm thinner than 0.1 of the longer side ends early, and no island is made up.
 9. A strip of sea along the frame is no coast. A picture with a border has one, and so has the `heights.png` of `gen region`, whose raster leaves the pixels outside the mesh as sea. Three measures together tell a strip from lands that end near the frame: land begins one or more cells behind the frame on more than 12 percent of the rim, on more of it than at the frame itself, and not much of it begins again right behind.
 
@@ -109,5 +110,5 @@ Problem: a map of a region shows a part of its continents. Laid together they we
 
 ### What it will not do
 
-- Say what is really there. Measured on maps cut out of worlds that are known in full (TESTS T-20261222-33).
+- Say what is really there. Measured on maps cut out of worlds that are known in full (TESTS T-20261223-1).
 - Join lands beyond the frame that the map shows apart, or invent new ones there.

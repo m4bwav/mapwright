@@ -18,7 +18,7 @@ import mpw_plates as P
 REACH = 0.38            # land ends this far beyond the frame, as a share of the longer side of the map
 DEEP = 0.12             # further inland than this share the distance from the coast counts no more
 SLOPE = 0.12            # as far as this share beyond the rim a coast keeps its direction,
-LEAN = 4                # which is read off this many cells around the place where it meets the rim
+LEAN = 0.055            # which is read off the map as far as this share around the place where it meets the rim
 CLOSE = 0.14            # gulfs narrower than twice this share are closed: one outer coast around all lands, not a rounded end for each
 CLOSER = 0.3            # as far as this share from where the frame cuts it a land may fill such a gulf
 SWING = 0.05            # how far noise moves the made-up coast in its longest bends, as a share of the longer side,
@@ -27,10 +27,12 @@ FINER = 0.6             # and how much less it moves it in bends half as long, a
 TYPICAL = 0.006         # beside a coast of the map that wanders by this share of the longer side: more beside a ragged one, less beside a calm one
 FOLLOW = 0.4            # how closely
 FINEST = 2.5            # the shortest of these bends, in cells
+SET_IN = 1.5            # a bend has its full strength at its length divided by this from the frame
 SMOOTHED = 0.03         # a coast wanders as far as it lies from the same coast with everything smaller than this share taken out,
 NEARBY = 0.12           # looked at as far as this share from where it meets the rim,
 CALM = 0.0012, 0.009    # and no less or more than these shares count
-WAVE = 0.17             # the longest waves of the crack between two lands
+WAVE = 0.17             # the longest waves of the crack between two lands,
+WIDER = 1.5             # and how much wider it is there than the gap that the fit leaves: real coasts never touch all along
 BESIDE = 0.18           # as far as this share from where the frame cuts it a land may go on along the coast of another,
 AS_WIDE = 1.0           # and no further than so many times the length of that cut
 SHORT = 0.55            # here a land ends this much of REACH earlier and there it does not: no even ring around a map with land on all sides
@@ -38,7 +40,7 @@ BROAD = 0.35            # how long the waves of that are
 THIN = 0.05             # an arm of made-up ground is at least twice this share wide; where it gets thinner it goes on
 STUB = 0.02             # no further than this share,
 CAP = 0.03              # or this share from where the frame cuts its land: a narrow land gets a short end, not none
-CHAIN_KM = 450.0        # a range that the frame cuts goes on about so far
+CHAIN_KM = 600.0        # a range that the frame cuts goes on about so far
 HILLS_KM = 160.0        # hills of its own come up in the made-up land over this distance from the frame
 RISE_M = 300.0          # how high they rise far inland, more or less
 SHORE_M = 40.0          # how high the ground is one cell inside a made-up coast, and how deep the sea one cell outside
@@ -154,8 +156,9 @@ class Grown:
         s = [max(-self.deep, min(self.deep, to_sea[c] - 0.5 * sp if dry[c] else 0.5 * sp - to_land[c])) if known[c] else None for c in range(N)]
         self.known, self.ends = known, ends
         # the rim: known places beside one that is not, with how far inside the coast they lie and which way that grows
-        self.rim, r = [], range(-int(LEAN), int(LEAN) + 1)
-        about = [(i, j) for i in r for j in r if 0 < math.hypot(i, j) <= LEAN]
+        lean = max(2.0, LEAN * long / sp)
+        self.rim, r = [], range(-int(lean), int(lean) + 1)
+        about = [(i, j) for i in r for j in r if 0 < math.hypot(i, j) <= lean]
         for c in range(N):
             if known[c] and any(0 <= o < N and not known[o] for o in (c - 1, c + 1, c - self.nx, c + self.nx)):
                 xx = xy = yy = xv = yv = 0.0            # the plane through the place that fits those around it best
@@ -212,20 +215,22 @@ class Grown:
             low += w
         return min(CALM[1] * self.long, max(CALM[0] * self.long, top / low))
 
-    def wander(self, x, y):
-        """How far noise moves the coast at a place: bends of all lengths, each half as long as the one before and FINER times as strong."""
+    def wander(self, x, y, off):
+        """How far noise moves the coast at a place: bends of all lengths, each half as long as the one before and FINER times as strong. The
+        longer a bend, the further from the frame it sets in, so that a coast first goes on as it left the map."""
         out, a, f, less = 0.0, 2 * SWING * self.long, 1.0 / (BENDS * self.long), FINER * (self.ragged(x, y) / (TYPICAL * self.long)) ** FOLLOW
         for o in range(8):
             if 1.0 / f < FINEST * self.sp:          # finer ones would cut notches of one cell, and the cells give the coast teeth of that size anyway
                 break
-            out += a * (G.vnoise(self.seed + 211 + o * 7919, x * f, y * f) - 0.5)
+            t = min(1.0, SET_IN * off * f)
+            out += a * t * t * (3 - 2 * t) * (G.vnoise(self.seed + 211 + o * 7919, x * f, y * f) - 0.5)
             a, f = a * less, 2 * f
         return out
 
     def half(self, x, y):
         """Half the width of the crack between two lands: here it is a narrow one and there a wide one, and never less than one cell."""
         wave = WAVE * self.long
-        return max(self.sp, 0.5 * self.gap * min(2.0, max(0.7, 1.0 + 2.4 * G.fbm(self.seed + 269, x / wave, y / wave, 1.2, 2))))
+        return max(self.sp, 0.5 * self.gap * min(2.4, max(0.9, WIDER + 2.4 * G.fbm(self.seed + 269, x / wave, y / wave, 1.2, 2))))
 
     def _shape(self, dry):
         """The outer coast before noise moves it: self.depth, how far inside it (less than 0 outside) each place of the grid lies. The
@@ -332,7 +337,7 @@ class Grown:
         a, b = min(self.nx - 2, max(0, int(i // 1))), min(self.ny - 2, max(0, int(j // 1)))
         u, v, c, d = min(1.0, max(0.0, i - a)), min(1.0, max(0.0, j - b)), b * self.nx + a, self.depth
         f = (1 - v) * ((1 - u) * d[c] + u * d[c + 1]) + v * ((1 - u) * d[c + self.nx] + u * d[c + self.nx + 1])
-        f += min(1.0, off / (6 * self.sp)) * self.wander(x, y)
+        f += self.wander(x, y, off)
         if f <= 0:
             return f, -1
         way = []                                    # a crack goes on beyond the rim with bends of its own
@@ -549,8 +554,8 @@ def around(s, M, lab, at, bond, gap, km):
             own = RISE_M * (1.0 - math.exp(-d / 400.0)) * (1.0 + 1.6 * G.fbm(s["seed"] + 229, x * km, y * km, 1 / 700.0, 4))
             far, high = math.exp(-off / CHAIN_KM), chain(L[c], x, y, off / km)
             v = 0.0 if v is None else v + (high - v) * far if high is not None else v
-            v *= 1.0 + 1.5 * new * G.fbm(s["seed"] + 239, x * km, y * km, 1 / 260.0, 4)       # peaks and passes
-            Z[c] = round(max(5.0, v * d / (d + 0.45 * off) + own * new * min(1.0, 0.3 + d / 150.0)), 1)
+            v *= 1.0 + 1.8 * min(1.0, off / (2 * sp * km)) * G.fbm(s["seed"] + 239, x * km, y * km, 1 / 260.0, 4)        # peaks and passes
+            Z[c] = round(max(5.0, v * d / (d + 0.3 * off) + own * new * min(1.0, 0.3 + d / 150.0)), 1)
         else:                                       # a shelf, its slope and the deep sea
             d = to_land[c] * km2
             own = -150.0 - 500.0 * d / 100.0 if d < 100.0 else max(deep, -650.0 + (deep + 650.0) * (d - 100.0) / 150.0)
