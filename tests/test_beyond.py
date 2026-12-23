@@ -51,6 +51,18 @@ class Coasts(unittest.TestCase):
         self.assertEqual(sorted(Y.cut(self.lab, NX, NY)), [0, 1])       # the left one runs off to the left and below, the right one above and below
         self.assertEqual(Y.cut(drawn(NX, NY), NX, NY), {})              # a map of heights is no list of lands: nothing at 0 or more
 
+    def test_a_strip_of_sea_along_the_frame_is_no_coast(self):
+        self.assertEqual(Y.bared(self.both, NX, NY), (self.both, None))         # lands that run off the map, and one side at sea
+        ring = drawn(NX, NY, lambda x, y: math.hypot((x - 15) / 13.0, (y - 20) / 18.0) < 1, lambda x, y: math.hypot((x - 44) / 14.0, (y - 20) / 18.0) < 1)
+        self.assertIsNone(Y.bared(ring, NX, NY)[1])                             # two round islands that come close to it
+        for k in (1, 2):                                                        # a border of 1 and of 2 cells
+            at = [min(c % NX, NX - 1 - c % NX, c // NX, NY - 1 - c // NX) < k for c in range(NX * NY)]
+            z, wide = Y.bared([-1200.0 if a else v for a, v in zip(at, self.both)], NX, NY)
+            self.assertEqual(wide, [k, k, 0, k])
+            self.assertEqual([v for a, v in zip(at, z) if not a], [v for a, v in zip(at, self.both) if not a])
+            self.assertLessEqual(sum((v >= 0) != (o >= 0) for v, o in zip(z, self.both)), 6)
+            self.assertEqual(sorted(Y.cut(B.pieces(z, NX, NY, 1.0, 50.0, None)[0], NX, NY)), [0, 1])
+
     def test_a_land_that_is_cut_along_a_line_goes_on_and_closes(self):
         g = self.g
         for k in (0, 1):
@@ -196,6 +208,19 @@ class Regions(unittest.TestCase):
         code, said = cli("gen", "drift", "--no-beyond", "--out", self.at("no"))
         self.assertNotEqual(code, 0)
         self.assertIn("--no-beyond goes with --back", said)
+
+    def test_a_picture_with_a_border_gives_the_same_lands(self):
+        """The same map with a line of sea all around it, as heights.png of a region has."""
+        self.picture("framed", lambda x, y: min(x, 1 - x, y, 1 - y) > 0.012 and ((y > 0.12 and x < self.strait(y) - 0.09) or (y < 0.8 and self.strait(y) + 0.09 < x)))
+        framed, plain = (B.start(self.at(n))[0] for n in ("framed", "map"))
+        self.assertEqual((framed["bare"], "bare" in plain), ([1, 1, 1, 1], False))
+        z, dj, _ = B.result(framed, 0)
+        self.assertEqual(dj["wide"]["cut"], [0, 1])
+        self.assertAlmostEqual(dj["wide"]["made"], load(self.past, "drift.json")["wide"]["made"], delta=8.0)
+        cli("gen", "drift", "--back", "--parent", self.at("framed"), "--out", self.at("unframed"))
+        self.assertIn("Along its frame the map shows a strip of sea, as a picture with a border does. It is taken for no coast", read(self.at("unframed", "history.txt")))
+        self.assertNotIn("a strip of sea", read(os.path.join(self.past, "history.txt")))
+        self.assertEqual([b for b in B.bars(self.at("unframed"), determinism=False) if not b[1]], [])
 
     def test_a_folder_without_the_key_stays_as_it_was(self):
         s, _ = B.start(self.map)

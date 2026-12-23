@@ -1034,6 +1034,7 @@ def said(folder, beside, cut):
 def start(parent, seed=None, myr=None, speed=None, guess=1, beside=(), cut=(), beyond=True):
     """(all a run follows from, as kept in drift.json; what else the folder needs). beside, cut: as `said` reads them. beyond: whether the
     lands of a region map are completed where its frame cuts them."""
+    import mpw_beyond
     import mpw_pangaea
     from mpw_drift import TOP_SPEED, from_map
     if myr is not None and speed is not None:
@@ -1055,6 +1056,8 @@ def start(parent, seed=None, myr=None, speed=None, guess=1, beside=(), cut=(), b
         got = mpw_pangaea.lands(dict(mesh=w["mesh"], band=w["band"], z=z, plate=w["plate"], globe=mpw_pangaea.DEGREES, **more))
         lab, count, split, boss = got["mesh"], got["count"], got["split"], w["plate"] and mpw_pangaea.welded(w["plate"], M["nx"], M["ny"])
     else:
+        z, bare = mpw_beyond.bared(z, M["nx"], M["ny"])
+        more.update(dict(bare=bare) if bare else {})
         split = lambda lines: pieces(z, M["nx"], M["ny"], M["sp"], w["km"], w["plate"], cut=along(lines, M), scraps=bool(w["plate"]))        # noqa: E731
         lab, count = split(cut)
     for i, line in enumerate(cut):
@@ -1350,6 +1353,8 @@ def tell(d):
         cut = [call[k] for k in dj["wide"]["cut"]]
         out.append("Beyond the map: %s run%s off it. What lies beyond its frame is made up, %.0f percent of all land" % (
             listed(cut) if len(cut) < 4 else "all %d lands" % len(cut) if len(cut) == len(call) else "%d of the %d lands" % (len(cut), len(call)), "s" * (len(cut) == 1), dj["wide"]["made"]))
+    if dj["start"].get("bare"):
+        out.append("Along its frame the map shows a strip of sea, as a picture with a border does. It is taken for no coast")
     nx, ny, lab = dj["start"]["nx"], dj["start"]["ny"], dj["lab"]
     cut = len({k for c, k in enumerate(lab) if k >= 0 and (c < nx or c >= nx * (ny - 1) or c % nx in (0, nx - 1))}) if "globe" not in dj["start"] and "wide" not in dj else 0
     if cut:

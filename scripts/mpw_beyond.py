@@ -27,11 +27,36 @@ EDGE = 0.05             # sea around the lands of the wider map, as a share of i
 LITTLE = 0.005          # a wider map is made only when at least this share of the land is new
 POND = 40               # places of the grid that a sea made up inside a land must have to stay
 MOST_CELLS = 60000      # a wider map has cells of the size of the map it shows, unless that gives more than so many
+BORDER = 0.015          # a strip of sea along the frame that no map meant is at most this share of the longer side wide
+BARE = 0.12             # it is there when land begins right behind it along more than this share of the rim, more often than at the frame itself,
+AFTER = 0.35            # and when next to none begins in as many cells after that: a coast that comes near by its own bend does so step by step
 
 
 def rim(nx, ny):
     """The cells along the frame, in order."""
     return [*range(nx), *(j * nx + nx - 1 for j in range(1, ny)), *(nx * ny - 2 - i for i in range(nx - 1)), *((ny - 2 - j) * nx for j in range(ny - 2))]
+
+
+def bared(z, nx, ny):
+    """(heights, None or the width of the strip in cells: left, top, right, bottom). A picture with a border, or a raster whose map ends a
+    little inside it, gives a strip of sea along the frame, and the lands behind it end as if cut with a ruler. The sea of such a strip
+    takes the ground of the nearest place behind it, so that the lands run off the map again."""
+    deep = max(2, int(round(BORDER * max(nx, ny))))
+    rows = []                                       # for each side: at how many places land begins 0, 1, 2 ... cells from the frame
+    for n, at in ((ny, lambda d, p: p * nx + d), (nx, lambda d, p: d * nx + p), (ny, lambda d, p: p * nx + nx - 1 - d), (nx, lambda d, p: (ny - 1 - d) * nx + p)):
+        first = [next((d for d in range(2 * deep + 1) if z[at(d, p)] >= 0), None) for p in range(n)]
+        rows.append([first.count(d) for d in range(2 * deep + 1)])
+    behind = [sum(r[1:deep + 1]) for r in rows]
+    on = [k for k, n in enumerate((ny, nx, ny, nx)) if behind[k] >= 0.15 * n]
+    if sum(behind) <= BARE * 2 * (nx + ny) or sum(behind) < sum(r[0] for r in rows) or sum(sum(rows[k][deep + 1:]) for k in on) > AFTER * sum(behind[k] for k in on):
+        return z, None
+    wide = [next(d for d in range(deep + 1) if sum(r[:d + 1]) >= 0.9 * sum(r[:deep + 1])) for r in rows]
+    out = z[:]
+    for c, v in enumerate(z):
+        if v < 0:
+            i, j = min(nx - 1 - wide[2], max(wide[0], c % nx)), min(ny - 1 - wide[3], max(wide[1], c // nx))
+            out[c] = z[j * nx + i]
+    return out, wide
 
 
 def cut(lab, nx, ny):

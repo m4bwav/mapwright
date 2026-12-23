@@ -80,12 +80,31 @@ python scripts/mpw.py gen drift --back --parent ocean --out first
 
 ## Third pass: lands that run off a region map
 
-A map of a region shows a part of its continents. What lies beyond the frame is not known, so it has to be made up, and the picture must say which part that is.
+Problem: a map of a region shows a part of its continents. Laid together they were sections with ruler-straight edges, where a map of the past shows whole continents merged. What lies beyond the frame is not known, so it has to be made up, and the picture must say which part that is.
 
-1. A step before the fit turns the parent into a larger map: the same cell size, the frame wider by up to 35 to 40 percent on every side that land touches.
-2. Heights inside the frame are those of the map. Land beyond it grows out of the land at the rim: the nearer the rim, the more it follows it; noise that is 0 at the rim gives it a coast; towards the outer margin it falls to the sea.
-3. The invented part is drawn paler, outside a dashed frame ("your map; beyond it the lands are made up"), and `history.txt` says how much of the land it is.
-4. Names, lakes, marks and plates are carried over.
-5. An option keeps the old way. A new version key, so that folders of `back-1` keep their bytes. The pictures of a flat map then also show islands that the old map leaves out, without a colour, as those of the globe do.
+### Shape
 
-Bars: no seam at the frame (heights and coast run on), the map inside the frame unchanged to the metre, the four bars of the way back, and blind pairs against the cut-off picture.
+- Same command, nothing to ask for. When a land runs off a map of a region, the old map shows it in full, and so does the map of today beside it. `--no-beyond` leaves the lands at the frame. Another `--seed` completes them another way.
+- What is made up is drawn paler, with a dashed line where the frame of the map runs. The story says which lands run off and how much of the land is made up.
+- A map whose lands all end inside its frame runs as before. Folders of the first two versions (`back-1`, `back-2`) keep their bytes; new ones of a region are `back-3`.
+
+### Method
+
+1. The fit comes first and sees the real coasts only. The first plan was to enlarge the map before the fit, but then coasts that somebody made up would decide where the lands lay.
+2. The merged continent is completed, not each land for itself. How far a place lies inside the coast (less than 0 at sea) is known up to the frame. Beyond it the number is carried on from the places at the rim, each weighted by the inverse square of its distance and followed along its slope close by (Shepard 1968). Along a straight rim these weights are the kernel of Poisson's integral, so a land that is cut along a line closes in about a half circle.
+3. The number falls the further out, sooner in one place than in another, and noise gives the coast its run. No land reaches the edge of the wider map or a pole.
+4. A crack between two lands is no coast: it goes on between what was made up on either side, with the gap that the fit leaves.
+5. Every place that was made up goes to the land whose rim pulls it most and whose frame does not show it. It is carried back to today with that land. That gives a wider map of today, with cells of the same size, and all that follows (ways, stages, pictures, bars) runs on it.
+6. Ground: the heights at the frame go on and come down to the coast, with hills of their own.
+7. An island that no land takes along is left out of the old map, as on the globe, and drawn without a colour today.
+
+### Bars
+
+- `check`, one more bar: inside its frame the wider map is the map of today. Of the cells that touch neither a coast nor the frame, 99.9 percent are land or sea as before. Right maps give 100.00; a map that lies two cells off gives 99.85 at most, one cell off 99.77 to 99.97.
+- The other four bars hold on the wider map, so land over land stays within 5 percent at every stage with the made-up parts too.
+- Pictures: blind pairs against the lands cut at the frame, then the owner's page.
+
+### What it will not do
+
+- Say what is really there. Measured on maps cut out of worlds that are known in full (TESTS T-20261222-33).
+- Join lands beyond the frame that the map shows apart, or invent new ones there.
