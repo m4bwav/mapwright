@@ -93,16 +93,18 @@ Problem: a map of a region shows a part of its continents. Laid together they we
 1. The fit comes first and sees the real coasts only. The first plan was to enlarge the map before the fit, but then coasts that somebody made up would decide where the lands lay.
 2. The merged continent is completed, not each land for itself. How far a place lies inside the coast (less than 0 at sea) is known up to the frame. Beyond it the number is carried on from the places at the rim, each weighted by the inverse square of its distance and followed along its slope close by (Shepard 1968). Along a straight rim these weights are the kernel of Poisson's integral, so a land that is cut along a line closes in about a half circle.
 3. The number falls the further out, sooner in one place than in another, and noise gives the coast its run. No land reaches the edge of the wider map or a pole.
-4. A crack between two lands is no coast: it goes on between what was made up on either side, with the gap that the fit leaves.
+4. A crack between two lands is no coast: it goes on between what was made up on either side, with the gap that the fit leaves. The sea that lies beside a land today says only that this land ends there. In the old continent it is left open near the place where the frame cuts another land (within 0.18 of the longer side), so that land goes on along its neighbour's real coast and no gulf opens between them. Only the coasts that the frame cuts pull ground to a land.
 5. Every place that was made up goes to the land whose rim pulls it most and whose frame does not show it. It is carried back to today with that land. That gives a wider map of today, with cells of the same size, and all that follows (ways, stages, pictures, bars) runs on it.
-6. Ground: the heights at the frame go on and come down to the coast, with hills of their own.
+6. Ground: the heights at the frame go on and come down to the coast, with hills of their own. A range that the frame cuts goes on for about 450 km. Small islands stay off the made-up coast.
 7. An island that no land takes along is left out of the old map, as on the globe, and drawn without a colour today.
+8. How rough the made-up coasts are is set by a number that real coasts have too: how far a coast wanders from the same coast smoothed (1.83 cells on real ones, 1.77 made up).
+9. A strip of sea along the frame is no coast. A picture with a border has one, and so has the `heights.png` of `gen region`, whose raster leaves the pixels outside the mesh as sea. Three measures together tell a strip from lands that end near the frame: land begins one or more cells behind the frame on more than 12 percent of the rim, on more of it than at the frame itself, and not much of it begins again right behind.
 
 ### Bars
 
 - `check`, one more bar: inside its frame the wider map is the map of today. Of the cells that touch neither a coast nor the frame, 99.9 percent are land or sea as before. Right maps give 100.00; a map that lies two cells off gives 99.85 at most, one cell off 99.77 to 99.97.
 - The other four bars hold on the wider map, so land over land stays within 5 percent at every stage with the made-up parts too.
-- Pictures: blind pairs against the lands cut at the frame, then the owner's page.
+- Pictures: blind pairs against the lands cut at the frame (13 of 13 for the completed ones), then the owner's page.
 
 ### What it will not do
 

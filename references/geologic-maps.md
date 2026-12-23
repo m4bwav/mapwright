@@ -205,7 +205,7 @@ A map counts as one of the whole globe when it is 360 degrees wide by its shape 
 
 ### Bars and measurements
 
-`check` adds four bars, and a fifth on a map of a region whose lands were completed. The four: every land lies in the old one with its shape and size, at most 5 percent of the land lies over other land at any stage, at least 90 percent of the land is one piece, and the run made again ends with the map of today and gives the same files. Measured (TESTS.md T-20261222-30):
+`check` adds four bars, and a fifth on a map of a region whose lands were completed. The four: every land lies in the old one with its shape and size, at most 5 percent of the land lies over other land at any stage, at least 90 percent of the land is one piece, and the run made again ends with the map of today and gives the same files. The fifth: inside its frame the wider map is your map, so 99.9 percent of the cells off the coasts and the frame are land or sea as before. Measured (TESTS.md T-20261222-30):
 
 - **The Earth.** The lands around the Atlantic, taken from open coast data with the commands alone, close as they do in every atlas. South America comes to lie 236 km from its published place [B1] and turns by the published 30 degrees. No motion on a flat map gets nearer than 210 km, because the published one is a turn on a globe.
 - **Worlds with a hidden past.** In 48 worlds of `gen drift` 114 pairs of lands had torn apart. 80 of them (70 percent) came back to within 300 km of where they had been, 143 km in the median. Pushing every land straight to the others does that for 25 pairs (22 percent), with 731 km in the median.
@@ -218,6 +218,13 @@ On the whole globe (TESTS.md T-20261222-32):
 - **The Earth, coasts alone.** South America goes beside Africa, 520 km from its published place. The other lands do not find theirs: too many coasts of the Earth have changed since. This is what to expect of any map without hints.
 - **The Earth with ten pairs of places and two cuts.** The old continent of every atlas. Over all lands the ground lies 430 km from its published place 200 million years ago [B5], and 2,980 km if the lands had never moved.
 - About 10 to 20 seconds at 16,000 cells, 20 to 45 at 40,000.
+
+On maps of a region (TESTS.md T-20261222-33):
+
+- **Maps cut out of worlds that are known in full.** All 48 together, the made-up land is 0.96 times as large as the real one, and 60 percent of it stands where there is land. On half of the maps it is between 0.6 and 1.4 times as large. So the picture shows how whole continents may have lain together, not what is there.
+- **By eye.** Thirteen maps were shown with their lands completed and with the lands cut at the frame, to a judge who did not know which was which. All 13 verdicts went to the completed ones.
+- **How much is made up.** On these maps 13 to 65 percent of all land, 39 percent on the map of the Atlantic. The more of its continents a map shows, the less.
+- About 15 seconds at 16,000 cells, 7 with `--no-beyond`.
 
 ### What to tell the reader
 
