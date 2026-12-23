@@ -609,11 +609,21 @@ PLAIN, COVER = (222, 219, 211), 0.55    # the ground under the colours of the la
 
 
 def cap(places):
-    """(middle, radius in radians) of about the smallest circle on the globe that holds all the places."""
-    m = unit(tuple(sum(p[i] for p in places) for i in range(3)))
-    for k in range(400):                            # a step toward the farthest one, each a little shorter
-        p = min(places, key=lambda p: dot(m, p))
-        m = unit(tuple(a + (b - a) / (k + 2.0) for a, b in zip(m, p)))
+    """(middle, radius in radians) of about the smallest circle on the globe that holds all the places. Its middle lies opposite the place
+    that is farthest from all of them, also when they reach round most of the globe."""
+    S = rings(2.0)
+    dist, _ = S.spread(sorted({S.at(p) for p in places}))
+    m = unit(tuple(-v for v in S.places[max(range(S.n), key=lambda c: (dist[c], -c))]))
+    some = places[::max(1, len(places) // 1500)]
+    size, worst = math.radians(4.0), min(dot(m, p) for p in some)       # those distances are a little rough: on in ever smaller steps
+    while size > math.radians(0.1):
+        east, north = northing(m)
+        tries = [unit(tuple(a + size * (math.cos(t) * e + math.sin(t) * n) for a, e, n in zip(m, east, north))) for t in (k * math.pi / 4 for k in range(8))]
+        gain, k = max((min(dot(q, p) for p in some), -k) for k, q in enumerate(tries))
+        if gain > worst + 1e-9:
+            worst, m = gain, tries[-k]
+        else:
+            size *= 0.5
     return m, math.acos(max(-1.0, min(1.0, min(dot(m, p) for p in places))))
 
 
@@ -661,7 +671,8 @@ def views(dj, title):
     shapes = []                                     # for each land its rings: [(point of the map, whether the way to the next one runs along the edge of the map)]
     for k in [*range(count)] + [-3] * late:
         shapes.append([calm([(p, any(a and b for a, b in zip(rim(p), rim(q)))) for p, q in zip(r, r[1:] + r[:1])], frame) for r in outline(M, s["z"], dj["lab"], k)])
-    mid, reach = cap([put(g, frame.place(*p)) for g, q in zip(closed, shapes) for r in q for p, _ in r[::3]])       # zip leaves the late islands out
+    mid, reach = cap([put(closed[k], frame.place(x, y)) for x, y, k in zip(M["X"], M["Y"], dj["lab"]) if k >= 0]
+                     + [put(g, frame.place(*p)) for g, q in zip(closed, shapes) for r in q for p, _ in r])       # zip leaves the late islands out
     grow, H = dj["gap_km"] / GAP, 48 + BOARD[0] + gap + 48
     o, taken = [], []
     for side, (view, moves, wide, x0) in enumerate(((Disc(mid, min(math.pi, reach + math.radians(5.0))), closed, BOARD[0], gap),

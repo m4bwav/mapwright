@@ -224,6 +224,16 @@ class Maps(unittest.TestCase):
         self.assertLess(S.far(mid, heart), 150)
         self.assertAlmostEqual(reach * S.R, 3000, delta=60)
         self.assertTrue(all(S.far(mid, p) <= reach * S.R + 1e-6 for p in pts))
+        pts = [p for p in A.rings(6.0).places if S.far(p, heart) < math.radians(150) * S.R]             # most of the globe
+        mid, reach = A.cap(pts)
+        self.assertLess(S.far(mid, heart), 700)
+        self.assertAlmostEqual(math.degrees(reach), 150, delta=6)
+        net = A.rings(6.0)
+        for _ in range(12):                                                             # one to four lands anywhere: no other middle does much better
+            lands = [(S.unit((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))), r.uniform(500, 3500)) for _ in range(r.randint(1, 4))]
+            pts = [p for p in net.places if any(S.far(p, q) < km for q, km in lands)]
+            best = min(max(S.far(m, p) for p in pts) for m in net.places)
+            self.assertLess(A.cap(pts)[1] * S.R, best + 100)
 
 
 class Fits(unittest.TestCase):
@@ -332,6 +342,21 @@ class Folder(unittest.TestCase):
             count[word] = [sum(e.get("class") == "piece" for e in g.iter(SVG + "path")) for g in root.iter(SVG + "svg") if g.get("class")]
             self.assertEqual("islands that the old map leaves out" in page, word == "less")
         self.assertEqual(count, {"whole": [3, 3], "less": [3, 4]})                      # then, now
+
+    def test_the_old_view_keeps_areas_true_wherever_the_lands_lie(self):
+        dj = load(self.past, "drift.json")
+        M, frame = mpw_import.make_mesh(dj["start"]["mesh"]["seed"], *dj["start"]["mesh"]["frame"], dj["start"]["mesh"]["cells"]), A.Frame(dj["start"]["mesh"]["frame"], dj["start"]["band"])
+        true = [sum(math.sqrt(max(0.0, 1 - frame.place(x, y)[2] ** 2)) for x, y, k in zip(M["X"], M["Y"], dj["lab"]) if k == i) for i in range(3)]
+        for apart in (0, 100):                                                          # as they lay, and all round the globe
+            ways = [[[0, 0, 0, dj["myr"]]] if k == 0 and apart else [[*w[0][:2], w[0][2] + apart * k, w[0][3]], *w[1:]] for k, w in enumerate(dj["ways"])]
+            page = ET.fromstring(A.views(dict(dj, ways=ways), "Torn"))
+            seen = {e.get("id"): e.get("d") for e in page.iter(SVG + "path") if e.get("class") == "piece"}
+            size = []
+            for k in range(3):
+                rings = [[tuple(map(float, p.split())) for p in r.strip("MZ").split("L")] for r in seen["land0-%d" % k].split("Z") if r]
+                size.append(abs(sum(a[0] * b[1] - b[0] * a[1] for r in rings for a, b in zip(r, r[1:] + r[:1]))) / 2)
+            for a, b in ((0, 1), (0, 2)):
+                self.assertAlmostEqual(size[a] / size[b] / (true[a] / true[b]), 1.0, delta=0.06, msg=str((apart, size, true)))
 
     def test_the_last_stage_is_the_map_of_today(self):
         s, _ = B.start(self.map)
