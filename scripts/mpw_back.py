@@ -1001,16 +1001,17 @@ def called(names, lab, count, nx, marks=()):
 
 def said(folder, beside, cut):
     """What a person knows of the past: ([[[x, y], [x, y], name, name]] of places that lay side by side, [[[x, y], ...]] lines along which
-    a land comes apart), from 'A+B' and 'X,Y X,Y ...'."""
+    a land comes apart), from 'A+B' and 'X,Y X,Y ...'. One text may hold several, with ; between them."""
     import mpw_bounds
     import mpw_edit
     pairs, lines = [], []
-    for text in beside:
+    each = lambda texts: [t.strip() for text in texts for t in text.split(";") if t.strip() or ";" not in text]      # noqa: E731
+    for text in each(beside):
         a, plus, b = (t.strip() for t in text.partition("+"))
         if not (a and plus and b):
             raise ValueError("--beside wants two places, by name or as x,y in map units: 'Recife+Douala', got %r" % text)
         pairs.append([[round(v, 3) for v in mpw_edit.place(folder, t, ("land", "sea", "ocean"))] for t in (a, b)] + [a, b])
-    for text in cut:
+    for text in each(cut):
         try:
             kind, line = mpw_bounds.parse(text)
         except ValueError:

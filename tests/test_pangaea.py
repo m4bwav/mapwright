@@ -398,6 +398,8 @@ class Folder(unittest.TestCase):
             self.assertNotEqual(code, 0, args)
             self.assertIn(word, said)
             self.assertFalse(os.path.isdir(self.at("no")), args)
+        two, lines = B.said(self.map, ["1,2+3,4; 5,6+7,8;", "9,9+8,8"], ["1,1 2,2; 3,3 4,4 5,5"])         # several in one text
+        self.assertEqual(([e[:2] for e in two], [len(v) for v in lines]), ([[[1, 2], [3, 4]], [[5, 6], [7, 8]], [[9, 9], [8, 8]]], [2, 3]))
         name = next(f["properties"] for f in load(self.map, "features.geojson")["features"] if f["properties"]["kind"] in ("land", "ocean"))
         code, said = cli("gen", "drift", "--back", "--parent", self.map, "--out", self.at("no"), "--beside", "%s+1,1" % name["name"])
         self.assertIn("not a place", said)
