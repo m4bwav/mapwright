@@ -174,9 +174,9 @@ MAP is a world, generated, imported or drifted, or a plate map of one. OLD is an
 The shape of the coasts is all the program goes by. Two options add what a person knows or wants:
 
 - `--beside "Recife+Douala"`: two places that lay side by side, each the name of a town on the map or `x,y` in map units. They come to lie within about 400 km of each other, and the rest is fitted round them. One pair says where a land lay, and a second one far from the first says how it was turned. Give two for each land that must be right.
-- `--cut "684,182 705,154 760,190"`: a line along which a land comes apart, so that a part of it moves on its own, such as India from Asia. It runs through the land from sea to sea. A plate map as MAP says the same for every land at once.
+- `--cut "684,182 705,154 760,190"`: a line along which a land comes apart, so that a part of it moves on its own, such as India from Asia. It runs through the land from sea to sea. A line through a strait sets an island free that would ride with the land beside it (on a whole globe from about 150,000 km2 on). A plate map as MAP says the same for every land at once.
 
-Both can be given as often as needed. The story lists each pair with its distance then and now, and says so when a pair could not be had with the rest.
+Both can be given as often as needed, or once with `;` between several: `--beside "Recife+Douala; Dakar+Hatteras"`. The story lists each pair with its distance then and now, and says so when a pair could not be had with the rest.
 
 ### A map of the whole globe
 
@@ -185,9 +185,9 @@ A map counts as one of the whole globe when it is 360 degrees wide by its shape 
 1. **Cells.** The lands are fitted on cells of one size all over the globe, about 111 km wide, so a land near a pole counts for no more than it is.
 2. **Motions.** A land turns about a pole through the middle of the globe, the way atlases of plate motions write it (latitude, longitude, degrees). It keeps its shape and size wherever it goes. `drift.json` holds these poles. When groups of lands part, each group turns about its own pole, found by least squares [B3].
 3. **The coast.** The main line of each coast is compared: bays and straits narrower than 200 km are filled, and horns narrower than 400 km are left out, since they are younger than the break as a rule.
-4. **Islands.** An island of 120,000 km2 or more rides with the nearest land from up to 2,000 km away, as Madagascar does with Africa. An island that would lie under another land at the break is not there yet.
+4. **Islands.** An island of 120,000 km2 or more rides with the nearest land from up to 2,000 km away, as Madagascar does with Africa. An island that would lie under another land at the break, or that is too far out, is left out of the old map. The globe of today shows it without a colour.
 5. **The old map.** OLD is a map of the whole globe too. Its middle meridian is chosen so that the edge of the map cuts as little land as possible.
-6. **Pictures.** `plates.svg` shows the old lands from above their middle, beside the globe of today, and `history.svg` shows six ovals. Both views keep areas true (Lambert's azimuthal and Hammer's [B4]).
+6. **Pictures.** `plates.svg` shows the old lands from above their middle, beside the globe of today, and `history.svg` shows six ovals. Both views keep areas true (Lambert's azimuthal and Hammer's [B4]). A map of the world draws a coast near a pole out into long steps from west to east, so the pictures smooth it there, by a way that does not shrink the land [B6].
 
 ### Bars and measurements
 
@@ -207,7 +207,7 @@ On the whole globe (TESTS.md T-20261222-32):
 
 ### What to tell the reader
 
-- It is one guess among many. The coasts of a made-up map fit by chance, unless somebody drew them to fit.
+- It is one guess among many. The coasts of a made-up map fit by chance, unless somebody drew them to fit. Lands made of noise, such as those of `gen planet`, have no common past at all: their coasts meet mostly at points, with seas between.
 - Coasts do not tell which lands came from elsewhere. A continent that ran into the others later is laid beside them all the same. With a plate map as MAP, lands that hang together today stay together unless their plates close.
 - Mountains stay on their land, also those that rose after the break.
 - A map of a region is flat. A projection that stretches the lands far from the equator spoils their fit, so give it one that keeps shapes well. A map of the whole globe has to be the plain one, with even steps of latitude and longitude (`project` makes it from others).
@@ -223,3 +223,4 @@ No published method was found that rebuilds an old continent from the coasts of 
 - B3: Davenport's way to the best rotation between two sets of directions, by the largest eigenvector of a matrix of four by four: Markley and Mortari 2000, https://ntrs.nasa.gov/citations/20000034107
 - B4: Snyder and Voxland 1989, An Album of Map Projections, USGS Professional Paper 1453, https://pubs.usgs.gov/publication/pp1453
 - B5: Seton and others 2012, Global continental and ocean basin reconstructions since 200 Ma, Earth-Science Reviews 113, 212-270, https://doi.org/10.1016/j.earscirev.2012.03.002. Its rotations were used for measuring only, and nothing of them is in the program.
+- B6: Taubin 1995, Curve and surface smoothing without shrinkage, Fifth International Conference on Computer Vision, 852-857, https://doi.org/10.1109/ICCV.1995.466848

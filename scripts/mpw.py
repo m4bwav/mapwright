@@ -1737,9 +1737,9 @@ def _drift_parser(gs):
                    "side. A guess, and only one of many")
     x.add_argument("--guess", type=int, default=1, help="with --back: 2 for the next best way to put the lands together, with some land clearly elsewhere, and so on up to 5")
     x.add_argument("--beside", action="append", default=[], metavar="A+B", help="with --back: two places that lay side by side, each the name of a town on the map or x,y "
-                   "in map units. Repeatable; two pairs settle how one land lay to another")
-    x.add_argument("--cut", action="append", default=[], metavar="'X,Y X,Y ...'", help="with --back: a line along which a land comes apart, so that a part of it moves on its own; "
-                   "points in map units, repeatable")
+                   "in map units. Repeatable, or several with ; between them; two pairs settle how one land lay to another")
+    x.add_argument("--cut", action="append", default=[], metavar="'X,Y X,Y ...'", help="with --back: a line along which a land comes apart, so that a part of it moves on its own, "
+                   "or through a strait, so that an island does; points in map units, repeatable or several with ; between them")
     x.add_argument("--myr", type=float, help="million years to run (default 50); with --back how long ago the lands parted (default: as --speed says)")
     x.add_argument("--speed", type=float, help="cm a year of the fastest plate, at most 15 (default 5); with --back of two lands that part (default 4)")
     x.add_argument("--cells", type=int, help="new world: cells (default 16000)")

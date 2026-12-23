@@ -10,7 +10,7 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 Older runs: [TESTS-ARCHIVE.md](TESTS-ARCHIVE.md).
 
-### T-20261222-32 · 2026-12-22 · unittest (tests/), one process per file, and lands put together again on the globe · Windows · RUNS
+### T-20261222-32 · 2026-12-22 · unittest (tests/), one process per file, and lands put together again on the globe · Windows · 798 run, 796 passed, 2 skipped
 - Globes with a known past: one land over 20 to 31 percent of the globe, torn along wavy lines into 4 to 6 parts that turned away from each other group by group, with some land sunk at every coast. 48 of them, on cells of one degree. Ground that lies right means within 600 km of its place beside the best land.
 
 | Way | ground that lies right | globes right in every land | pairs that had touched, within 300 km | median |
@@ -32,6 +32,7 @@ Older runs: [TESTS-ARCHIVE.md](TESTS-ARCHIVE.md).
 
 - The run with eight pairs looked right and was not: Antarctica, Australia and India were turned by 36 to 41 degrees, because one pair says where a land lay and not how it was turned. Its worth was higher than that of the published arrangement (122,978 against 119,148), so no better search would have found the right one. A second pair for Antarctica and one for India settle it.
 - Blind pairs, 8 invented planets, the fit against a straight push in the same drawing, each in both orders by a fresh judge: the fit was chosen 16 of 16 times. Both judges said of all pictures that the coasts mostly meet at points and that the round ice caps, read as land, fit nothing. Lands made of noise have no common past.
+- The ice of `gen planet` leaves a bright rim that reads as land. With the colour of the land alone (`--land-colour "#877d28" --tol 97`) 24 planets come in without it, with 3 to 8 lands each; planet 14 is the example of the wiki.
 - Land over land counted twice as much: 94, 97 and 97 percent of the ground right and 34 globes whole, against 97, 98 and 97 and 37. Three times: 92, 91 and 97, and 31. It stays as it was.
 - Madagascar cut free with a line through its strait and two pairs lies 244 km from its published place beside Africa, but India lies over it. Without pairs it goes to East Asia: a small coast fits in many places.
 - The middle of the old view: the first search put one land inside out over the whole globe on planet 1. It now lies opposite the widest sea and is at most 100 km worse than the best of all middles on 12 random sets of lands.

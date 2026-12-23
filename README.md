@@ -12,7 +12,7 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 130 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 131 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
 **From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Then a map that came in as a picture, with its climates and with plates fitted to its land. Then two maps before and after `edit`. Last row: a map today, what its plates do in fifty million years, the map they leave, and a world made by moving plates from the start.
 
@@ -41,8 +41,8 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Drift"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/drift-map-strip.jpg" width="24%" alt="six stages of its plates over fifty million years"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Drift"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/drift-map-after.jpg" width="24%" alt="the same lands fifty million years later"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Drift"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/drift-strip.jpg" width="24%" alt="a world made by moving plates, in six stages"></a>
-  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Back"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/back-atlantic.jpg" width="24%" alt="the lands around the Atlantic laid together, beside the same lands today"></a>
-  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Back"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/back-atlantic-strip.jpg" width="24%" alt="the Atlantic opening in six stages"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Back"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/back-earth.jpg" width="24%" alt="the continents of the Earth laid together as one, beside the globe of today"></a>
+  <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Back"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/back-earth-strip.jpg" width="24%" alt="the continents of the Earth coming apart in six stages"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Back"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/back-map-cut.jpg" width="24%" alt="the lands of an imported map laid together as one continent"></a>
   <a href="https://github.com/m4bwav/mapwright/wiki/Gallery-Your-Own-Maps-Back"><img src="https://raw.githubusercontent.com/wiki/m4bwav/mapwright/gallery/back-map.jpg" width="24%" alt="that old continent in the fantasy style"></a>
 </p>
@@ -100,7 +100,7 @@ Real places, invented worlds, site maps of invented lots, and game maps and clim
 | A tabletop map | `gen dungeon`, `gen city`, `gen battle`, `gen hexcrawl` | Gridded maps for Foundry and other virtual tabletops, or Tiled, plus a player copy |
 | A geologic map | `gen geology`, `gen tectonic` | Bedrock maps with strike and dip, cross-sections, stratigraphic columns, block diagrams (also as a 3D mesh), plate tectonic maps of a world, or plates fitted to the land of an imported map or drawn by hand |
 | A world with a past, or a map in the far future | `gen drift` | A world whose land was made by its plates moving, or your map some million years on, with a strip of its stages and the reason for every range |
-| The old continent your lands came from | `gen drift --back` | The lands of your map laid together as one, as a map of its own, with a strip of how they came apart |
+| The old continent your lands came from | `gen drift --back` | The lands of your map laid together as one, on the globe when your map shows a whole world, as a map of its own, with a strip of how they came apart |
 | A science fiction setting | `gen sector`, `gen system`, `gen planet`, `gen deck` | Star charts, orbits, planet globes, ship deck plans |
 | A map of a real place | `relief`, `site`, `sky` | Hillshaded relief, parcels over aerial photos and topo sheets, star charts |
 | Help with a map file | `inspect`, `convert`, `measure`, `project`, `trace` | Answers about GeoJSON, GPX, KML, shapefiles and pictures, or the whole map in another projection |

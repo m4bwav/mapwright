@@ -59,21 +59,9 @@ Problem: the first version laid together what lies inside the frame of the map. 
 - Find the past of the Earth from its coasts alone. Only South America comes right without hints, and the documents say so.
 - Complete the lands of a region map beyond its frame. That is the next step of this row.
 
-### To ship 1.44.0
+### Shipped in 1.44.0
 
-State on 2026-12-22. The last full suite passed (797 run, 2 skipped), but BEFORE two late changes: the middle of the old view (`cap` in `scripts/mpw_pangaea.py`) and `;` between several pairs in one `--beside` or `--cut` (`said` in `scripts/mpw_back.py`). Only their own tests ran since.
-
-1. Run the full suite (`ai-docs/tools/suite.py`) and put its count in place of `RUNS` in the heading of T-20261222-32 in TESTS.md. The 52 older folders gave the same bytes before the late changes; run them once more.
-2. Texts not written yet:
-   - `--help`, references/geologic-maps.md and references/cli-generate.md: several pairs in one text with `;`; a `--cut` line through a strait frees an island of 150,000 km2 or more.
-   - references/geologic-maps.md, "Islands" under the whole globe: islands in the way are left out of the old map and drawn without colour on the globe of today. It says "not there yet" now.
-   - The same page: the lands of an invented planet have no common past, so their coasts meet mostly at points. The coast near a pole is drawn smoother, and the invented relief there has no finer detail to the east than to the south.
-   - CHANGELOG C-20261222-32: the same four things.
-3. Wiki: Geologic-Maps (Put the lands back together), Gallery-Your-Own-Maps-Back, Commands, Proof-Bars, Recipe-Format, Import-Maps, Versions, picture counts. The Earth takes the place of the Atlantic, also in the README tiles and on the tile of Gallery-Your-Own-Maps. Draw it again first, since the middle of the view changed.
-4. Second example: an invented planet without ice caps. Import its texture with `--land-colour "#7d7d46" --tol 110 --min-px 300 --lat-top 90 --lat-bottom -90` (ice then counts as sea). This was being tried on seeds 1 to 24 and no picture has been looked at yet.
-5. Pull request, `gh pr checks --watch`, squash-merge, tag, release, remove the worktree.
-6. Then region maps: complete the lands beyond the frame (same cell size, frame wider by up to 35 to 40 percent where land touches it, the invented part paler inside a dashed frame, an option for the old behaviour, a new version key so that `back-1` folders keep their bytes). On flat maps `plates.svg` also leaves far islands out of the map of today; mend it with the same key.
-7. Then close the question `looks-right` of the set `mapwright-past-1` and ask again with the Earth, a planet and a region map.
+The numbers are in TESTS T-20261222-32, the reasons in LEARNINGS L-088 to L-092.
 
 The Earth of the example (names: [w14-earth-names.geojson](../notes/w14-earth-names.geojson); coasts: `fetch` of ne_110m_land.geojson):
 
@@ -82,4 +70,22 @@ python scripts/mpw.py import ne/ne_110m_land.geojson names.geojson --title "The 
 python scripts/mpw.py gen drift --back --parent earth --out pangaea --myr 200 --cut "684.7,181.9 687.5,172.2 694.4,158.3 705.6,154.2 722.2,166.7 744.4,173.6 761.1,172.8 761.1,183.3 755.6,191.7; 600,148.6 611.1,144.4 625,151.4 638.9,163.9 643,168" --beside "Agadir+Halifax; Dakar+Hatteras; North Cape+Danmarkshavn; Bergen+Tasiilaq; Douala+Recife; Maputo+Neumayer; Nacala+Syowa; Albany+Casey; Colombo+Molodyozhnaya; Chittagong+Mirny"
 ```
 
-The scripts that measured all this lie outside the repository in `mapwright-w14-scratch`, beside the worktree. They still name the temporary folder they ran in, so change the paths first.
+The planet of the example has no ice in its outline because only the colour of the land is read:
+
+```sh
+python scripts/mpw.py gen planet --seed 14 --kind ocean --out globe
+python scripts/mpw.py import globe/texture.png --lat-top 90 --lat-bottom -90 --land-colour "#877d28" --tol 97 --min-px 300 --title "The Ocean World" --out ocean
+python scripts/mpw.py gen drift --back --parent ocean --out first
+```
+
+## Third pass: lands that run off a region map
+
+A map of a region shows a part of its continents. What lies beyond the frame is not known, so it has to be made up, and the picture must say which part that is.
+
+1. A step before the fit turns the parent into a larger map: the same cell size, the frame wider by up to 35 to 40 percent on every side that land touches.
+2. Heights inside the frame are those of the map. Land beyond it grows out of the land at the rim: the nearer the rim, the more it follows it; noise that is 0 at the rim gives it a coast; towards the outer margin it falls to the sea.
+3. The invented part is drawn paler, outside a dashed frame ("your map; beyond it the lands are made up"), and `history.txt` says how much of the land it is.
+4. Names, lakes, marks and plates are carried over.
+5. An option keeps the old way. A new version key, so that folders of `back-1` keep their bytes. The pictures of a flat map then also show islands that the old map leaves out, without a colour, as those of the globe do.
+
+Bars: no seam at the frame (heights and coast run on), the map inside the frame unchanged to the metre, the four bars of the way back, and blind pairs against the cut-off picture.
