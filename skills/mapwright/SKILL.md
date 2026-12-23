@@ -3,7 +3,7 @@ name: mapwright
 description: "Cartography for real, fantasy and sci-fi worlds: read, write, find and generate maps. Reads and converts GeoJSON, GPX, KML and shapefiles, finds OpenStreetMap or Overpass data with its licence, measures distance and area, picks a projection, imports existing maps (pictures, heightmaps, Azgaar), grows seeded worlds, regions, cities, dungeons, battle maps, plate tectonic maps, star sectors, planets and ship deck plans. Exports engine heightmaps (Unity, Unreal, Godot, Roblox), Tiled tilemaps, Universal VTT, meshes and PDFs. Use on 'what is in this GPX', 'KML to GeoJSON', 'find OpenStreetMap data for this area', 'make a fantasy continent map', 'import my Azgaar map', 'generate a dungeon for my game', 'deck plan for my sci-fi setting', 'shortest path or chokepoints on my game map', 'export it as a Unity heightmap, Tiled map or dd2vtt', 'refresh mapwright'. Not for code or repository maps (evergreen-map), choropleths (chartwright), 3D models of real places (polywright-capture) or pixel-art tiles (pixelwright)."
 license: MIT
 metadata:
-  version: 1.44.0
+  version: 1.44.1
 ---
 
 # mapwright

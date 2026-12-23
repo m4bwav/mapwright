@@ -331,6 +331,12 @@ class TestProjections(unittest.TestCase):
             mpw.forward("webmercator", 0, 89)
 
 
+class TestOptionValues(unittest.TestCase):
+    def test_a_value_may_start_with_a_minus(self):
+        a = mpw.build_parser().parse_args(["project", "a.png", "-o", "b.png", "--center", "-98,39", "--bounds", "-125,24,-66,50"])
+        self.assertEqual((a.center, a.bounds), ("-98,39", "-125,24,-66,50"))
+
+
 class TestCli(unittest.TestCase):
     def test_doctor_json(self):
         out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "mpw.py"), "doctor", "--json"],

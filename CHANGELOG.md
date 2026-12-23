@@ -6,6 +6,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20261222-33 · 2026-12-22 · 1.44.1: an option value may start with a minus on every Python
+- because: Python before 3.14 refused `--center -98,39` and `--bounds -125,24,-66,50` with "expected one argument": argparse took anything after a minus for an option unless it was a plain number. On 3.14 the same command ran.
+- files: scripts/mpw.py (`_Parser`), tests/test_mpw.py, version fields
+- `--center=-98,39` still works. The references and the wiki write it that way, because it runs on every version.
+
 ### C-20261222-32 · 2026-12-22 · 1.44.0: old continents in full, on the globe
 - because: the way back laid together only what lies inside the frame, so a continent that runs off the map came back as a corner of itself, and the old land looked cut out with scissors (wishlist W14).
 - files: scripts/mpw_globe.py, scripts/mpw_pangaea.py, scripts/mpw_back.py, scripts/mpw_strip.py, scripts/mpw_drift.py, scripts/mpw_edit.py, scripts/mpw_import.py, scripts/mpw.py, tests/test_pangaea.py, tests/test_back.py, tests/test_azgaar.py, references/geologic-maps.md, references/cli-generate.md, references/importing-maps.md, skills/mapwright/SKILL.md, README.md, TESTS.md, LEARNINGS.md, plugin.json, .claude-plugin/plugin.json

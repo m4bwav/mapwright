@@ -14,6 +14,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import sqlite3
 import struct
@@ -22,7 +23,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.44.0"
+VERSION = "1.44.1"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2980,8 +2981,16 @@ def cmd_sheet(a):
 
 
 # ---------------------------------------------------------------- main
+class _Parser(argparse.ArgumentParser):
+    """Python before 3.14 refuses an option value such as -84.4,33.7: anything after a minus had to be a plain number."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._negative_number_matcher = re.compile(r"-\.?\d")
+
+
 def build_parser():
-    p = argparse.ArgumentParser(prog="mpw.py", description="mapwright: read, write, measure and project maps")
+    p = _Parser(prog="mpw.py", description="mapwright: read, write, measure and project maps")
     p.add_argument("--version", action="version", version=VERSION)
     sub = p.add_subparsers(dest="cmd", required=True)
 
