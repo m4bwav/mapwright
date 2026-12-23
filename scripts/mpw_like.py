@@ -37,6 +37,11 @@ LOW = 0.42              # places are kept down to here, to see how far the finds
 GAP = 0.5, 0.85         # the limit lies in the widest gap of the scores between these two
 GAP_LEAST = 0.05        # a narrower gap is none: the template fits a bit of everything
 CLEAR = (0.2, 5), (0.3, 3)        # width of the gap and number of finds with which no other disc needs to be tried
+STEPS = 0.6, 0.85       # where no gap parts them (trees), the limit is looked for between these two
+NEAR = 0.05             # a score so near the limit is in doubt
+COSTS = 3               # clear finds that one in doubt takes away
+SHARE_LEAST = 0.3       # share of the clear finds that has to be left
+SHARE_CLEAR = 0.6, 10   # this share and number of clear finds, and no other disc needs to be tried
 FIRST_LOOK = 0.12       # a third of the rows is looked at first; so much less than the least may come out
 ROUNDS = 4
 APART = 0.4             # of the size: two symbols stand at least so far apart
@@ -356,6 +361,19 @@ def limit(scores, least=2):
     return best[1], (above[-1] if above else 0.0) - (below[0] if below else LOW)
 
 
+def share(scores):
+    """(limit, share, clear finds): the same for symbols of many sizes, whose scores leave no gap. The finds clearly above the limit
+    count, and each one near it, above or below, takes three of them away. The share is what is left of them."""
+    best = 0.0, STEPS[1], 0.0, 0
+    for k in range(int(round((STEPS[1] - STEPS[0]) * 100)) + 1):
+        lim = STEPS[0] + k / 100.0
+        n = sum(1 for v in scores if v >= lim + NEAR)
+        left = n - COSTS * sum(1 for v in scores if abs(v - lim) <= NEAR and v < lim + NEAR)
+        if left > 1 and (left - 1) * (left / float(n)) ** 2 > best[0]:
+            best = (left - 1) * (left / float(n)) ** 2, lim, left / float(n), n
+    return best[1:]
+
+
 def candidates(page, x, y, first=FIRST, sizes=ONE):
     """Every reading of the place, one for each first disc, sort of marks and way of looking: (template, [(score, x, y, size)] down
     to LOW, limit, width of the gap, did it settle, (radius, sort, share of marks))."""
@@ -386,7 +404,7 @@ def candidates(page, x, y, first=FIRST, sizes=ONE):
                 if last and sizes != ONE:
                     t, _, _, _, same, how = last
                     got = page.search(t, LOW, sizes=sizes)
-                    last = (t, got) + limit([p[0] for p in got]) + (same, how)
+                    last = (t, got) + share([p[0] for p in got])[:2] + (same, how)
                 if last:
                     yield last
                 if many >= THREE:
@@ -398,12 +416,16 @@ def alike(page, x, y, r=None, sizes=ONE):
     if not (0 <= x < page.w and 0 <= y < page.h):
         raise Missing("%d,%d lies outside the picture" % (x, y))
     best = None
-    for t, got, lim, width, settled, _ in candidates(page, x, y, (r,) if r else FIRST, sizes):
+    for t, got, lim, part, settled, _ in candidates(page, x, y, (r,) if r else FIRST, sizes):
         found = [p for p in got if p[0] >= lim]
-        v = page.worth(t, len(found)) * width
-        if len(found) > 1 and width >= GAP_LEAST and (best is None or v > best[0]):
+        n = len(found)
+        if sizes == ONE:
+            v, enough = page.worth(t, n) * part, settled and any(part >= a and n >= b for a, b in CLEAR)
+        else:
+            v, enough = n * part ** 3 * math.sqrt(max(1.0, page.worth(t, 2))), part >= SHARE_CLEAR[0] and n >= SHARE_CLEAR[1]
+        if n >= (2 if sizes == ONE else THREE) and part >= (GAP_LEAST if sizes == ONE else SHARE_LEAST) and (best is None or v > best[0]):
             best = v, found, t
-            if settled and any(width >= a and len(found) >= b for a, b in CLEAR):
+            if enough:
                 break
     if best is None:
         raise Missing("nothing else on the picture looks like what stands at %d,%d" % (x, y))
