@@ -52,7 +52,7 @@ Problem: the first version laid together what lies inside the frame of the map. 
 - `check`, the same four bars measured on the ball: a cell lies at most 0.48 cells from where the recorded turn of its land puts it, all lands together keep their size within 1.5 percent or 1,200 over the number of land cells; land over land at most 5 percent; at least 90 percent of the land in one piece, the edge of the map aside; the last stage is the map of today and the run gives the same bytes.
 - Globes with a known past, 16 of them never looked at while the method was made: at least nine tenths of the ground lies right. Measured 97 percent on those 16 and 97 on all 48.
 - The Earth with what people know (pairs of places): on average the ground lies within 1,000 km of its published place 200 million years ago. Measured 429 km, against 2,976 if nothing had moved.
-- Pictures: blind pairs, then the owner's page again.
+- Pictures: blind pairs, then the owner's page again (`mapwright-past-2`, 2026-12-23: whole continents, leave it as it is).
 
 ### What it will not do
 
@@ -106,7 +106,7 @@ Problem: a map of a region shows a part of its continents. Laid together they we
 
 - `check`, one more bar: inside its frame the wider map is the map of today. Of the cells that touch neither a coast nor the frame, 99.9 percent are land or sea as before. Right maps give 100.00; a map that lies two cells off gives 99.85 at most, one cell off 99.77 to 99.97.
 - The other four bars hold on the wider map, so land over land stays within 5 percent at every stage with the made-up parts too.
-- Pictures: blind pairs against the lands cut at the frame (13 of 13 for the completed ones), then the owner's page. The look of the coasts went through four more rounds against the first completed version: 3, 4 and 7 of 13 for the ways that were dropped or mended, 9 of 13 for the one that ships.
+- Pictures: blind pairs against the lands cut at the frame (13 of 13 for the completed ones), then the owner's page (`mapwright-past-2`, 2026-12-23: believable, complete the lands this way). The look of the coasts went through four more rounds against the first completed version: 3, 4 and 7 of 13 for the ways that were dropped or mended, 9 of 13 for the one that ships.
 
 ### What it will not do
 
