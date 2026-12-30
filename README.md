@@ -316,6 +316,10 @@ python scripts/mpw.py check crypt --chokepoints --fair
 python scripts/mpw.py aistyle isles.map --look painted-atlas --host http://127.0.0.1:8188
 ```
 
+## Install
+
+Google Antigravity: `agy plugin install https://github.com/m4bwav/mapwright`.
+
 ## Tests
 
 `python -m unittest discover -s tests`. Distances match Geoscience Australia's Vincenty example and GeographicLib's documented values to a millimetre. The tests need no GPU and no network; `tests/aistyle_grid.py` is the harness that measured the style pass on a real server.
