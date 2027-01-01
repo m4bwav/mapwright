@@ -12,7 +12,7 @@ New to this? Start with [Getting started](https://github.com/m4bwav/mapwright/wi
 
 ## Gallery
 
-Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 131 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
+Real places, invented worlds, site maps of invented lots, and game maps and climate, geologic maps, and 3D maps (bottom row), each made by one `mpw.py` command (the 3D row adds a short matplotlib script). All 135 maps with their commands are on the [Gallery](https://github.com/m4bwav/mapwright/wiki/Gallery) page.
 
 **From maps people already had.** A flat map, the same map with drawn mountains and forests, a picture redrawn in the fantasy style, and a city from another generator. Below them: numbered hexes over a world and a city, and one hex opened into small ones. Then one world picture in three projections, and a finished map moved to a conic. Then a map that came in as a picture, with its climates and with plates fitted to its land. Then two maps before and after `edit`. Last row: a map today, what its plates do in fifty million years, the map they leave, and a world made by moving plates from the start.
 
@@ -200,7 +200,7 @@ python scripts/mpw.py render my-world -o my-world.png --style fantasy
 
 ## What's new in 1.3.0
 
-- **Eight more map types:** `gen nodemap` (roguelike run maps), `gen roomgrid` (room-grid floors), `gen platformer` (side-view levels), `gen wfc` (wave function collapse tiles), `gen skirmish` (fair arenas), `gen metro` (metro diagrams), `gen maze`, and `gen realms` (kingdoms on a world). Each has proof bars and byte-identical regeneration. See [Generate game maps](https://github.com/m4bwav/mapwright/wiki/Generate-Game-Maps).
+- **Eight more map types:** `gen nodemap` (roguelike run maps), `gen roomgrid` (room-grid floors), `gen platformer` (side-view levels), `gen wfc` (wave function collapse tiles; `--share` gives each map a terrain mix of its own), `gen skirmish` (fair arenas), `gen metro` (metro diagrams), `gen maze`, and `gen realms` (kingdoms on a world). Each has proof bars and byte-identical regeneration. See [Generate game maps](https://github.com/m4bwav/mapwright/wiki/Generate-Game-Maps).
 
 ## What's new in 1.1.0
 
