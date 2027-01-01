@@ -2,6 +2,7 @@ import io
 import math
 import os
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -248,3 +249,25 @@ class TestEngrave(unittest.TestCase):
         self.assertEqual(RL.engrave_rows([bytes(30)] * 10, [[-5.0] * 10] * 10, 30.0, 1.0, (0, 0, 0))[1],
                          dict(one=0, cross=0))
         self.assertIsNotNone(flat)
+
+
+class TestCacheFolder(unittest.TestCase):
+    def test_a_new_one_keeps_itself_out_of_git(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            new, mine = os.path.join(tmp, "a", "tiles"), os.path.join(tmp, "mine")
+            os.mkdir(mine)
+            for d in (new, new, mine):
+                RL.cache_dir(d)
+            with open(os.path.join(new, ".gitignore"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "*\n")
+            self.assertEqual(os.listdir(mine), [])
+
+    def test_no_tiles_in_this_repository(self):
+        """200 MB of them were in every install from 1.2.0 to 1.45.0."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if not os.path.exists(os.path.join(root, ".git")):
+            self.skipTest("not a clone")
+        files = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+        big = sum(os.path.getsize(os.path.join(root, f)) for f in files if f and os.path.exists(os.path.join(root, f)))
+        self.assertFalse([f for f in files if f.startswith(".mpw-tiles/")])
+        self.assertLess(big, 12e6)

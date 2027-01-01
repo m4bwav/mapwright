@@ -20,7 +20,7 @@ Since 0.27.0 `export DIR --to player -o FOLDER` (dungeons): a handout copy with 
 | dungeon, square battle | `--nav -o map.nav.json` (0.11.0) | Navigation hand-over: walkable squares merged into rectangles, doors kept separate with lock and one-way info, a portal list; `--agent N` (0.19.0) erodes the walkable set for a body N squares wide, top-left anchor ([games-film-print.md](games-film-print.md) 4.1) |
 | battle, dungeon | `--to png -o map.png` | the grid picture; the only raster export for a hex map |
 | planet, sector | `-o p.png`, `-o s.tab` | sphere texture with `p.sphere.json`; T5 tab file |
-| any | `--to print -o NAME[.pdf or .png] [--paper A4] [--landscape] [--dpi 300] [--bleed 3] [--fit cover]` | PDF and PNG at the paper size plus bleed, crop marks in the bleed |
+| any | `--to print -o NAME[.pdf or .png] [--paper A4] [--landscape] [--dpi 300] [--bleed 3] [--fit cover]` | PDF and PNG at the paper size plus bleed, crop marks in the bleed; WARN when names come out under 6 pt, with the smallest paper on which none does |
 
 - Heightmaps stretch the lowest to the highest height over the whole range. `t.import.json` beside the file gives metres per pixel, min and max height in metres and the numbers to type into the engine. A 1000 km world is past Unity's 100 km limit; the sidecar's `fit` block gives the even shrink.
 - Not verified in the engines: which way Unity reads RAW rows (swapped north and south: `--flip`), the Roblox colour table and 8-bit default, Terrain3D's field names. Say so when handing the files over.
