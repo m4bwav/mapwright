@@ -827,6 +827,15 @@ class TestPrint(Base):
         with self.assertRaises(ValueError):
             X.print_page_svg(svg, (20.0, 20.0), 0.0, True, 10.0)
 
+    def test_kinds_with_a_drawing_of_their_own(self):
+        d = os.path.join(self.tmp, "metro")
+        run_cli("gen", "metro", "--seed", "3", "--out", d)
+        with open(os.path.join(d, "map.svg"), encoding="utf-8") as f:
+            self.assertEqual(X.recipe_svg(d), f.read())
+        self.assertGreater(len(X.page_labels(X.print_page_svg(X.recipe_svg(d), (210.0, 297.0)))), 10)
+        with self.assertRaisesRegex(ValueError, "metro map has one look"):
+            X.recipe_svg(d, "atlas")
+
     def test_label_size_on_the_paper(self):
         """A map is laid out in pixels; what its smallest name comes to in points is decided by the paper."""
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500"><defs><text font-size="1">no</text></defs>'

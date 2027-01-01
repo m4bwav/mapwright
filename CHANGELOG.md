@@ -10,6 +10,7 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 - because: R-20270101-1, T-20270101-1. Rule 14 in cartography-design.md asks for 6 pt in print; nothing looked. The tile cache of `relief` and `site` had been committed with 1.2.0.
 - files: scripts/mpw_export.py (page_labels, label_note), scripts/mpw.py (export prints WARN), scripts/mpw_relief.py and mpw_site.py (cache_dir), .gitignore, .mpw-tiles (removed), tests/test_export.py, tests/test_relief.py, references/cartography-design.md, references/cli-export.md, ai-docs/notes/books.md, version files
 - `export --to print` measures every name at the size of the paper: how many are under 6 pt, the smallest one, and the smallest paper on which none is. It warns and does not fail; the numbers stand in the `.print.json` as `label_sizes`. In `--json` the new bar has `ok: null` when it warns.
+- Ten kinds with a drawing of their own (metro, hexcrawl, maze, nodemap, skirmish, geology and others) print too. They had ended with "No such file: mesh.json", though the reference says any kind prints.
 - Every install since 1.2.0 carried 198 MB of elevation tiles and Natural Earth files nobody asked for. They are out of the repository, a new cache folder keeps itself out of git, and a test holds the size. An old clone keeps them in its history.
 
 ### C-20261223-1 · 2026-12-23 · 1.45.0: old continents in full, on maps of a region

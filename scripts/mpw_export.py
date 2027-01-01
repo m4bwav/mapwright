@@ -1192,6 +1192,12 @@ def recipe_svg(d, style=None):
     if kind in ("sector", "system", "planet", "deck"):
         import mpw_space as S
         return S.render_svg(d, None)
+    own = os.path.join(d, "map.svg")
+    if not os.path.exists(os.path.join(d, "mesh.json")) and os.path.exists(own):   # metro, hexcrawl, maze and kin
+        if style:
+            raise ValueError("a %s map has one look of its own; leave --style out" % kind)
+        with open(own, encoding="utf-8") as f:
+            return f.read()
     import mpw_render as R
     return R.render_svg(d, style or R.DEFAULT_STYLE, None, None)[0]
 
