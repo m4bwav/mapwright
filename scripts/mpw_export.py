@@ -15,6 +15,7 @@ import struct
 import subprocess
 import tempfile
 import zlib
+import xml.etree.ElementTree as ET
 from html import escape as html_escape
 
 import mpw_gen as G
@@ -935,6 +936,7 @@ PAPER_MM = {"A0": (841.0, 1189.0), "A1": (594.0, 841.0), "A2": (420.0, 594.0), "
             "A4": (210.0, 297.0), "A5": (148.0, 210.0), "LETTER": (215.9, 279.4), "LEGAL": (215.9, 355.6),
             "TABLOID": (279.4, 431.8)}
 MAX_PRINT_PX = 16000
+MIN_PRINT_PT = 6.0
 
 
 def paper_size(name, landscape=False):
@@ -1002,6 +1004,67 @@ def print_page_svg(svg, paper, bleed=0.0, marks=True, margin=10.0, fit="contain"
         o.append("</g>")
     o.append("</svg>")
     return "\n".join(o) + "\n"
+
+
+def _svg_scale(el):
+    """How much a transform attribute enlarges what is inside (rotate and translate change nothing)."""
+    k = 1.0
+    for fn, args in re.findall(r"(\w+)\(([^)]*)\)", el.get("transform") or ""):
+        v = [float(x) for x in re.findall(r"-?\d*\.?\d+(?:[eE][-+]?\d+)?", args)]
+        if fn == "scale" and v:
+            k *= abs(v[1] if len(v) > 1 else v[0])
+        elif fn == "matrix" and len(v) == 6:
+            k *= math.hypot(v[2], v[3])
+    return k
+
+
+def page_labels(page):
+    """(size in points, text) of every piece of text on a page SVG in millimetres, smallest first."""
+    out = []
+
+    def walk(el, k, size):
+        tag = el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
+        if tag in ("", "defs", "title", "desc", "metadata", "style") or el.get("display") == "none":
+            return
+        k *= _svg_scale(el)
+        if tag == "svg" and el.get("viewBox") and el.get("width") and size is not None:
+            vw, vh = [float(x) for x in el.get("viewBox").replace(",", " ").split()][2:]
+            kx, ky = float(el.get("width")) / vw, float(el.get("height")) / vh
+            k *= max(kx, ky) if "slice" in (el.get("preserveAspectRatio") or "") else min(kx, ky)
+        own = re.search(r"font-size:\s*([^;]+)", el.get("style") or "")
+        m = re.match(r"^\s*(\d*\.?\d+)(px|em|%)?\s*$", own.group(1) if own else el.get("font-size") or "")
+        if m:
+            size = float(m.group(1)) * {"em": size or 16.0, "%": (size or 16.0) / 100}.get(m.group(2), 1.0)
+        if tag in ("text", "tspan", "textPath") and (el.text or "").strip():
+            out.append((k * (size or 16.0) * 72 / 25.4, el.text.strip()))
+        for c in el:
+            walk(c, k, size or 16.0)
+    walk(ET.fromstring(page.encode("utf-8")), 1.0, None)
+    return sorted(out)
+
+
+def label_note(svg, paper, margin, fit, bleed=0.0):
+    """(what the print bar says about label size, the numbers for the sidecar). 6 pt is the floor of rule 14 in
+    references/cartography-design.md; a map is laid out in pixels, so only the paper decides what that comes to."""
+    got = page_labels(print_page_svg(svg, paper, bleed, False, margin, fit))
+    if not got:
+        return None, None
+    low = [s for s, _ in got if s < MIN_PRINT_PT - 0.005]
+    num = dict(smallest_pt=_r(got[0][0], 2), labels=len(got), under_6_pt=len(low))
+    if not low:
+        return "smallest %.1f pt, %d labels" % (got[0][0], len(got)), num
+    said = "%d of %d labels are under %g pt, the smallest %.1f pt (%s); too small to read on paper" % (
+        len(low), len(got), MIN_PRINT_PT, got[0][0], got[0][1][:30])
+    for name in ("A5", "A4", "A3", "A2", "A1", "A0"):
+        for turn in (False, True):
+            size = paper_size(name, turn)
+            if size[0] * size[1] < paper[0] * paper[1] * 0.99 or size[0] - 2 * margin <= 0:
+                continue
+            best = page_labels(print_page_svg(svg, size, bleed, False, margin, fit))[0][0]
+            if best >= MIN_PRINT_PT - 0.005:
+                num["fits_on"] = name + (" --landscape" if turn else "")
+                return said + "; --paper %s makes the smallest %.1f pt" % (num["fits_on"], best), num
+    return said + "; no paper up to A0 is enough, so print a part of the map or a style with larger names", num
 
 
 _PDF_NUM = rb"(-?\d*\.?\d+)"
@@ -1129,6 +1192,12 @@ def recipe_svg(d, style=None):
     if kind in ("sector", "system", "planet", "deck"):
         import mpw_space as S
         return S.render_svg(d, None)
+    own = os.path.join(d, "map.svg")
+    if not os.path.exists(os.path.join(d, "mesh.json")) and os.path.exists(own):   # metro, hexcrawl, maze and kin
+        if style:
+            raise ValueError("a %s map has one look of its own; leave --style out" % kind)
+        with open(own, encoding="utf-8") as f:
+            return f.read()
     import mpw_render as R
     return R.render_svg(d, style or R.DEFAULT_STYLE, None, None)[0]
 
@@ -1155,7 +1224,9 @@ def export_print(d, out, version, paper="A4", landscape=False, dpi=300, bleed=0.
     if not browser:
         raise RuntimeError("print export needs Chrome or Edge (headless) and none was found (`mpw.py doctor`); "
                            "skipped. `render DIR -o map.svg` still works")
-    page = print_page_svg(recipe_svg(d, style), (pw, ph), bleed, marks, margin, fit)
+    svg = recipe_svg(d, style)
+    page = print_page_svg(svg, (pw, ph), bleed, marks, margin, fit)
+    said, sizes = label_note(svg, (pw, ph), margin, fit, bleed)
     title = P.load(d, "recipe.json").get("name") or os.path.basename(os.path.abspath(d))
     stem = out if ext == "" else _stem(out)
     files, bars = [], []
@@ -1218,13 +1289,15 @@ def export_print(d, out, version, paper="A4", landscape=False, dpi=300, bleed=0.
                 trim_box_pt=[_r(bleed / 25.4 * 72, 3), _r(bleed / 25.4 * 72, 3), _r((bleed + pw) / 25.4 * 72, 3),
                              _r((bleed + ph) / 25.4 * 72, 3)],
                 crop_marks=bool(bleed > 0 and marks), fit=fit, margin_mm=margin if fit == "contain" else 0.0,
-                files=[os.path.basename(p) for p in files],
+                files=[os.path.basename(p) for p in files], label_sizes=sizes,
                 notes=["Colour is RGB; ask the printer for their CMYK profile and convert there.",
                        "The PDF sets MediaBox, BleedBox and TrimBox; it is not PDF/X (no output intent, RGB). "
                        "trim_box_pt is measured from the page's lower left corner.",
                        "Crop marks sit inside the bleed, on the trim lines, and are cut off with it.",
                        "fit contain keeps the whole map inside the margin and fills the rest with the map's "
                        "background; fit cover scales the map over the bleed and crops what does not fit."])
+    if said:
+        bars.append(("print: every label is at least 6 pt", None if sizes["under_6_pt"] else True, said))
     sj = stem + ".print.json"
     _dump(sj, side)
     files.append(sj)

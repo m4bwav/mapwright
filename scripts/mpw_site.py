@@ -133,6 +133,7 @@ def get_imagery_tile(src, z, x, y, cache, fetch=None):
         time.sleep(0.03)
     if not data[:3] == b"\xff\xd8\xff" and not data[:8] == b"\x89PNG\r\n\x1a\n":
         raise RuntimeError("imagery tile %d/%d/%d from %s is not an image" % (z, x, y, src))
+    RL.cache_dir(cache)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
         f.write(data)

@@ -60,6 +60,11 @@ Best sources (primary first): <official docs / changelog / official forums of th
 
 Newest first. One entry per material finding; a quiet refresh gets one entry saying so. `Track` is subject, tooling, practice, or testing.
 
+### R-20270101-1 · 2027-01-01 · Type size has a meaning only where the map is seen (Anthamatten) (m 0.3)
+- Peter Anthamatten, *How to Make Maps* (2021), ch. 4: a size in points is a promise about the paper or the wall it is read from; he gives 6 pt on a page and 18 pt on a slide, rules of thumb. The 6 pt were in rule 14 already, unchecked.
+- Own check on seven kinds of map, one seed each: on A5 the smallest name came to 1.9 to 5.1 pt, and in most of them nearly every name was under 6 pt. A4 landscape mended two, `--fit cover` on A4 all, at the price of what it cuts off.
+- Applied: C-20270101-1
+
 ### R-20261218-1 · 2026-12-18 · GeoParquet 2.0 native types; FMG desktop builds; Mapbox agent skills (m 0.3)
 - Summary: GeoParquet 2.0 (2026-11-05) moves geometry to native Parquet GEOMETRY/GEOGRAPHY logical types, CRS on the column, removes GeoArrow encodings, bbox covering optional; the formats reference described 1.1 only. Azgaar FMG v1.161-1.162 (Dec 2026) ship desktop installers (Windows, Mac, Linux) and a State Editor; `.map` import path unchanged. PMTiles: no release since v3 spec (CLI unchanged). Tooling: Mapbox publishes official agent skills (`mapbox/mapbox-agent-skills`, incl. `mapbox-cartography`), and CARTO pairs a builder-maps skill with its MCP server: point-level, real-world vendor maps only. Practice and testing: nothing new.
 - Sources: https://github.com/opengeospatial/geoparquet/releases/tag/v2.0.0, https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.162.0, https://docs.mapbox.com/location-ai/agent-skills.md

@@ -14,10 +14,11 @@ Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (se
 | Elements of Cartography (6th ed., 1995) | Arthur H. Robinson and others | wanted | The classic textbook: generalisation, symbols, lettering |
 | Thematic Cartography and Geovisualization (4th ed., CRC, 2022) | Terry Slocum, Robert McMaster, Fritz Kessler, Hugh Howard | wanted | Statistical maps; settles the edge with chartwright |
 | Cartography: Visualization of Geospatial Data (4th ed., CRC, 2020) | Menno-Jan Kraak, Ferjan Ormeling | wanted | Compact European textbook, strong on generalisation and data |
-| Designing Better Maps (2nd ed., Esri Press, 2016) | Cynthia Brewer | wanted | Practical layout, type and colour rules (ColorBrewer author) |
+| Designing Better Maps (2nd ed., Esri Press, 2016) | Cynthia Brewer | distilled 2026-11-14 | Practical layout, type and colour rules (ColorBrewer author) |
 | Making Maps: A Visual Guide to Map Design for GIS (3rd ed., 2016) | John Krygier, Denis Wood | wanted | Rules shown by example, easy to turn into checks |
 | GIS Cartography: A Guide to Effective Map Design (3rd ed., CRC, 2020) | Gretchen Peterson | wanted | Map design inside GIS tools, checklists |
-| Principles of Map Design (Guilford, 2010) | Judith Tyner | wanted | Type placement, layout and symbol rules in one textbook |
+| Principles of Map Design (Guilford, 2010) | Judith Tyner | distilled 2026-11-14 | Type placement, layout and symbol rules in one textbook |
+| How to Make Maps (Routledge, 2021) | Peter Anthamatten | distilled 2027-01-01 | Undergraduate textbook; gave the check on label size at the paper size |
 | Map Use: Reading, Analysis, Interpretation (latest ed. per OL 2025) | A. Jon Kimerling and others | wanted | The reading side: how people read and measure maps |
 | How to Lie with Maps (3rd ed., 2018) | Mark Monmonier | distilled 2026-11-15 from the 1st ed. (1991), the edition read; 3rd ed. still wanted for its chapters on image and online maps | What maps distort, on purpose or not |
 | Map Generalization: Making Rules for Knowledge Representation (1991) | Barbara Buttenfield, Robert McMaster (eds.) | wanted | Rule-based simplification and label decisions for code |
@@ -29,7 +30,7 @@ Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (se
 | Map Projections: A Working Manual (USGS PP 1395, 1987) | John P. Snyder | free online: https://pubs.usgs.gov/publication/pp1395 | Formulas and test values for the projections |
 | Flattening the Earth (Chicago, 1993) | John P. Snyder | wanted | History of projections and what each was for |
 | Geocomputation with Python (CRC, 2025) | Michael Dorman, Anita Graser, Jakub Nowosad, Robin Lovelace | free online: https://py.geocompx.org | Current open-source geodata practice |
-| Geographic Information Science and Systems (4th ed., Wiley, 2015) | Paul Longley, Michael Goodchild, David Maguire, David Rhind | wanted | The GIS textbook: data models, analysis, error (title corrected) |
+| Geographic Information Science and Systems (4th ed., Wiley, 2015) | Paul Longley, Michael Goodchild, David Maguire, David Rhind | distilled 2026-11-14 | The GIS textbook: data models, analysis, error (title corrected) |
 
 ## History of maps
 
@@ -37,7 +38,7 @@ Written 2026-11-14 from memory, then checked 2026-11-14 against Open Library (se
 |---|---|---|---|
 | The History of Cartography (Chicago, 1987-) | J. B. Harley, David Woodward and successors (eds.) | free online (vols 1-3): https://press.uchicago.edu/books/HOC/index.html; vol. 1 distilled in part 2026-11-15 (ch. 11, 13, 14, 18, 19, 20) | The reference history |
 | The Map Reader: Theories of Mapping Practice and Cartographic Representation (Wiley, 2011) | Martin Dodge, Rob Kitchin, Chris Perkins (eds.) | wanted | Key cartography papers in one volume |
-| A History of the World in Twelve Maps (2012) | Jerry Brotton | wanted | Short history through famous maps |
+| A History of the World in Twelve Maps (2012) | Jerry Brotton | distilled 2026-11-14 | Short history through famous maps |
 
 Dropped: On the Map (Simon Garfield) - popular anecdotes, nothing Brotton and the Chicago history do not cover better.
 
@@ -46,7 +47,7 @@ Dropped: On the Map (Simon Garfield) - popular anecdotes, nothing Brotton and th
 | Title | Author | Status | Why |
 |---|---|---|---|
 | Geosystems (11th ed., Pearson, 2022) | Robert Christopherson, Ginger Birkeland and others | notes 2026-11-16 from the 10th ed. | Climate, landforms, rivers, biomes in one textbook |
-| Fundamentals of Geomorphology (5th ed., Routledge, 2022) | Richard Huggett | wanted | How terrain forms and erodes |
+| Fundamentals of Geomorphology (5th ed., Routledge, 2022) | Richard Huggett | distilled 2026-11-14 | How terrain forms and erodes |
 
 ## Procedural generation
 
@@ -61,9 +62,9 @@ Dropped: On the Map (Simon Garfield) - popular anecdotes, nothing Brotton and th
 | Title | Author | Status | Why |
 |---|---|---|---|
 | How to Draw Fantasy Art and RPG Maps (2015) | Jared Blando | wanted | Step-by-step hand-drawn symbols and layout |
-| Fantasy Mapmaker (2019) | Jared Blando | wanted | Cities and towns in the same style |
-| The Writer's Map: An Atlas of Imaginary Lands (2018) | Huw Lewis-Jones (ed.) | wanted | How authors and illustrators use maps in stories |
-| The Atlas of Middle-earth (rev. ed. 1991) | Karen Wynn Fonstad | wanted | A trained cartographer mapping an invented world |
+| Fantasy Mapmaker (2019) | Jared Blando | distilled 2026-11-14 | Cities and towns in the same style |
+| The Writer's Map: An Atlas of Imaginary Lands (2018) | Huw Lewis-Jones (ed.) | distilled 2026-11-14 | How authors and illustrators use maps in stories |
+| The Atlas of Middle-earth (rev. ed. 1991) | Karen Wynn Fonstad | distilled 2026-11-14 | A trained cartographer mapping an invented world |
 | An Atlas of Fantasy (rev. ed. 1979) | J. B. Post | wanted | Survey of published imaginary maps and styles |
 | The Planet Construction Kit (2010) | Mark Rosenfelder | notes 2026-11-16 | Worldbuilding with geography, climate and maps |
 
@@ -71,7 +72,7 @@ Dropped: On the Map (Simon Garfield) - popular anecdotes, nothing Brotton and th
 
 | Title | Author | Status | Why |
 |---|---|---|---|
-| World-Building (Writer's Digest, 1996) | Stephen L. Gillett | wanted | Designing believable planets and systems |
+| World-Building (Writer's Digest, 1996) | Stephen L. Gillett | distilled 2026-11-14 | Designing believable planets and systems |
 | GURPS Space (4th ed., 2006) | Jon F. Zeigler, James L. Cambias | wanted | A worked star system and planet generator |
 | Traveller World Builder's Handbook (Mongoose, 2023) | Mongoose Traveller line | notes 2026-11-16 (tables private use only) | Sector, system and world generation rules and formats |
 | Star Maps: History, Artistry, and Cartography (3rd ed., Springer, 2019) | Nick Kanas | notes 2026-11-16 | How the sky has been mapped |

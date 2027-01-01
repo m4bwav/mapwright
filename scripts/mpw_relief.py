@@ -116,6 +116,15 @@ def decode_terrarium(rows):
     return out
 
 
+def cache_dir(cache):
+    """Make the cache folder. A new one keeps itself out of git: 200 MB of tiles once went into this repository with
+    a commit. A folder that was there already is the user's, so nothing is written into it."""
+    if not os.path.isdir(cache):
+        os.makedirs(cache)
+        with open(os.path.join(cache, ".gitignore"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("*\n")
+
+
 def _tile_rgb(z, x, y, cache, fetch=None):
     """Raw RGB bytes (256 x 256 x 3) of one tile. The decoded pixels are kept next to the PNG as
     zlib-compressed .rgb so a second run skips the slow pure-Python PNG unfilter."""
@@ -135,7 +144,7 @@ def _tile_rgb(z, x, y, cache, fetch=None):
             time.sleep(0.05)
         else:
             data = fetch(z, x, y)
-        os.makedirs(cache, exist_ok=True)
+        cache_dir(cache)
         with open(path, "wb") as f:
             f.write(data)
     with open(path, "rb") as f:
@@ -623,6 +632,7 @@ def ne_files(name, scale, cache, ne_fetch=None):
                 data = f.read()
         else:
             data = ne_fetch(name)
+        cache_dir(cache)
         os.makedirs(d, exist_ok=True)
         with open(zpath, "wb") as f:
             f.write(data)

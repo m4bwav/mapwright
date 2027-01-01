@@ -827,6 +827,34 @@ class TestPrint(Base):
         with self.assertRaises(ValueError):
             X.print_page_svg(svg, (20.0, 20.0), 0.0, True, 10.0)
 
+    def test_kinds_with_a_drawing_of_their_own(self):
+        d = os.path.join(self.tmp, "metro")
+        run_cli("gen", "metro", "--seed", "3", "--out", d)
+        with open(os.path.join(d, "map.svg"), encoding="utf-8") as f:
+            self.assertEqual(X.recipe_svg(d), f.read())
+        self.assertGreater(len(X.page_labels(X.print_page_svg(X.recipe_svg(d), (210.0, 297.0)))), 10)
+        with self.assertRaisesRegex(ValueError, "metro map has one look"):
+            X.recipe_svg(d, "atlas")
+
+    def test_label_size_on_the_paper(self):
+        """A map is laid out in pixels; what its smallest name comes to in points is decided by the paper."""
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500"><defs><text font-size="1">no</text></defs>'
+               '<g class="labels" font-size="20"><text>Big</text><text font-size="10">Small</text><text style="font-size: 0.4em">Em</text>'
+               '<text font-size="5"> </text><text display="none" font-size="2">hidden</text>'
+               '<g transform="translate(3 4) scale(0.25)"><text font-size="28px">Seven<tspan font-size="50%">Half</tspan></text></g>'
+               '<g transform="rotate(90)"><text>Turned</text></g></g></svg>')
+        mm = 190 / 1000 * 72 / 25.4                                    # A4 less two margins over the width of the map
+        got = X.page_labels(X.print_page_svg(svg, (210.0, 297.0), 3.0))
+        self.assertEqual([t for _, t in got], ["Half", "Seven", "Em", "Small", "Big", "Turned"])
+        for (size, _), px in zip(got, (3.5, 7, 8, 10, 20, 20)):
+            self.assertAlmostEqual(size, px * mm, places=3)
+        said, num = X.label_note(svg, (210.0, 297.0), 10.0, "contain")
+        self.assertEqual((num["labels"], num["under_6_pt"], num["fits_on"]), (6, 4, "A1 --landscape"))
+        self.assertIn("4 of 6 labels are under 6 pt, the smallest 1.9 pt (Half)", said)
+        self.assertEqual(X.label_note(svg, (594.0, 841.0), 10.0, "cover")[1], dict(smallest_pt=16.69, labels=6, under_6_pt=0))
+        self.assertIn("no paper up to A0", X.label_note(svg.replace("50%", "5%"), (210.0, 297.0), 10.0, "contain")[0])
+        self.assertEqual(X.label_note('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><text font-size="3"/></svg>', (210.0, 297.0), 10.0, "contain"), (None, None))
+
     def test_pdf_boxes_by_incremental_update(self):
         src = tiny_pdf(614.0, 860.88)                                # a browser page a little larger than asked
         self.assertEqual(X.pdf_pages(src)[0]["MediaBox"], (0.0, 0.0, 614.0, 860.88))
@@ -884,6 +912,8 @@ class TestPrint(Base):
         self.assertEqual(len(X.pdf_pages(pdf)), 1)
         sd = load_json(stem + ".print.json")
         self.assertEqual((sd["page_px"], sd["page_mm"], sd["crop_marks"]), ([2551, 3579], [216.0, 303.0], True))
+        self.assertEqual([b[1] for b in bars], [True, True, True, True])
+        self.assertEqual(sd["label_sizes"]["under_6_pt"], 0)
 
     @unittest.skipUnless(BROWSER, "print export needs Chrome or Edge")
     def test_letter_landscape_and_custom(self):
@@ -896,6 +926,7 @@ class TestPrint(Base):
         txt = run_cli("export", self.dg, "--to", "print", "-o", out, "--paper", "150x100", "--dpi", "127",
                       "--bleed", "2", "--fit", "cover")
         self.assertNotIn("FAIL", txt)
+        self.assertIn("WARN: print: every label is at least 6 pt", txt)
         self.assertEqual(struct.unpack(">II", rb(out)[16:24]), (770, 520))   # 154 x 104 mm at 127 dpi = 5 px per mm
 
 

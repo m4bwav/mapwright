@@ -10,6 +10,9 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 Older runs: [TESTS-ARCHIVE.md](TESTS-ARCHIVE.md).
 
+### T-20270101-1 · 2027-01-01 · label size in print against the PDF · Windows
+- World, dungeon, city, battle, sector, planet and system maps, one seed each, on A5, A4 landscape with bleed, and A4 `--fit cover`: 21 files read back with PyMuPDF. The smallest size on the page agreed within 0.01 pt in 19 of 21; in the other two `cover` cuts the smallest names off, and the command says a size smaller than what is left.
+
 ### T-20261223-1 · 2026-12-23 · unittest (tests/), one process per file, and lands completed beyond the frame · Windows · 827 run, 825 passed, 2 skipped
 - Maps with a known surrounding: 48 windows, each cut out of another world of `gen drift --seed` and imported alone (16,000 cells). In 47 of them the frame cuts lands that move. All bars pass. Made up: 10 to 65 percent of all land. Land over land: 1.6 percent at most.
 - What is made up against what is there, beyond the frame. The first way took the sea of today beside a land for known sea in the old continent as well. The way that ships leaves it open where the frame cuts another land close by, and draws one outer coast around all lands:

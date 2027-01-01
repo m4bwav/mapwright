@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.45.0"
+VERSION = "1.46.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -2764,7 +2764,7 @@ def cmd_export(a):
         print(json.dumps(dict(files=files, bars=[dict(name=n, ok=ok, detail=det) for n, ok, det in bars]), indent=1))
     else:
         for name, ok, detail in bars:
-            print("%s: %s (%s)" % ("PASS" if ok else "FAIL", name, detail))
+            print("%s: %s (%s)" % ("WARN" if ok is None else "PASS" if ok else "FAIL", name, detail))
         print("wrote %s" % ", ".join(files))
     if any(b[1] is False for b in bars):
         sys.exit(1)
