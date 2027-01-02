@@ -6,6 +6,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `f
 
 ## Unreleased
 
+### C-20270101-2 · 2027-01-01 · 1.47.0: `site --base street` puts the outlines on a street map
+- because: a report of land sites needed a map that shows where each site is in its area. `--base topo` is an elevation tint with no roads or names, and an aerial photo two miles across names nothing.
+- files: scripts/mpw_site.py (STREET, TILES, site_svg, VIEWS, ALL_VIEWS), scripts/mpw.py (site --base), tests/test_site.py, references/site-maps.md, references/cli-render.md, skills/mapwright/SKILL.md, version files
+- `site --base street` draws the outlines over USGS Topo tiles from The National Map: roads, street and place names, water and county lines, in the public domain, for the United States only. Outlines and labels are dark, as on the topo sheet. `--views` takes `street` by name; `--views all` still writes the same three sheets.
+- The map stops at zoom 16 (about 2 m a pixel). Framed tighter than that it warns and says to widen `--bbox` or use the aerial base for the lot itself.
+
 ### C-20270101-1 · 2027-01-01 · 1.46.0: names too small to read on paper are named, and the repository is 200 MB smaller
 - because: R-20270101-1, T-20270101-1. Rule 14 in cartography-design.md asks for 6 pt in print; nothing looked. The tile cache of `relief` and `site` had been committed with 1.2.0.
 - files: scripts/mpw_export.py (page_labels, label_note), scripts/mpw.py (export prints WARN), scripts/mpw_relief.py and mpw_site.py (cache_dir), .gitignore, .mpw-tiles (removed), tests/test_export.py, tests/test_relief.py, references/cartography-design.md, references/cli-export.md, ai-docs/notes/books.md, version files
