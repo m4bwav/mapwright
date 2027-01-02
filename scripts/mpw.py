@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-VERSION = "1.46.0"
+VERSION = "1.47.0"
 
 # ---------------------------------------------------------------- ellipsoids
 ELLIPSOIDS = {
@@ -3574,14 +3574,16 @@ def build_parser():
     s.set_defaults(fn=cmd_relief)
 
     s = sub.add_parser("site", help="site map: parcels or other GeoJSON polygons outlined over an aerial photo "
-                       "(--base aerial) or a topographic sheet with contours and elevation key (--base topo); "
+                       "(--base aerial), a topographic sheet with contours and elevation key (--base topo) or a street map "
+                       "with roads and names (--base street, United States only); "
                        "--views all writes the aerial, topo and aerial-with-contours sheets in one run")
     s.add_argument("--geojson", required=True, help="Polygon/MultiPolygon features; properties label, role, color")
     s.add_argument("-o", "--out", required=True, help="with --views, the name each sheet's tag is added to: "
                    "lots.png gives lots-aerial.png, lots-topo.png, lots-aerial-contours.png")
-    s.add_argument("--base", choices=["aerial", "topo"], help="one sheet: aerial (default) or topo")
+    s.add_argument("--base", choices=["aerial", "topo", "street"],
+                   help="one sheet: aerial (default), topo (elevation, no roads) or street (roads and names)")
     s.add_argument("--views", help="several sheets on one frame from one run: all, or a comma list of "
-                   "aerial, topo, aerial-contours")
+                   "aerial, topo, aerial-contours, street")
     s.add_argument("--imagery", default="esri", choices=["esri", "usgs"], help="aerial source (default esri)")
     s.add_argument("--contours", action=argparse.BooleanOptionalAction, default=None,
                    help="contour lines (default on for topo, off for aerial)")

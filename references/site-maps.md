@@ -10,6 +10,7 @@ Scope: maps of one piece of land at lot scale, for a listing, a site review or a
 |---|---|---|---|
 | Aerial | `site --base aerial` | Outlines over an aerial photo | What is on the ground now: buildings, trees, paving, access |
 | Topo | `site --base topo` | Outlines over an elevation tint with hillshade, contours labelled in feet and an elevation key | Slope, high and low ground, where water runs |
+| Street | `site --base street --bbox W,S,E,N` | Outlines over a street map: roads, street and place names, water, county lines (USGS Topo, public domain, United States only) | Where the site is in its area: the way in, the highways, the next town. The topo sheet has no roads or names on it |
 | Aerial with contours | `site --base aerial --contours` | The photo with contour lines drawn on it | Slope read against what is on the ground |
 | All three at once | `site --views all` | The three sheets above on one frame | A site pack: the sheets overlay each other exactly |
 | Assemblage | `site` with a `color` on each lot | Several lots, each in its own colour | Lots held by different owners, phases, or keep and sell pieces |
@@ -64,5 +65,5 @@ For the map that shows where the site sits, use `relief` with a places file (`na
 ## Limits
 
 - Contour labels sit level; they do not follow the line.
-- No roads, street names, flood zones, zoning or utilities are drawn. Add those as your own polygons, or in a GIS.
+- Roads and street names are drawn on the street base only. Flood zones, zoning and utilities are not drawn on any sheet. Add those as your own polygons, or in a GIS.
 - One frame per run. For a sheet per lot, run the command once per file.

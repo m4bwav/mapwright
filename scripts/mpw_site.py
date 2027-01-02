@@ -39,6 +39,10 @@ IMAGERY = {
     "usgs": ("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
              16, "Imagery: USGS The National Map (public domain)"),
 }
+# A street map for the street base: roads, street and place names, water, county lines. United States only.
+STREET = ("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}",
+          16, "Map: USGS The National Map (public domain)")
+TILES = dict(IMAGERY, street=STREET)
 ROLE = {"subject": ("#ffd400", 4.0), "context": ("#ffffff", 1.6)}
 TOPO_ROLE = {"subject": ("#c4161c", 3.2), "context": ("#3a3a3a", 1.2)}
 SANS = RL.SANS
@@ -119,7 +123,7 @@ def imagery_zoom(bbox, width, maxz):
 
 
 def get_imagery_tile(src, z, x, y, cache, fetch=None):
-    url, _, _ = IMAGERY[src]
+    url, _, _ = TILES[src]
     path = os.path.join(cache, "img-%s" % src, "%d_%d_%d.jpg" % (z, x, y))
     if os.path.exists(path):
         with open(path, "rb") as f:
@@ -302,9 +306,9 @@ def topo_raster(rows, m_per_px, lo, hi):
 def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=None, imagery="esri",
              contours=None, interval_ft=None, cache=".mpw-tiles", fetch=None, img_fetch=None,
              outlines=None):
-    """Return (svg, info). base is 'aerial' or 'topo'; contours defaults on for topo, off for aerial."""
-    if base not in ("aerial", "topo"):
-        raise ValueError("--base wants aerial or topo")
+    """Return (svg, info). base is 'aerial', 'topo' or 'street'; contours defaults on for topo, off for the others."""
+    if base not in ("aerial", "topo", "street"):
+        raise ValueError("--base wants aerial, topo or street")
     if imagery not in IMAGERY:
         raise ValueError("--imagery wants %s" % " or ".join(IMAGERY))
     t0 = time.perf_counter()
@@ -340,18 +344,22 @@ def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=N
             warnings.append("elevation unavailable: %s" % ex)
             if base == "topo":
                 raise
-    if base == "aerial":
-        url, maxz, credit = IMAGERY[imagery]
+    if base in ("aerial", "street"):
+        src = imagery if base == "aerial" else "street"
+        url, maxz, credit = TILES[src]
         z = imagery_zoom(bbox, W, maxz)
-        if z == maxz and imagery == "usgs" and m_per_px < 1.5:
+        if z == maxz and src == "usgs" and m_per_px < 1.5:
             warnings.append("USGS imagery stops at zoom 16 (about 2 m per px); the photo is soft at this scale")
+        if z == maxz and src == "street" and m_per_px < 1.5:
+            warnings.append("the USGS street map stops at zoom 16 (about 2 m per px); names are soft at this scale, "
+                            "so frame a wider --bbox or use --base aerial for the lot itself")
         tx0, ty0 = RL.lonlat_to_tile(w, n, z)
         tx1, ty1 = RL.lonlat_to_tile(e, s, z)
         k = 2 ** (zr - z)
         tiles = 0
         for ty in range(int(ty0), int(ty1) + 1):
             for tx in range(int(tx0), int(tx1) + 1):
-                data = get_imagery_tile(imagery, z, tx, ty, cache, img_fetch)
+                data = get_imagery_tile(src, z, tx, ty, cache, img_fetch)
                 mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
                 x = (tx * k - fx0) / (fx1 - fx0) * W
                 y = (ty * k - fy0) / (fy1 - fy0) * H
@@ -360,7 +368,7 @@ def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=N
                          'preserveAspectRatio="none"/>' % (mime, base64.b64encode(data).decode(), x, y, size + 0.6, size + 0.6))
                 tiles += 1
         credits.insert(0, credit)
-        info.update(imagery=imagery, imagery_zoom=z, tiles=tiles)
+        info.update(imagery=src, imagery_zoom=z, tiles=tiles)
     lo = hi = None
     if elev:
         rows, ez, epx0, epy0 = elev
@@ -516,14 +524,16 @@ def site_svg(feats, bbox=None, base="aerial", width=1600, title=None, subtitle=N
 # Each row: tag (also the file suffix), base, contours, words for the subtitle.
 VIEWS = (("aerial", "aerial", False, "aerial"),
          ("topo", "topo", None, "topo"),
-         ("aerial-contours", "aerial", True, "aerial + contours"))
+         ("aerial-contours", "aerial", True, "aerial + contours"),
+         ("street", "street", False, "street map"))
+ALL_VIEWS = ("aerial", "topo", "aerial-contours")   # what --views all writes; street is asked for by name
 
 
 def parse_views(spec):
     """'all' or a comma list of view tags -> list of tags, in the order given, no repeats."""
     known = [v[0] for v in VIEWS]
     if spec is None or spec.strip().lower() == "all":
-        return list(known)
+        return list(ALL_VIEWS)
     out = []
     for tag in (t.strip().lower() for t in spec.split(",")):
         if not tag:

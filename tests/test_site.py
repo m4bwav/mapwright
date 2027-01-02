@@ -121,6 +121,28 @@ class SiteTests(unittest.TestCase):
                                  fetch=terrarium_tile, img_fetch=photo_tile)
             self.assertEqual(svg, got[tag], tag)
 
+    def test_street_base_draws_map_tiles_with_dark_outlines(self):
+        feats = ST.read_geojson(self.gj)
+        asked = []
+
+        def tile(src, z, x, y):
+            asked.append(src)
+            return photo_tile(src, z, x, y)
+
+        svg, info = ST.site_svg(feats, base="street", width=600, cache=self.tmp, img_fetch=tile)
+        self.assertEqual(set(asked), {"street"})
+        self.assertEqual(info["imagery"], "street")
+        self.assertIn("USGS The National Map", info["credit"])
+        self.assertNotIn("elev_min_ft", info)                      # no elevation is fetched for a street map
+        self.assertIn(ST.TOPO_ROLE["subject"][0], svg)             # dark outlines read on a light map
+        self.assertNotIn(ST.ROLE["subject"][0], svg)
+        self.assertTrue(any("zoom 16" in w for w in info["warnings"]))   # a lot this small is past the map's detail
+        wide = ST.site_svg(feats, [-84.50, 33.62, -84.32, 33.78], "street", 600, cache=self.tmp, img_fetch=tile)[1]
+        self.assertEqual(wide["warnings"], [])
+        self.assertEqual(ST.parse_views("street,aerial"), ["street", "aerial"])
+        with self.assertRaises(ValueError):
+            ST.site_svg(feats, base="roads", cache=self.tmp)
+
     def test_parse_views_and_paths(self):
         self.assertEqual(ST.parse_views("all"), ["aerial", "topo", "aerial-contours"])
         self.assertEqual(ST.parse_views("topo, aerial,topo"), ["topo", "aerial"])
